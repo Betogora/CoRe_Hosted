@@ -107,7 +107,7 @@ test("Modulladefehler nach einem Update erhalten die Einstellungen ohne Reload",
   await form.getByRole("textbox", { name: "Fokus (optional)", exact: true }).fill("Energiehaushalt");
   await lengthOption(form, "Kurz").click();
   await form.getByRole("button", { name: "Mit KI erstellen", exact: true }).click();
-  await expect(form).toContainText("Ein Programmteil konnte nicht geladen werden.");
+  await expect(form).toContainText("Ein Teil von CoRe konnte nicht geladen werden.");
   await expect(form.getByRole("textbox", { name: "Fokus (optional)", exact: true })).toHaveValue("Energiehaushalt");
   await expect(lengthOption(form, "Kurz")).toHaveAttribute("aria-pressed", "true");
   await expect(form.getByRole("button", { name: "Mit KI erstellen", exact: true })).toBeEnabled();

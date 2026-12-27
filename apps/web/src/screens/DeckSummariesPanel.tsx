@@ -117,7 +117,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
   const persist = React.useCallback(async (): Promise<boolean> => {
     if (operationRef.current) return false;
     const title = (view === "create" ? defaultTitle : draft?.title ?? "").trim();
-    if (!title) { setError("Bitte gib einen Titel für die Zusammenfassung ein."); titleRef.current?.focus(); return false; }
+    if (!title) { setError("Gib der Zusammenfassung einen Titel."); titleRef.current?.focus(); return false; }
     operationRef.current = true; setBusy(true); setError("");
     try {
       const next = view === "create" ? createLearningSummary(deck.id, title, settings)
@@ -127,18 +127,18 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
       toast("Zusammenfassung gespeichert.");
       return true;
     } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : "Die Zusammenfassung konnte nicht gespeichert werden.");
+      setError(cause instanceof Error ? cause.message : "Die Zusammenfassung konnte nicht gespeichert werden. Dein Text ist noch da, versuche es erneut.");
       return false;
     } finally { operationRef.current = false; setBusy(false); }
   }, [busy, view, defaultTitle, draft, deck.id, settings, account, toast]);
 
   async function attachSource(file: File | undefined) {
     if (!file || operationRef.current) return;
-    operationRef.current = true; setBusy(true); setError(""); setProgress("Quelle wird ausgelesen …");
+    operationRef.current = true; setBusy(true); setError(""); setProgress("Quelle wird gelesen …");
     try {
       const { readSummarySourceFile } = await import("../aiLearningSummary.ts");
       setSource(await readSummarySourceFile(file)); changeSetting("material", "cards-and-source");
-    } catch (cause: unknown) { setError(cause instanceof Error ? cause.message : "Die Quelle konnte nicht gelesen werden."); }
+    } catch (cause: unknown) { setError(cause instanceof Error ? cause.message : "Die Datei konnte nicht gelesen werden. Vielleicht ist sie beschädigt oder mit einem Passwort geschützt."); }
     finally { operationRef.current = false; setBusy(false); setProgress(""); }
   }
 
@@ -146,14 +146,14 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
     if (operationRef.current || !onGenerateSummary) return;
     operationRef.current = true;
     const controller = new AbortController(); generationRef.current = controller;
-    setBusy(true); setError(""); setProgress("KI-Zusammenfassung wird erstellt …");
+    setBusy(true); setError(""); setProgress("Zusammenfassung wird erstellt …");
     try {
       const result = await onGenerateSummary({ deckId: deck.id, title: base.title, settings: { ...base.settings }, source: generationSource }, controller.signal);
       if (controller.signal.aborted) return;
       const next = { ...base, ...result, pages: base.pages?.map((page, index) => ({ ...page, html: index === 0 ? result.html : "" })), updatedAt: new Date().toISOString() };
       setDraft(next); setSaved(null); setView("editor"); toast("KI-Zusammenfassung erstellt.");
     } catch (cause: unknown) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Die KI-Zusammenfassung konnte nicht erstellt werden.");
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Die KI hat keine brauchbare Zusammenfassung geliefert. Versuche es erneut.");
     } finally {
       if (generationRef.current === controller) { generationRef.current = null; operationRef.current = false; setBusy(false); setProgress(""); }
     }
@@ -187,7 +187,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
     setSummaries((items) => [stored, ...(replaced?.summary ? [replaced.summary] : []), ...items.filter((item) => item.id !== stored.id && item.id !== replaced?.id)]);
     setUnsynced((ids) => new Set([...ids].filter((id) => id !== stored.id && id !== replaced?.id).concat(pending ? [stored.id] : [])));
     open(stored);
-    if (replaced) setNotice(`Diese Fassung wurde auf einem anderen Gerät geändert. Deine Änderungen stehen in „${stored.title}“.`);
+    if (replaced) setNotice(`Diese Zusammenfassung wurde auch auf einem anderen Gerät geändert. Deine Fassung liegt jetzt in „${stored.title}“.`);
   }
   async function confirmDelete() {
     if (!deleting || operationRef.current) return;
@@ -217,7 +217,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
       <CreationMenu>
         {compact ? null : <CreationMenuForm icon={Sparkles} label="Zusammenfassung mit KI erstellen" open={view === "create"} onOpenChange={(open) => open ? startCreate() : request(closeCreate)}
           triggerRef={aiTriggerRef} formRef={createRef} disabled={(busy && view !== "create") || loading || Boolean(loadError) || !onGenerateSummary} busy={busy}
-          wait={generating ? { message: progress, onCancel: () => { generationRef.current?.abort(); setProgress("Erstellung wird abgebrochen …"); } } : null} notice={quotaNotice}
+          wait={generating ? { message: progress, onCancel: () => { generationRef.current?.abort(); setProgress("Wird abgebrochen …"); } } : null} notice={quotaNotice}
           advancedOpen={advanced} onAdvancedOpenChange={setAdvanced} error={error} submitLabel="Mit KI erstellen" submitIcon={Sparkles} onSubmit={generate}
           advanced={<>
             <div className="core-field-group"><span className="core-field-label">Quelle <span className="font-normal text-core-muted">(optional)</span></span>
@@ -270,6 +270,6 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
       <SummaryDocumentEditor key={draft.id} value={draft} onChange={setDraft} busy={busy}/>
     </> : null}
     <ActionDialog open={Boolean(deleting)} destructive title="Zusammenfassung löschen?" description={error || `„${deleting?.title ?? ""}“ wird auf allen Geräten gelöscht.`} confirmLabel="Löschen" cancelLabel="Abbrechen" confirmLoading={busy} onCancel={() => { setDeleting(null); setError(""); }} onConfirm={() => void confirmDelete()}/>
-    <ActionDialog open={Boolean(pending)} title="Änderungen übernehmen?" description={error || "Du hast ungespeicherte Änderungen an dieser Zusammenfassung. Speichere oder verwirf sie, bevor du den Bereich verlässt."} confirmLabel="Speichern" cancelLabel="Weiter bearbeiten" discardLabel="Verwerfen" confirmLoading={busy} onCancel={() => setPending(null)} onDiscard={() => { const run = pending; setPending(null); run?.(); }} onConfirm={() => { void persist().then((success) => { if (success) { const run = pending; setPending(null); run?.(); } }); }} restoreFocus={(reason) => { if (reason === "cancel") focusCurrent(); }}/>
+    <ActionDialog open={Boolean(pending)} title="Änderungen übernehmen?" description={error || "Ohne Speichern gehen deine Änderungen an der Zusammenfassung verloren."} confirmLabel="Speichern" cancelLabel="Weiter bearbeiten" discardLabel="Verwerfen" confirmLoading={busy} onCancel={() => setPending(null)} onDiscard={() => { const run = pending; setPending(null); run?.(); }} onConfirm={() => { void persist().then((success) => { if (success) { const run = pending; setPending(null); run?.(); } }); }} restoreFocus={(reason) => { if (reason === "cancel") focusCurrent(); }}/>
   </section>;
 }

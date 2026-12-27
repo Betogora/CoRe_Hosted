@@ -114,10 +114,10 @@ export function TextImportPreview({ parsed, fileName, decks, listDeckContents, o
     setImportError("");
     try {
       const result = await onImport({ deckId: deckId || null, deckName: deckName.trim(), creates: plan.creates, updates: plan.updates });
-      if (!result) throw new Error("Der Import ist fehlgeschlagen.");
+      if (!result) throw new Error("Der Import hat nicht geklappt. Versuche es erneut.");
       onCompleted({ deck: result.deck, cardCount: result.cardCount });
     } catch (error) {
-      setImportError(error instanceof Error ? error.message : "Der Import ist fehlgeschlagen.");
+      setImportError(error instanceof Error ? error.message : "Der Import hat nicht geklappt. Versuche es erneut.");
       setImporting(false);
       onImportingChange(false);
     }

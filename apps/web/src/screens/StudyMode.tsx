@@ -336,7 +336,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
       });
     }).catch(() => {
       setPausedOffline(!isOnline());
-      setLoadMoreError("Weitere Karten konnten nicht geladen werden. Deine bisherige Sitzung bleibt erhalten.");
+      setLoadMoreError("Versuche es erneut. Dein Fortschritt in dieser Sitzung bleibt erhalten.");
     }).finally(() => {
       setLoadingMoreCards(false);
     });
@@ -504,7 +504,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
     showToast("Karte ausgesetzt.", {
       undo: () => undoStackRef.current.at(-1) === step
         ? undoLastStep()
-        : showToast("Nicht mehr rückgängig: Die Sitzung ist weitergegangen.", { tone: "info" }),
+        : showToast("Das lässt sich nicht mehr rückgängig machen.", { tone: "info" }),
     });
   }
 
@@ -686,9 +686,9 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
             ) : loadMoreError && pausedOffline ? (
               <div className="text-center" role="status">
                 <CircleAlert size={28} className="mx-auto text-core-warning" aria-hidden="true" />
-                <h1 ref={completionHeadingRef} tabIndex={-1} className="mt-3 core-heading-2 text-core-text outline-none">Lernen pausiert – du bist offline</h1>
-                <p className="mt-2 core-body text-core-secondary">Die nächsten fälligen Karten liegen nicht auf diesem Gerät. Deine Bewertungen sind gespeichert; sobald die Verbindung zurück ist, geht es automatisch weiter.</p>
-                <p className="mt-2 core-body text-core-secondary">Stapel, die du ohne Verbindung lernen willst, machst du vorher mit „Offline verfügbar machen“ verfügbar.</p>
+                <h1 ref={completionHeadingRef} tabIndex={-1} className="mt-3 core-heading-2 text-core-text outline-none">Du bist offline</h1>
+                <p className="mt-2 core-body text-core-secondary">Deine Bewertungen sind gespeichert. Sobald du wieder online bist, lädt CoRe die nächsten Karten und macht automatisch weiter.</p>
+                <p className="mt-2 core-body text-core-secondary">Tipp: Mit „Offline verfügbar machen“ kannst du Stapel auch ohne Internet lernen.</p>
               </div>
             ) : loadMoreError ? (
               <div className="text-center">
@@ -709,17 +709,17 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
                 <h1 ref={completionHeadingRef} tabIndex={-1} className="mt-3 core-heading-2 text-core-text outline-none">Tageslimit erreicht</h1>
                 <p className="mt-2 core-body text-core-secondary">{limitSummaryText}</p>
                 <button type="button" onClick={onReturnToLearn} className="mt-6 core-action-primary">
-                  Zurück zum Ausgangspunkt
+                  Zurück
                 </button>
               </div>
             ) : hasWaitingLearningCards ? (
               <div className="text-center">
                 <CheckCircle2 size={28} className="mx-auto text-core-success" aria-hidden="true" />
                 <h1 ref={completionHeadingRef} tabIndex={-1} className="mt-3 core-heading-2 text-core-text outline-none">Für jetzt geschafft</h1>
-                <p className="mt-2 core-body text-core-secondary">Die restlichen Lernkarten sind vorgemerkt und bleiben „Offen“.</p>
+                <p className="mt-2 core-body text-core-secondary">Die übrigen Karten bleiben „Offen“ und kommen später dran.</p>
                 {queue.limitSummary.reached ? <p className="mt-4 core-status-warning" role="status">{limitSummaryText}</p> : null}
                 <button type="button" onClick={onReturnToLearn} className="mt-6 core-action-primary">
-                  Zurück zum Ausgangspunkt
+                  Zurück
                 </button>
               </div>
             ) : answeredCount > 0 ? (
@@ -731,7 +731,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
                 </p>
                 {queue.limitSummary.reached ? <p className="mt-4 core-status-warning" role="status">{limitSummaryText}</p> : null}
                 <button type="button" onClick={onReturnToLearn} className="mt-6 core-action-primary">
-                  Zurück zum Ausgangspunkt
+                  Zurück
                 </button>
               </div>
             ) : (

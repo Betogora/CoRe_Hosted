@@ -93,10 +93,10 @@ export function editVariantText(card: Card, variantId: string, text: { front: st
     text = { front: text.front, back: source.back };
   }
   const edited = createCardVariant({ ...variant, front: text.front, back: text.back, meta: { ...variant.meta, editedAt: updatedAt }, updatedAt, revision: variant.revision + 1 });
-  if (!stripSanitizedHtml(edited.front).trim() || !stripSanitizedHtml(edited.back).trim()) throw new Error("Frage und Antwort der Variante dürfen nicht leer sein.");
+  if (!stripSanitizedHtml(edited.front).trim() || !stripSanitizedHtml(edited.back).trim()) throw new Error("Die Variante braucht eine Frage und eine Antwort.");
   if (edited.contentHash === variant.contentHash) return card;
   if (card.variants.some((candidate) => candidate.id !== variantId && !candidate.deletedAt && candidate.contentHash === edited.contentHash)) {
-    throw new Error("Diese Formulierung gibt es für die Karte schon.");
+    throw new Error("Diese Formulierung gibt es schon. Versuche es erneut.");
   }
   return { ...card, variants: card.variants.map((candidate) => candidate.id === variantId ? edited : candidate), updatedAt };
 }

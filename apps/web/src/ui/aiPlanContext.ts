@@ -19,8 +19,8 @@ const FEATURE_NOUNS: Record<AiFeature, string> = {
   variants: "Varianten", card_help: "Fragen an die KI", summaries: "Zusammenfassungen", quizzes: "Quizze", source_cards: "Aufträge für Karten aus einer Quelle",
 };
 const NOT_IN_PLAN: Record<AiFeature, string> = {
-  variants: "Varianten erstellst du", card_help: "Fragen an die KI stellst du", summaries: "Zusammenfassungen mit KI erstellst du",
-  quizzes: "Quizze erstellst du", source_cards: "Karten aus einer Quelle erstellst du",
+  variants: "Varianten", card_help: "Fragen an die KI", summaries: "Zusammenfassungen mit KI",
+  quizzes: "Quizze", source_cards: "Karten aus einer Quelle",
 };
 
 /** The quota's month and the first day of the next one, both in UTC like the count itself. */
@@ -33,7 +33,7 @@ export function aiQuotaMonth({ resetsAt }: Pick<AiQuotaStatus, "resetsAt">) {
 }
 
 export function aiQuotaText(status: AiQuotaStatus, feature: AiFeature, block: AiQuotaBlock) {
-  if (block.reason === AI_NOT_IN_PLAN) return `${NOT_IN_PLAN[feature]} ab ${AI_PLAN_NAMES[block.from]}. Dein Tarif ist ${AI_PLAN_NAMES[status.plan]}.`;
+  if (block.reason === AI_NOT_IN_PLAN) return `${NOT_IN_PLAN[feature]} gibt es ab ${AI_PLAN_NAMES[block.from]}. Du hast ${AI_PLAN_NAMES[status.plan]}.`;
   const { month, next } = aiQuotaMonth(status);
   return `Deine ${block.limit.toLocaleString("de-DE")} ${FEATURE_NOUNS[feature]} für ${month} sind aufgebraucht. Ab ${next} gibt es neue.`;
 }

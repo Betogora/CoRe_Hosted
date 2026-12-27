@@ -17,6 +17,7 @@ type Environment = Record<string, string | undefined>;
 export interface ProviderTexts {
   rateLimited: string;
   unavailable: string;
+  timeout: string;
   rejected: string;
   failed: string;
   invalid: string;
@@ -89,12 +90,12 @@ export function isAllowedOrigin(req: any): boolean {
 export async function readJsonBody(req: any, maxBytes: number): Promise<unknown> {
   const contentLength = Number(firstHeaderValue(req.headers?.["content-length"]));
   if (Number.isFinite(contentLength) && contentLength > maxBytes) {
-    throw new HttpError(413, "request_too_large", "Die Anfrage ist zu groß.");
+    throw new HttpError(413, "request_too_large", "Der Text ist zu lang. Nimm einen kürzeren Abschnitt.");
   }
   if (req.body != null) {
     const raw = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
     if (Buffer.byteLength(raw, "utf8") > maxBytes) {
-      throw new HttpError(413, "request_too_large", "Die Anfrage ist zu groß.");
+      throw new HttpError(413, "request_too_large", "Der Text ist zu lang. Nimm einen kürzeren Abschnitt.");
     }
     if (typeof req.body !== "string") return req.body;
     try { return JSON.parse(req.body); } catch { throw new HttpError(400, "invalid_json", "Die Anfrage enthält kein gültiges JSON."); }
@@ -106,7 +107,7 @@ export async function readJsonBody(req: any, maxBytes: number): Promise<unknown>
     const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += bytes.length;
     if (size > maxBytes) {
-      throw new HttpError(413, "request_too_large", "Die Anfrage ist zu groß.");
+      throw new HttpError(413, "request_too_large", "Der Text ist zu lang. Nimm einen kürzeren Abschnitt.");
     }
     chunks.push(bytes);
   }
@@ -116,7 +117,7 @@ export async function readJsonBody(req: any, maxBytes: number): Promise<unknown>
 
 export function parseBearerToken(req: any): string {
   const match = /^Bearer\s+(\S+)$/i.exec(firstHeaderValue(req.headers?.authorization));
-  if (!match) throw new HttpError(401, "unauthorized", "Bitte melde dich erneut an.");
+  if (!match) throw new HttpError(401, "unauthorized", "Deine Anmeldung ist abgelaufen. Melde dich neu an.");
   return match[1];
 }
 
@@ -133,7 +134,7 @@ function createAuthenticator(env: Environment) {
     const { data, error } = await client.auth.getClaims(accessToken).catch(() => { throw unavailable(); });
     if (isAuthRetryableFetchError(error)) throw unavailable();
     const claims = data?.claims;
-    if (error || claims?.role !== "authenticated" || !claims.sub) throw new HttpError(401, "unauthorized", "Deine Sitzung ist ungültig oder abgelaufen.");
+    if (error || claims?.role !== "authenticated" || !claims.sub) throw new HttpError(401, "unauthorized", "Deine Anmeldung ist abgelaufen. Melde dich neu an.");
     return claims.sub;
   };
 }
@@ -145,7 +146,7 @@ export function classifyProviderError(status: number, payload: unknown, texts: P
   if (status === 402 || (status === 403 && metadata?.limit_source)) return new HttpError(503, "provider_budget_exhausted", texts.unavailable);
   if (status === 401 || status === 403) return new HttpError(503, "openrouter_auth_failed", texts.unavailable);
   if (status === 400) return new HttpError(502, "provider_request_rejected", texts.rejected);
-  if (status === 404) return new HttpError(503, "no_provider_endpoint", "Aktuell erfüllt kein Modellendpunkt die Datenschutz- und Werkzeuganforderungen.");
+  if (status === 404) return new HttpError(503, "no_provider_endpoint", "Die KI ist gerade nicht erreichbar. Versuche es später erneut.");
   return new HttpError(502, "provider_error", texts.failed);
 }
 
@@ -164,7 +165,7 @@ export async function requestOpenRouter(fetchImpl: typeof fetch, apiKey: string,
     });
   } catch (error) {
     const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-    throw new HttpError(502, timedOut ? "provider_timeout" : "provider_unavailable", timedOut ? "Das Modell hat nicht rechtzeitig geantwortet." : "Das Modell ist gerade nicht erreichbar.");
+    throw new HttpError(502, timedOut ? "provider_timeout" : "provider_unavailable", timedOut ? texts.timeout : texts.unavailable);
   }
   const payload: unknown = await response.json().catch(() => null);
   // Generation errors may arrive with HTTP 200 and an error body.

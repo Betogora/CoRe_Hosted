@@ -390,7 +390,7 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
     const images = files.filter((file) => file.type.startsWith("image/"));
     if (images.length === 0) {
       setImageStatus("");
-      setImageError("Bitte füge eine Bilddatei ein.");
+      setImageError("Das ist kein Bild. Füge eine Bilddatei ein.");
       return;
     }
 
@@ -399,7 +399,7 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
     if (!range) return;
     const replacesSelection = !range.collapsed;
     setImageError("");
-    setImageStatus(images.length === 1 ? "Bild wird vorbereitet …" : `${images.length} Bilder werden vorbereitet …`);
+    setImageStatus(images.length === 1 ? "Bereite Bild vor …" : `Bereite ${images.length} Bilder vor …`);
     setIsPreparingImages(true);
     let insertedCount = 0;
     try {
@@ -407,7 +407,7 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
         const prepared = await imageActions.prepare(file);
         const reference = prepared.reference.trim().toLowerCase();
         if (!stableImageReferencePattern.test(reference) || !/^(?:blob:|data:image\/)/i.test(prepared.previewUrl)) {
-          throw new Error("Das Bild konnte nicht sicher in den Text eingefügt werden.");
+          throw new Error("Das Bild lässt sich nicht einfügen. Probiere eine andere Bilddatei.");
         }
         if (!editor.isConnected || !editor.contains(range.startContainer)) throw new Error("Das Textfeld ist nicht mehr verfügbar.");
         if (insertedCount === 0 && replacesSelection) {
@@ -429,11 +429,11 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
       selection?.addRange(range);
       selectionRef.current = range.cloneRange();
       emitChange();
-      setImageStatus(insertedCount === 1 ? "Bild wurde eingefügt." : `${insertedCount} Bilder wurden eingefügt.`);
+      setImageStatus(insertedCount === 1 ? "Bild eingefügt." : `${insertedCount} Bilder eingefügt.`);
     } catch (error) {
       if (insertedCount > 0) emitChange();
       setImageStatus("");
-      setImageError(error instanceof Error ? error.message : "Bild konnte nicht verarbeitet werden.");
+      setImageError(error instanceof Error ? error.message : "Das Bild lässt sich nicht einfügen. Probiere eine andere Bilddatei.");
     } finally {
       setIsPreparingImages(false);
     }
@@ -444,12 +444,12 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
     const range = getRestoredEditorRange();
     const selectionOffsets = captureTextSelection();
     if (!editor || !range || !selectionOffsets || range.collapsed || !range.toString().trim()) {
-      setClozeStatus("Markiere zuerst Text, um eine Lücke zu erstellen.");
+      setClozeStatus("Markiere den Text für die Lücke.");
       return;
     }
 
     if (selectionOverlapsRichTextCloze(editor.textContent ?? "", selectionOffsets)) {
-      setClozeStatus("Die Auswahl liegt bereits in einer Lücke.");
+      setClozeStatus("Dieser Text ist schon Teil einer Lücke.");
       return;
     }
 
@@ -497,13 +497,13 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
     const range = getRestoredEditorRange();
     const selectionOffsets = captureTextSelection();
     if (!editor || !range || !selectionOffsets) {
-      setClozeStatus("Markiere eine vorhandene Lücke oder setze den Cursor hinein.");
+      setClozeStatus("Klicke in eine Lücke oder markiere sie.");
       return;
     }
 
     const span = findRichTextClozeSpan(editor.textContent ?? "", selectionOffsets);
     if (!span) {
-      setClozeStatus("Markiere eine vorhandene Lücke oder setze den Cursor hinein.");
+      setClozeStatus("Klicke in eine Lücke oder markiere sie.");
       return;
     }
 

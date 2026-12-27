@@ -14,7 +14,7 @@ interface SettingsSaveBarProps {
 
 export function SettingsSaveBar({ savingScope = null, navigationBlocked = false, failed = false, mode = "global", onSave, onDiscard }: SettingsSaveBarProps) {
   const saving = savingScope !== null;
-  const status = failed ? "Speichern fehlgeschlagen – bitte erneut versuchen." : navigationBlocked ? "Zum Verlassen zuerst speichern." : "Änderungen speichern?";
+  const status = failed ? "Speichern fehlgeschlagen. Versuche es erneut." : navigationBlocked ? "Zum Verlassen zuerst speichern." : "Änderungen speichern?";
 
   return (
     <aside

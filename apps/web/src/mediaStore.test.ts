@@ -89,7 +89,7 @@ test("mehrere Mediennamen mit derselben SHA-1 teilen eine lokale Blob-URL", asyn
   const resolved = await store.resolveMedia({ "card.png": HASH, "kopie.png": HASH, "fehlt.png": OTHER_HASH });
   assert.match(resolved.urls["card.png"], /^blob:/);
   assert.equal(resolved.urls["kopie.png"], resolved.urls["card.png"]);
-  assert.deepEqual(resolved.missing, [{ name: "fehlt.png", status: "Medium fehlt lokal und in der Cloud." }]);
+  assert.deepEqual(resolved.missing, [{ name: "fehlt.png", status: "Bild oder Ton nicht gefunden." }]);
   assert.equal(resolved.expiresAt, null);
   resolved.revoke();
 });
@@ -178,14 +178,14 @@ test("Offline-Download prüft Größe und SHA-1 und verwendet den persistenten M
 test("Offline-Download bricht bei fehlenden, fremden oder manipulierten Cloud-Medien ab", async () => {
   const manifest = offlineManifest("offline-error-user");
   const offline = createAccountMediaStore({ client: null, supabaseUrl: "https://project.test", userId: "offline-error-user", indexedDB: new IDBFactory() });
-  await assert.rejects(() => offline.cacheCloudManifestMedia("deck", manifest), { message: "Cloud-Medien können ohne Verbindung nicht geladen werden." });
+  await assert.rejects(() => offline.cacheCloudManifestMedia("deck", manifest), { message: "Geh online, um Dateien aus deinem Konto zu laden." });
 
   const missingClient = { storage: { from: () => ({ async createSignedUrls(paths: string[]) { return { data: paths.map((path) => ({ path, signedUrl: null })), error: null }; } }) } };
   const missing = createAccountMediaStore({ client: missingClient, supabaseUrl: "https://project.test", userId: "offline-error-user", indexedDB: new IDBFactory(), fetchImpl: async () => assert.fail("Fehlende Medien werden nicht geladen.") });
-  await assert.rejects(() => missing.cacheCloudManifestMedia("deck", manifest), { message: "Mindestens ein Cloud-Medium ist nicht mehr verfügbar." });
+  await assert.rejects(() => missing.cacheCloudManifestMedia("deck", manifest), { message: "Eine oder mehrere Dateien sind nicht mehr abrufbar." });
 
   const foreign = createAccountMediaStore({ client: signingClient("https://tracker.example"), supabaseUrl: "https://project.test", userId: "offline-error-user", indexedDB: new IDBFactory(), fetchImpl: async () => assert.fail("Fremde URLs werden nicht geladen.") });
-  await assert.rejects(() => foreign.cacheCloudManifestMedia("deck", manifest), { message: "Eine Medien-URL konnte nicht sicher geprüft werden." });
+  await assert.rejects(() => foreign.cacheCloudManifestMedia("deck", manifest), { message: "Die Sicherheit des Dateilinks ist unklar." });
 
   const tamperedDb = new IDBFactory();
   const tampered = createAccountMediaStore({ client: signingClient("https://project.test"), supabaseUrl: "https://project.test", userId: "offline-error-user", indexedDB: tamperedDb, fetchImpl: async () => new Response(new Uint8Array([9, 9, 9, 9])) });
@@ -243,7 +243,7 @@ test("fremde Signed-URL-Ursprünge werden weder geladen noch an den Renderer geg
   const resolved = await store.resolveMedia({ "card.png": HASH });
   assert.equal(fetched, false);
   assert.deepEqual(resolved.urls, {});
-  assert.deepEqual(resolved.missing, [{ name: "card.png", status: "Medium fehlt lokal und in der Cloud." }]);
+  assert.deepEqual(resolved.missing, [{ name: "card.png", status: "Bild oder Ton nicht gefunden." }]);
 });
 
 test("Accountwechsel gibt fremde lokale Medien nicht frei", async () => {
@@ -251,7 +251,7 @@ test("Accountwechsel gibt fremde lokale Medien nicht frei", async () => {
   await createAccountMediaStore({ client: null, supabaseUrl: LOCAL_URL, userId: "account-a", indexedDB }).cacheMedia([file]);
   const other = await createAccountMediaStore({ client: null, supabaseUrl: LOCAL_URL, userId: "account-b", indexedDB }).resolveMedia({ "card.png": HASH });
   assert.deepEqual(other.urls, {});
-  assert.equal(other.missing[0].status, "Medium fehlt lokal und in der Cloud.");
+  assert.equal(other.missing[0].status, "Bild oder Ton nicht gefunden.");
   assert.equal((await createAccountMediaStore({ client: null, supabaseUrl: LOCAL_URL, userId: "account-b", indexedDB }).syncQueuedMedia().result).progress.total, 0);
 });
 
@@ -262,7 +262,7 @@ test("Pending-Queue bleibt ohne Cloud reloadfest und enthält keine Tokens oder 
   const result = await store.syncQueuedMedia().result;
   assert.equal(result.status, "local-pending");
   assert.equal(result.failureKind, "network");
-  assert.equal(result.message, "Medien sind lokal gespeichert; die Cloud-Synchronisierung steht noch aus.");
+  assert.equal(result.message, "Bilder und Töne sind auf diesem Gerät und werden später hochgeladen.");
   const records = await readQueue(indexedDB);
   assert.deepEqual(records.map(({ userId, sha1 }) => ({ userId, sha1 })), [{ userId: "pending-user", sha1: HASH }]);
   assert.equal(JSON.stringify(records).includes("token"), false);
@@ -330,12 +330,12 @@ test("vorübergehende Cloud-Fehler behalten die Queue, Integritätsfehler blocki
   await store.cacheMedia([file]);
 
   const pending = await store.syncQueuedMedia().result;
-  assert.deepEqual({ status: pending.status, failureKind: pending.failureKind, message: pending.message }, { status: "local-pending", failureKind: "auth", message: "Medien sind lokal gespeichert; die Cloud-Synchronisierung steht noch aus." });
+  assert.deepEqual({ status: pending.status, failureKind: pending.failureKind, message: pending.message }, { status: "local-pending", failureKind: "auth", message: "Bilder und Töne sind auf diesem Gerät und werden später hochgeladen." });
   assert.equal((await readQueue(indexedDB)).length, 1);
 
   client.rows.push({ user_id: "retry-user", sha1: HASH, size: 99, mime_type: "image/png", original_name: "card.png", storage_path: `retry-user/${HASH}`, created_at: "2026-07-14T08:00:00.000Z" });
   const blocked = await store.syncQueuedMedia().result;
-  assert.deepEqual({ status: blocked.status, failureKind: blocked.failureKind, message: blocked.message }, { status: "blocked", failureKind: "integrity", message: "Ein Medium hat die Integritätsprüfung nicht bestanden." });
+  assert.deepEqual({ status: blocked.status, failureKind: blocked.failureKind, message: blocked.message }, { status: "blocked", failureKind: "integrity", message: "Eine Datei hat die Prüfung nicht bestanden." });
   assert.equal((await readQueue(indexedDB)).length, 1);
 });
 
@@ -359,7 +359,7 @@ test("ungültige persistierte Blob-Records werden als fehlend behandelt", async 
   await writeAssets(indexedDB, (assets) => { assets.put({ key: `invalid-user\u0000${HASH}`, userId: "invalid-user", sha1: HASH, name: "card.png", size: 4, mimeType: "image/png", blob: "kein Blob", pinnedDeckIds: [], updatedAt: "invalid" }); });
   const result = await store.resolveMedia({ "card.png": HASH });
   assert.deepEqual(result.urls, {});
-  assert.equal(result.missing[0].status, "Medium fehlt lokal und in der Cloud.");
+  assert.equal(result.missing[0].status, "Bild oder Ton nicht gefunden.");
 });
 
 test("Queue-Einträge ohne lokale Datei werden verworfen statt endlos wiederholt", async () => {
@@ -376,7 +376,7 @@ test("Session-Fallback warnt ausdrücklich vor fehlender Reload-Fortsetzung", as
   const store = createAccountMediaStore({ client: null, supabaseUrl: LOCAL_URL, userId: "fallback-user", indexedDB: null });
   const result = await store.cacheMedia([file]);
   assert.equal(result.persisted, false);
-  assert.deepEqual(result.errors, ["IndexedDB ist nicht verfügbar; Medien bleiben nur für diese Browser-Sitzung erhalten und können nach einem Reload nicht sicher fortgesetzt werden."]);
+  assert.deepEqual(result.errors, ["Dein Browser speichert Bilder und Töne nur vorübergehend. Nach dem Neuladen fehlen sie möglicherweise."]);
   const resolved = await store.resolveMedia({ "card.png": HASH });
   assert.match(resolved.urls["card.png"], /^blob:/);
   resolved.revoke();

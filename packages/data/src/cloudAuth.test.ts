@@ -122,40 +122,40 @@ test("cloud auth represents pending email confirmation and signed-out state", ()
 });
 
 test("cloud auth formats common Supabase auth errors in German", () => {
-  assert.match(formatCloudAuthError({ code: "session_expired", message: "Session expired" }), /Sitzung ist abgelaufen/);
-  assert.match(formatCloudAuthError({ status: 403, message: "Session expired" }), /Sitzung ist abgelaufen/);
+  assert.match(formatCloudAuthError({ code: "session_expired", message: "Session expired" }), /Anmeldung ist abgelaufen/);
+  assert.match(formatCloudAuthError({ status: 403, message: "Session expired" }), /Anmeldung ist abgelaufen/);
   assert.equal(formatCloudAuthError({ status: 403, code: "user_not_found", message: "User from sub claim in JWT does not exist" }), "Dieses Konto gibt es nicht mehr.");
-  assert.match(formatCloudAuthError({ name: "AuthRetryableFetchError", message: "Failed to fetch" }), /nicht erreichbar/);
-  assert.match(formatCloudAuthError({ name: "AuthRetryableFetchError", status: 504, message: "{}" }), /nicht erreichbar/);
+  assert.match(formatCloudAuthError({ name: "AuthRetryableFetchError", message: "Failed to fetch" }), /CoRe ist gerade nicht erreichbar/);
+  assert.match(formatCloudAuthError({ name: "AuthRetryableFetchError", status: 504, message: "{}" }), /CoRe ist gerade nicht erreichbar/);
   assert.equal(formatCloudAuthError({ message: "Invalid login credentials" }), "E-Mail oder Passwort stimmt nicht.");
-  assert.match(formatCloudAuthError({ message: "Email rate limit exceeded" }), /bereits eine Auth-E-Mail/);
-  assert.match(formatCloudAuthError({ code: "over_email_send_rate_limit" }), /warte kurz/);
-  assert.match(formatCloudAuthError({ code: "otp_expired" }), /abgelaufen oder wurde bereits verwendet/);
-  assert.match(formatCloudAuthError({ code: "flow_state_not_found" }), /neuen Link/);
-  assert.match(formatCloudAuthError({ code: "reauthentication_needed" }), /Identität erneut/);
-  assert.match(formatCloudAuthError({ code: "reauthentication_not_valid" }), /Bestätigungscode/);
+  assert.match(formatCloudAuthError({ message: "Email rate limit exceeded" }), /gerade schon eine E-Mail angefordert/);
+  assert.match(formatCloudAuthError({ code: "over_email_send_rate_limit" }), /Warte kurz/);
+  assert.match(formatCloudAuthError({ code: "otp_expired" }), /Link ist abgelaufen oder wurde schon benutzt/);
+  assert.match(formatCloudAuthError({ code: "flow_state_not_found" }), /Fordere einen neuen an/);
+  assert.match(formatCloudAuthError({ code: "reauthentication_needed" }), /Melde dich noch einmal an, bevor du das Passwort änderst/);
+  assert.match(formatCloudAuthError({ code: "reauthentication_not_valid" }), /Der Code stimmt nicht oder ist abgelaufen/);
   assert.match(formatCloudAuthError({ code: "weak_password", message: "Password is compromised and pwned" }), /Datenleck/);
-  assert.match(formatCloudAuthError({ code: "weak_password", message: "Password is too weak" }), /Sicherheitsanforderungen/);
-  assert.match(formatCloudAuthError({ message: "Email not confirmed" }), /bestätige zuerst/);
-  assert.match(formatCloudAuthError({ message: "Email signups are disabled" }), /Registrierung ist in Supabase.*deaktiviert/);
-  assert.match(formatCloudAuthError({ message: "User already registered" }), /existiert wahrscheinlich schon/);
-  assert.match(formatCloudAuthError({ message: "Password should be stronger" }), /gültiges Passwort/);
+  assert.match(formatCloudAuthError({ code: "weak_password", message: "Password is too weak" }), /mindestens 8 Zeichen/);
+  assert.match(formatCloudAuthError({ message: "Email not confirmed" }), /Bestätige zuerst deine E-Mail-Adresse/);
+  assert.match(formatCloudAuthError({ message: "Email signups are disabled" }), /per E-Mail kein Konto erstellen/);
+  assert.match(formatCloudAuthError({ message: "User already registered" }), /gibt es wohl schon ein Konto/);
+  assert.match(formatCloudAuthError({ message: "Password should be stronger" }), /mindestens 8 Zeichen/);
   assert.equal(formatCloudAuthError({ code: "PT426", message: "Diese Version von CoRe ist veraltet." }), "Diese Version von CoRe ist veraltet.");
   assert.equal(
     formatCloudAuthError({ code: "sync_device_registration_failed", message: "safe", cause: { message: "database details" } }),
-    "Dieses Gerät konnte nicht für die Synchronisierung registriert werden.",
+    "Dieses Gerät kann gerade nicht synchronisieren. Versuche es später erneut.",
   );
   assert.match(
     formatCloudAuthError({ code: "sync_device_registration_failed", cause: { name: "AuthRetryableFetchError", message: "Failed to fetch" } }),
-    /nicht erreichbar/,
+    /CoRe ist gerade nicht erreichbar/,
   );
   assert.match(
     formatCloudAuthError({ code: "sync_device_registration_failed", cause: { name: "AuthSessionMissingError", message: "Auth session missing" } }),
-    /Sitzung ist abgelaufen/,
+    /Anmeldung ist abgelaufen/,
   );
   assert.match(
     formatCloudAuthError({ code: "sync_device_registration_failed", cause: { code: "session_not_found", message: "Bitte melde dich zuerst an." } }),
-    /Sitzung ist abgelaufen/,
+    /Anmeldung ist abgelaufen/,
   );
 });
 

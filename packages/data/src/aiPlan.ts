@@ -8,10 +8,10 @@ export function parseAiQuotaStatus(value: unknown): AiQuotaStatus {
   const answer = record(value), plan = AI_PLANS.find((candidate) => candidate === answer.plan);
   const counts = (source: unknown) => Object.fromEntries(AI_FEATURES.map((feature) => {
     const count = record(source)[feature];
-    if (typeof count !== "number") throw new Error("Dein Tarif konnte nicht gelesen werden.");
+    if (typeof count !== "number") throw new Error("Dein Tarif konnte nicht geladen werden.");
     return [feature, count];
   })) as Record<AiFeature, number>;
-  if (!plan || typeof answer.resetsAt !== "string" || Number.isNaN(Date.parse(answer.resetsAt))) throw new Error("Dein Tarif konnte nicht gelesen werden.");
+  if (!plan || typeof answer.resetsAt !== "string" || Number.isNaN(Date.parse(answer.resetsAt))) throw new Error("Dein Tarif konnte nicht geladen werden.");
   return {
     plan,
     resetsAt: answer.resetsAt,

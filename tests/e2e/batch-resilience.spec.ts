@@ -175,7 +175,7 @@ test("[Vertrag: Batch, Pins, Deckpfade und Draftschutz] @beta-core fünf Karten 
 
   await page.getByRole("button", { name: "Fertig" }).click();
   await expect(page.getByRole("heading", { name: "Deine Karten sind bereit" })).toBeVisible();
-  await expect(page.getByText(/5 Karten wurden in „Batch-Ziel“ gespeichert/)).toBeVisible();
+  await expect(page.getByText(/5 Karten in „Batch-Ziel“ gespeichert/)).toBeVisible();
   const state = await readActiveAccountState(page);
   expect(state.decks.find((deck: Deck) => deck.id === DECK_IDS.target).cards).toHaveLength(6);
 
@@ -285,7 +285,7 @@ test("[Vertrag: Offline-Medien] genau eine lokale Karte erhält eine eindeutige 
   try {
     await context.setOffline(true);
     await clickManualSaveTwice(page);
-    const warning = "Karte und Bilder sind lokal gespeichert. Die Cloud-Synchronisierung wird automatisch fortgesetzt.";
+    const warning = "Karte und Bilder sind hier gespeichert. Die Synchronisierung läuft automatisch weiter.";
     await expect(page.getByRole("status").filter({ hasText: warning }).last()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Karte gespeichert.", { exact: true })).toHaveCount(0);
     await expect(page.getByText("1 Karte in dieser Sitzung erstellt.")).toBeVisible();
@@ -340,14 +340,14 @@ test("[Vertrag: Karten- und Stapellöschung] @beta-core Bestätigung, Undo und A
   await page.getByTestId(`deck-options-menu-${DECK_IDS.rootA}`).getByRole("button", { name: "Einstellungen", exact: true }).click();
   const deckSettings = page.getByRole("region", { name: "Stapel", exact: true });
   await deckSettings.getByRole("button", { name: "Löschen", exact: true }).click();
-  const deckDialog = page.getByRole("dialog", { name: "Stapelbaum löschen?" });
+  const deckDialog = page.getByRole("dialog", { name: "Stapel und Inhalt löschen?" });
   await expect(deckDialog).toContainText("Bereich A");
   await expect(deckDialog).toContainText("1 Unterstapel");
   await expect(deckDialog).toContainText("1 aktive Karte");
   await deckDialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(page.getByTestId(`deck-settings-${DECK_IDS.rootA}`)).toBeVisible();
   await deckSettings.getByRole("button", { name: "Löschen", exact: true }).click();
-  await deckDialog.getByRole("button", { name: "Stapelbaum löschen" }).click();
+  await deckDialog.getByRole("button", { name: "Stapel und Inhalt löschen" }).click();
   await expect(page.getByTestId(`card-group-${DECK_IDS.rootA}`)).toHaveCount(0);
   // The route leaves the deck dialog once the confirmation's history entry is gone; a reload before would be cancelled by that step back.
   await expect(page).not.toHaveURL(/settingsDeck=/);
@@ -359,7 +359,7 @@ test("[Vertrag: Karten- und Stapellöschung] @beta-core Bestätigung, Undo und A
   await page.getByTestId(`deck-delete-button-${DECK_IDS.rootB}`).click();
   await expect(deckDialog).toContainText("Bereich B");
   await expect(deckDialog).toContainText("1 Unterstapel");
-  await deckDialog.getByRole("button", { name: "Stapelbaum löschen" }).click();
+  await deckDialog.getByRole("button", { name: "Stapel und Inhalt löschen" }).click();
   await expect(page.locator('[data-toast-region="true"]')).toContainText("Stapel „Bereich B“ gelöscht.");
   await expect(page.getByTestId(`deck-options-${DECK_IDS.rootB}`)).toHaveCount(0);
   await expect.poll(async () => (await readActiveAccountState(page)).decks.some((deck: Deck) => deck.id === DECK_IDS.rootB || deck.id === DECK_IDS.childB)).toBe(false);
@@ -431,7 +431,7 @@ test("[Vertrag: Text- und CSV-Import wie in Anki] @beta-core eine CSV-Datei mit 
   await expect(page.getByText("1 Zeile wird übersprungen")).toBeVisible();
   await page.getByRole("button", { name: "2 Karten importieren" }).click();
   await expect(page.getByRole("heading", { name: "Import erfolgreich" })).toBeVisible();
-  await expect(page.getByText("2 Karten wurden aus „Vokabeln“ gespeichert.")).toBeVisible();
+  await expect(page.getByText("2 Karten aus „Vokabeln“ übernommen.")).toBeVisible();
   const state = await readActiveAccountState(page);
   const deck = state.decks.find((candidate: Deck) => candidate.name === "Vokabeln");
   expect(deck.cards.map((card: { note: Note }) => card.note.content.fields.map((field) => field.html)).sort()).toEqual([["Baum; groß", "tree"], ["Haus", "house"]]);

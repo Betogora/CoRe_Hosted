@@ -26,7 +26,7 @@ test("the text preview shows separator, rows, target deck, form, columns, duplic
   assert.match(markup, /aria-label="Spalte 3"/);
   assert.match(markup, />3 Karten importieren</);
   assert.match(markup, /1 Zeile wird übersprungen/);
-  assert.match(markup, /Zeile 4: Bitte eine Rückseite eingeben\./);
+  assert.match(markup, /Zeile 4: Gib eine Rückseite ein\./);
   assert.match(markup, />Vorschau</);
   assert.match(markup, />1 von 3</);
   assert.doesNotMatch(markup, /Originallayout|<a /);

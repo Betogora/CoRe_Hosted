@@ -108,10 +108,10 @@ export function CardEditorDialog(props: CardEditorDialogProps) {
     setIsDuplicating(true);
     setDuplicateError("");
     try {
-      if (await props.onDuplicateNote()) showToast("Kopie unter der Karte angelegt.");
-      else setDuplicateError("Die Karte konnte nicht kopiert werden.");
+      if (await props.onDuplicateNote()) showToast("Kopie unter der Karte eingefügt.");
+      else setDuplicateError("Keine Kopie erstellt. Versuche es erneut.");
     } catch {
-      setDuplicateError("Die Kopie ist lokal erstellt; die Cloud-Synchronisierung steht noch aus.");
+      setDuplicateError("Kopie erstellt, aber noch nicht synchronisiert.");
     } finally {
       setIsDuplicating(false);
     }

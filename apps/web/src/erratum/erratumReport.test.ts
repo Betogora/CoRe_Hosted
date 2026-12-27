@@ -62,7 +62,7 @@ test("der Kommentar ist Pflicht und auf die Tabellengrenze beschränkt", () => {
 });
 
 test("fehlerhafte ID und unvollständige Umgebung werden abgelehnt", () => {
-  const incomplete = "Das Feedback ist unvollständig und wurde nicht gesendet.";
+  const incomplete = "Angaben fehlen. Ergänze sie und sende erneut.";
   assert.equal(errorOf(createErratumReport({ ...draft, id: "keine-uuid" }, environment, [])), incomplete);
   assert.equal(errorOf(createErratumReport(draft, { ...environment, release: "" }, [])), incomplete);
   assert.equal(errorOf(createErratumReport(draft, { ...environment, release: "x".repeat(65) }, [])), incomplete);

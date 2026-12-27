@@ -65,8 +65,8 @@ test("deck tree placement validates missing targets, no-op, self reference, and 
   const decks = [root, child];
   const validate = createDeckPlacementValidator(decks, root.id);
 
-  assert.equal(createDeckPlacementValidator(decks, "missing")(null), "Stapel nicht gefunden.");
-  assert.equal(validate("missing"), "Zielstapel nicht gefunden.");
+  assert.equal(createDeckPlacementValidator(decks, "missing")(null), "Diesen Stapel gibt es nicht mehr.");
+  assert.equal(validate("missing"), "Diesen Stapel gibt es nicht mehr.");
   assert.match(validate(root.id) ?? "", /sich selbst/);
   assert.match(validate(child.id) ?? "", /eigenen Unterstapel/);
   assert.equal(createDeckPlacementValidator(decks, child.id)(root.id), null);

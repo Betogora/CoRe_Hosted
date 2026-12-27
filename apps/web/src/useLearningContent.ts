@@ -28,7 +28,7 @@ export function useLearningContent({ store, hydration, cloud }: {
       /** Sends summaries, quizzes and mind maps this browser still holds back, or fails. */
       async uploadPending() {
         const userId = accountId();
-        if (!userId) throw new Error("Die Anmeldung und Kartenablage sind noch nicht bereit.");
+        if (!userId) throw new Error("CoRe lädt noch. Versuche es gleich noch einmal.");
         const account = { userId, cloud };
         const [{ uploadPendingSummaries }, { uploadPendingQuizzes }, { uploadPendingMindMaps }] = await Promise.all([import("./learningSummaries.ts"), import("./learningQuizzes.ts"), import("./learningMindMaps.ts")]);
         await Promise.all([uploadPendingSummaries(account), uploadPendingQuizzes(account), uploadPendingMindMaps(account)]);
@@ -49,7 +49,7 @@ export function useLearningContent({ store, hydration, cloud }: {
       /** The decks load as the account they were asked for; a switched account ends the generation. */
       async generateSummary(input: SummaryGenerationInput, signal: AbortSignal) {
         const userId = accountId();
-        if (!userId) throw new Error("Die Anmeldung und Kartenablage sind noch nicht bereit.");
+        if (!userId) throw new Error("CoRe lädt noch. Versuche es gleich noch einmal.");
         const { generateLearningSummary } = await import("./aiLearningSummary.ts");
         const result = await generateLearningSummary(input, async (ids, options) => {
           const loaded = await hydration.prepareContentDecks(ids, options);

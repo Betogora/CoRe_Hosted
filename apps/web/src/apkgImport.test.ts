@@ -287,9 +287,9 @@ test("die gepackten Teile eines großen Pakets, auch aus einem anderen Thread, e
 });
 
 test("Pakete ohne importierbare Inhalte und kaputte Archive werden sichtbar abgelehnt", async () => {
-  await assert.rejects(createApkgImportPreview(await fixtureFile("matrix/empty-latest.apkg")), { message: "Keine importierbaren Anki-Inhalte mit Karten erkannt." });
-  await assert.rejects(createApkgImportPreview(await fixtureFile("matrix/broken.apkg")), { message: "Die APKG-Datei enthält kein gültiges ZIP-Verzeichnis." });
-  await assert.rejects(createApkgImportPreview(new File([], "stapel.zip")), /\.apkg oder \.colpkg/);
+  await assert.rejects(createApkgImportPreview(await fixtureFile("matrix/empty-latest.apkg")), { message: "Keine passenden Karten. Prüfe das Anki-Paket." });
+  await assert.rejects(createApkgImportPreview(await fixtureFile("matrix/broken.apkg")), { message: "Die Anki-Datei ist beschädigt. Exportiere sie in Anki noch einmal. (Die APKG-Datei enthält kein gültiges ZIP-Verzeichnis)" });
+  await assert.rejects(createApkgImportPreview(new File([], "stapel.zip")), /nur Anki-Pakete \(\.apkg, \.colpkg\)/);
 });
 
 test("beschädigte Datenbanken im Paket enden mit ihrer Ursache", async () => {
@@ -307,21 +307,21 @@ test("beschädigte Datenbanken im Paket enden mit ihrer Ursache", async () => {
 
   assert.equal((await preview("collection.anki21b", zstd)).commitGraph.noteCount, 245);
   await assert.rejects(preview("collection.anki2", collection.slice(0, collection.length / 2)), /Anki-Collection|SQLite|XX/);
-  await assert.rejects(preview("collection.anki21b", zstd.slice(0, zstd.length / 2)), { message: "Die Zstandard-Daten sind beschädigt." });
-  await assert.rejects(preview("collection.anki2", collection, (archive) => archive.fill(0xff, 200, 300)), { message: 'ZIP-Eintrag "collection.anki2" ist beschädigt.' });
+  await assert.rejects(preview("collection.anki21b", zstd.slice(0, zstd.length / 2)), { message: "Die Anki-Datei ist beschädigt. Exportiere sie in Anki noch einmal. (Die Zstandard-Daten sind beschädigt)" });
+  await assert.rejects(preview("collection.anki2", collection, (archive) => archive.fill(0xff, 200, 300)), { message: 'Die Anki-Datei ist beschädigt. Exportiere sie in Anki noch einmal. (ZIP-Eintrag "collection.anki2" ist beschädigt)' });
   // The declared size stands in the local header and again in the directory.
   await assert.rejects(preview("collection.anki2", collection, (archive) => {
     const view = new DataView(archive.buffer);
     view.setUint32(22, 1000, true);
     view.setUint32(view.getUint32(archive.length - 6, true) + 24, 1000, true);
-  }), { message: 'ZIP-Eintrag "collection.anki2" wurde mit unerwarteter Größe entpackt.' });
+  }), { message: 'Die Anki-Datei ist beschädigt. Exportiere sie in Anki noch einmal. (ZIP-Eintrag "collection.anki2" wurde mit unerwarteter Größe entpackt)' });
 });
 
 test("ohne Worker verweigert ein Browser den APKG-Import", async () => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
   Object.defineProperty(globalThis, "window", { configurable: true, value: {} });
   try {
-    await assert.rejects(createApkgImportPreview(await fixtureFile("world-capitals.apkg")), { message: "APKG-Import benötigt einen unterstützten Web Worker." });
+    await assert.rejects(createApkgImportPreview(await fixtureFile("world-capitals.apkg")), { message: "Der Import wurde unerwartet beendet. Lade die Seite neu und versuche es erneut." });
   } finally {
     if (descriptor) Object.defineProperty(globalThis, "window", descriptor);
     else Reflect.deleteProperty(globalThis, "window");
@@ -337,7 +337,7 @@ test("APKG-Workerfehler beenden Vorschau und Commit sichtbar statt den Import h�
     }
     worker.reply({ type: "result", requestId: request.requestId, result: VALID_DESCRIPTOR });
   }, async () => {
-    await assert.rejects(createApkgImportPreview(workerFile()), { message: "APKG-Import-Worker ist unerwartet abgebrochen." });
+    await assert.rejects(createApkgImportPreview(workerFile()), { message: "Der Import wurde unerwartet beendet. Lade die Seite neu und versuche es erneut." });
     assert.equal(FakeWorker.instances[0].terminated, true);
 
     phase = "serve";
@@ -345,7 +345,7 @@ test("APKG-Workerfehler beenden Vorschau und Commit sichtbar statt den Import h�
     const worker = FakeWorker.instances[1];
     assert.equal(worker.terminated, false);
     const { serving, close } = serve(preview.commitGraph);
-    await assert.rejects(serving, { message: "APKG-Import-Worker ist unerwartet abgebrochen." });
+    await assert.rejects(serving, { message: "Der Import wurde unerwartet beendet. Lade die Seite neu und versuche es erneut." });
     assert.equal(worker.terminated, true);
     close();
   });
@@ -363,16 +363,16 @@ test("Parserfehler und Berichtsfehler des Workers bleiben sichtbar", async () =>
   });
 
   await withFakeWorker((worker, request) => {
-    worker.reply({ type: "result", requestId: request.requestId, result: { ...VALID_DESCRIPTOR, report: { errors: ["Keine importierbaren Anki-Inhalte mit Karten erkannt."], warnings: [] } } });
+    worker.reply({ type: "result", requestId: request.requestId, result: { ...VALID_DESCRIPTOR, report: { errors: ["Keine passenden Karten. Prüfe das Anki-Paket."], warnings: [] } } });
   }, async () => {
-    await assert.rejects(createApkgImportPreview(workerFile()), { message: "Keine importierbaren Anki-Inhalte mit Karten erkannt." });
+    await assert.rejects(createApkgImportPreview(workerFile()), { message: "Keine passenden Karten. Prüfe das Anki-Paket." });
     assert.equal(FakeWorker.instances[0].terminated, true);
   });
 
   await withFakeWorker((worker) => {
     worker.reply({ type: "result", requestId: "fremd", result: VALID_DESCRIPTOR });
   }, async () => {
-    await assert.rejects(createApkgImportPreview(workerFile()), { message: "APKG-Worker hat eine ungültige Nachricht geliefert." });
+    await assert.rejects(createApkgImportPreview(workerFile()), { message: "Der Import wurde unerwartet beendet. Lade die Seite neu und versuche es erneut." });
   });
 });
 

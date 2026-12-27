@@ -240,9 +240,9 @@ export async function createExamPortfolioForecast(decks: readonly Deck[], cards:
       column.contacts.forEach((value, i) => { projectedContacts[i] += value * count; });
     }
     summaries.push({ examId: exam.id, studyDays: minutes.filter((value) => value > 0).length, totalCards: own.length, remainingNewCount: own.filter((card) => isNew(card.study)).length, unscheduledNewCount: fresh.length - cursor, availableMinutes: minutes.reduce((sum, value) => sum + value, 0), current: readiness(own), issues: [
-      ...(exam.deckIds.some((id) => !deckById.has(id)) ? ["Ausgewählte Stapel wurden gelöscht."] : []), ...(!own.length ? ["Keine lernbaren Karten ausgewählt."] : []),
-      ...(fresh.length && !eligible.length ? [cutoff < civilToday ? `${fresh.length} neue Karten sind nach dem Einführungsstichtag noch offen.` : "Wähle mindestens einen Lerntag vor dem Einführungsstichtag."] : []),
-      ...(cursor < fresh.length && eligible.length ? [`${fresh.length - cursor} neue Karten sind wegen ihrer gewünschten Themenstarttage noch offen.`] : []),
+      ...(exam.deckIds.some((id) => !deckById.has(id)) ? ["Einige gewählte Stapel gibt es nicht mehr."] : []), ...(!own.length ? ["Im gewählten Stoff sind keine Karten zum Lernen."] : []),
+      ...(fresh.length && !eligible.length ? [cutoff < civilToday ? `${fresh.length} neue ${fresh.length === 1 ? "Karte passt" : "Karten passen"} nicht mehr vor den Puffer.` : "Wähle mindestens einen Lerntag, bevor der Puffer vor der Prüfung beginnt."] : []),
+      ...(cursor < fresh.length && eligible.length ? [`Für ${fresh.length - cursor} neue ${fresh.length - cursor === 1 ? "Karte" : "Karten"} starten die Themen zu spät.`] : []),
       ...overloadIssue(ownDays.filter((day, i) => isExamDayOverloaded(day.blocks.filter((block) => block.method === "new" && block.examIds.includes(exam.id)).reduce((sum, block) => sum + block.cardIds.length, 0), minutes[i])).length),
     ], decks: order.map((id) => { const selected = cardsByDeck.get(id) ?? []; return { deckId: id, name: deckById.get(id)!.name, total: selected.length, known: selected.filter((card) => !isNew(card.study)).length }; }) });
     projectedContacts.forEach((value, i) => { plannedContacts[i] += value; });
@@ -260,7 +260,7 @@ export async function createExamPortfolioForecast(decks: readonly Deck[], cards:
   return { days, exams: summaries };
 }
 function overloadIssue(days: number) {
-  return days ? [`An ${days} ${days === 1 ? "Tag" : "Tagen"} sind mehr als ${EXAM_NEW_CARDS_PER_MINUTE_LIMIT} neue Karten pro Minute Lernzeit eingeplant.`] : [];
+  return days ? [`An ${days} ${days === 1 ? "Tag" : "Tagen"} müsstest du mehr als ${EXAM_NEW_CARDS_PER_MINUTE_LIMIT} neue Karten pro Minute lernen.`] : [];
 }
 export function getExamSessionCardIds(day: ExamPlanDay, blockId: string | null = null): string[] {
   if (blockId?.startsWith("topic:")) return [...new Set(day.blocks.flatMap((block) => block.examIds.some((id) => blockId === examTopicId(id, block.deckId)) ? block.cardIds : []))];

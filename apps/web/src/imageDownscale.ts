@@ -19,7 +19,7 @@ async function drawImage(file: Blob, fit: (width: number, height: number) => Ima
   try {
     bitmap = await globalThis.createImageBitmap(file, { imageOrientation: "from-image" });
   } catch {
-    throw new Error("Das Bild konnte nicht gelesen werden.");
+    throw new Error("Das Bild lässt sich nicht einfügen. Probiere eine andere Bilddatei.");
   }
   const size = fit(bitmap.width, bitmap.height);
   if (!size) {
@@ -31,7 +31,7 @@ async function drawImage(file: Blob, fit: (width: number, height: number) => Ima
   canvas.height = size.height;
   try {
     const context = canvas.getContext("2d");
-    if (!context) throw new Error("Das Bild konnte nicht verkleinert werden.");
+    if (!context) throw new Error("Das Bild lässt sich nicht einfügen. Probiere eine andere Bilddatei.");
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
     context.drawImage(bitmap, 0, 0, size.width, size.height);
@@ -43,7 +43,7 @@ async function drawImage(file: Blob, fit: (width: number, height: number) => Ima
 
 function canvasBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob> {
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Das Bild konnte nicht verkleinert werden.")), type, quality);
+    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Das Bild lässt sich nicht einfügen. Probiere eine andere Bilddatei.")), type, quality);
   });
 }
 

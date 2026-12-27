@@ -48,7 +48,7 @@ export function StartGate() {
   }, [loginShown]);
 
   if (!notice) {
-    return <React.Suspense fallback={<LoadingScreen message="Sitzung wird geprüft." />}><App signedInHere={signedInHere} onAuthRequired={setNotice} /></React.Suspense>;
+    return <React.Suspense fallback={<LoadingScreen message="Anmeldung wird geprüft …" />}><App signedInHere={signedInHere} onAuthRequired={setNotice} /></React.Suspense>;
   }
 
   async function run(action: (actions: Awaited<ReturnType<typeof loadLoginActions>>) => Promise<AuthNotice | null>) {
@@ -59,7 +59,7 @@ export function StartGate() {
       if (!next) setSignedInHere(true);
       setNotice(next);
     } catch {
-      setNotice((current) => current && { ...current, message: "Anmeldung konnte nicht geladen werden. Bitte lade die Seite neu.", messageType: "alert" });
+      setNotice((current) => current && { ...current, message: "Die Anmeldung konnte nicht geladen werden. Lade die Seite neu.", messageType: "alert" });
     } finally {
       setBusy(false);
     }

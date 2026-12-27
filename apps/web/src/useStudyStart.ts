@@ -117,7 +117,7 @@ export function useStudyStart({ workspace, session, navigation, clock }: StudySt
   }
 
   function startAdditionalCards(deckId: string, requestedCount: number): { ok: boolean; message?: string } {
-    if (!deckCommands) return { ok: false, message: "Die zusätzlichen Karten konnten nicht vorbereitet werden." };
+    if (!deckCommands) return { ok: false, message: "Die zusätzlichen Karten konnten nicht geladen werden. Versuche es erneut." };
     const added = deckCommands.addAdditionalNewCards(deckId, requestedCount, clock.getLearningNow());
     if (!added.ok) return added;
     startDeck(added.deck);

@@ -204,7 +204,7 @@ test("module load errors remain visible in German without suppressing failures o
   const error = new TypeError("error loading dynamically imported module: https://core.example/assets/old.js");
   const event = Object.assign(new Event("vite:preloadError", { cancelable: true }), { payload: error });
   assert.equal(events.dispatchEvent(event), true);
-  assert.match(error.message, /sichere deine Änderungen und lade die Seite neu/);
+  assert.match(error.message, /speichere und lade die Seite neu/);
   assert.equal(event.defaultPrevented, false);
 });
 

@@ -90,9 +90,9 @@ interface ManualImageDraft {
 function documentStatusMessage(document: TransientSourceDocument | null): string {
   if (!document) return "";
   if (document.textExtractionStatus === "success") return "Text ist bereit.";
-  if (document.textExtractionStatus === "empty") return "Kein Textlayer gefunden.";
-  if (document.textExtractionStatus === "unsupported") return "Dieses Dateiformat kann in diesem Schritt noch nicht ausgelesen werden.";
-  return String(document.metadata.extractionError || "Dokument konnte nicht ausgelesen werden.");
+  if (document.textExtractionStatus === "empty") return "In dieser Datei ist kein Text, vielleicht ist sie eingescannt.";
+  if (document.textExtractionStatus === "unsupported") return "Dieses Format kann CoRe nicht lesen.";
+  return String(document.metadata.extractionError || "Die Datei konnte nicht gelesen werden.");
 }
 
 function isPdfDocument(document: TransientSourceDocument | null): boolean {
@@ -101,7 +101,7 @@ function isPdfDocument(document: TransientSourceDocument | null): boolean {
 
 function KeepFieldPin({ isPinned, label, onToggle }: KeepFieldPinProps) {
   return (
-    <CoreTooltip label="Bleibt nach dem Speichern für die nächste Karte stehen">
+    <CoreTooltip label="Inhalt für die nächste Karte übernehmen">
       <button type="button" role="switch" aria-checked={isPinned} aria-label={`${label} nach dem Speichern behalten`} className="core-keep-pin" onClick={onToggle}>
         <Pin size={16} fill={isPinned ? "currentColor" : "none"} aria-hidden="true" />
       </button>
@@ -155,7 +155,7 @@ export function ManualCreationPanel({
   const [document, setDocument] = React.useState<TransientSourceDocument | null>(null);
   const [documentObjectUrl, setDocumentObjectUrl] = React.useState("");
   const [documentText, setDocumentText] = React.useState("");
-  const [status, setStatus] = React.useState(restored?.imagesLost ? "Bilder des Entwurfs gehen beim Neuladen verloren. Füge sie erneut ein." : "");
+  const [status, setStatus] = React.useState(restored?.imagesLost ? "Nach dem Neuladen fehlen die Bilder. Füge sie wieder ein." : "");
   const [statusType, setStatusType] = React.useState<"status" | "warning" | "alert">(restored?.imagesLost ? "warning" : "status");
   const showToast = useToast();
   const [fieldErrors, setFieldErrors] = React.useState<ManualNoteErrors>({});
@@ -267,7 +267,7 @@ export function ManualCreationPanel({
   async function handleDocument(file: File) {
     if (!isManualSourceDocument(file)) {
       setStatusType("alert");
-      setStatus(`„${file.name}“ ist als Quelle nicht möglich. Möglich sind ${MANUAL_SOURCE_DOCUMENT_LABEL}.`);
+      setStatus(`„${file.name}“ geht hier nicht. Nutze ${MANUAL_SOURCE_DOCUMENT_LABEL}.`);
       return;
     }
     const nextDocument = await workflow.readSourceDocument(file as unknown as Parameters<ManualCreationWorkflow["readSourceDocument"]>[0]);
@@ -323,7 +323,7 @@ export function ManualCreationPanel({
       if (existing) {
         return { reference: attachment.sha1, previewUrl: existing.previewUrl, alt: attachment.originalName };
       }
-      if (typeof URL.createObjectURL !== "function") throw new Error("Das Bild kann in diesem Browser nicht angezeigt werden.");
+      if (typeof URL.createObjectURL !== "function") throw new Error("Das Bild lässt sich nicht einfügen. Probiere eine andere Bilddatei.");
       const previewUrl = URL.createObjectURL(attachment.blob);
       imageDraftsRef.current.set(attachment.sha1, { attachment, previewUrl });
       setImageRegistryVersion((version) => version + 1);
@@ -373,7 +373,7 @@ export function ManualCreationPanel({
       setOcclusion((current) => current && { ...current, image: reference });
       setFieldErrors((current) => ({ ...current, occlusion: undefined }));
     } catch (error) {
-      setFieldErrors((current) => ({ ...current, occlusion: error instanceof Error ? error.message : "Das Bild konnte nicht vorbereitet werden." }));
+      setFieldErrors((current) => ({ ...current, occlusion: error instanceof Error ? error.message : "Das Bild lässt sich nicht einfügen. Probiere eine andere Bilddatei." }));
     }
   }
 
@@ -482,8 +482,8 @@ export function ManualCreationPanel({
     const failed = !pending && mediaStatus.status !== "cloud-ready";
     setStatusType(failed ? "alert" : pending ? "warning" : "status");
     setStatus(failed
-      ? mediaStatus.message || "Die Karte ist lokal gespeichert, aber mindestens ein Bild ist unvollständig."
-      : pending ? "Karte und Bilder sind lokal gespeichert. Die Cloud-Synchronisierung wird automatisch fortgesetzt." : "");
+      ? mediaStatus.message || "Die Karte ist gespeichert, aber ein Bild fehlt. Füge es noch einmal ein."
+      : pending ? "Karte und Bilder sind hier gespeichert. Die Synchronisierung läuft automatisch weiter." : "");
     showToast(failed || pending ? "" : "Karte gespeichert.");
   }
 
@@ -499,7 +499,7 @@ export function ManualCreationPanel({
         showToast("");
         setInvalidAdditionalFieldIds(invalidFieldIds);
         setStatusType("alert");
-        setStatus("Zusatzfelder benötigen eindeutige Namen.");
+        setStatus("Jedes Feld braucht einen eigenen Namen.");
         window.requestAnimationFrame(() => editorRootRef.current?.querySelector<HTMLElement>(`[data-additional-field-name="${invalidFieldIds[0]}"]`)?.focus());
         return;
       }
@@ -514,7 +514,7 @@ export function ManualCreationPanel({
         showToast("");
         setFieldErrors(validation.errors);
         setStatusType("alert");
-        setStatus("Bitte die markierten Felder prüfen.");
+        setStatus("Prüfe die markierten Felder.");
         const firstInvalidTarget: ManualFocusTarget = validation.errors.front
           ? "front"
           : validation.errors.options || validation.errors.correctOptions
@@ -526,7 +526,7 @@ export function ManualCreationPanel({
       }
 
       const creatingDeck = useNewDeck;
-      if (!creatingDeck && !decks.some((deck) => deck.id === selectedDeckId)) throw new Error("Der gewählte Kartenstapel ist nicht mehr verfügbar.");
+      if (!creatingDeck && !decks.some((deck) => deck.id === selectedDeckId)) throw new Error("Den gewählten Stapel gibt es nicht mehr. Wähle einen anderen oder lege einen neuen an.");
       const attachmentSnapshot = workflow.getReferencedManualImages(snapshot);
       const hasAttachments = attachmentSnapshot.length > 0;
       showToast("");
@@ -547,7 +547,7 @@ export function ManualCreationPanel({
         content: validation.content,
         media: validation.media,
       });
-      if (!saved?.cardIds.length) throw new Error("Karte konnte nicht lokal gespeichert werden.");
+      if (!saved?.cardIds.length) throw new Error("Karte nicht gespeichert. Versuche es erneut.");
       clearManualDraft(accountId);
       if (creatingDeck) {
         setUseNewDeck(false);
@@ -564,7 +564,7 @@ export function ManualCreationPanel({
       setSaveProgress(null);
       showToast("");
       setStatusType("alert");
-      setStatus(error instanceof Error ? error.message : "Karte konnte nicht gespeichert werden.");
+      setStatus(error instanceof Error ? error.message : "Karte nicht gespeichert. Versuche es erneut.");
     } finally {
       saveInFlightRef.current = false;
     }
@@ -623,7 +623,7 @@ export function ManualCreationPanel({
         <div className="grid min-w-0 gap-2">
           <span className="core-field-label" aria-hidden="true">Antwort</span>
           <div className="flex md:min-h-[var(--core-selection-height)] md:items-center">
-            <CoreTooltip label="Die Antwort wird eingetippt und Zeichen für Zeichen verglichen.">
+            <CoreTooltip label="Du tippst die Antwort ein und CoRe vergleicht sie Zeichen für Zeichen.">
               <CoreSwitch checked={typeIn} onCheckedChange={setTypeIn} label="Eintippen" aria-label="Antwort eintippen" />
             </CoreTooltip>
           </div>
@@ -667,7 +667,7 @@ export function ManualCreationPanel({
           </div>
           {targetDeckMissing && !useNewDeck ? (
             <p className="core-status-error core-body" role="alert">
-              Zielstapel nicht gefunden oder nicht verfügbar. Wähle einen anderen Stapel oder erstelle einen neuen.
+              Den gewählten Stapel gibt es nicht mehr. Wähle einen anderen oder lege einen neuen an.
             </p>
           ) : null}
         </div>
@@ -725,7 +725,7 @@ export function ManualCreationPanel({
                 <ActionButton type="button" variant="secondary" icon={ImagePlus} className="w-fit" disabled={isSaving} onClick={() => occlusion.masks.length > 0 ? setImageChangeConfirmOpen(true) : clearOcclusionImage()}>Anderes Bild wählen</ActionButton>
               </>
             ) : (
-              <FileDropField accept="image/*" pasteImages ariaLabel="Bild einfügen oder ablegen" prompt="Bild mit Strg+V einfügen oder hier ablegen" actionLabel="Bild auswählen" busy={isPreparingImage} disabled={isSaving} onFile={chooseOcclusionImage} />
+              <FileDropField accept="image/*" pasteImages ariaLabel="Bild einfügen oder ablegen" prompt="Bild hier ablegen oder mit Strg+V einfügen" actionLabel="Bild auswählen" busy={isPreparingImage} disabled={isSaving} onFile={chooseOcclusionImage} />
             )}
             {fieldErrors.occlusion ? <p className="core-caption font-medium text-core-danger" role="alert">{fieldErrors.occlusion}</p> : null}
           </div>
@@ -807,7 +807,7 @@ export function ManualCreationPanel({
                     }} />
                   </div>
                 </div>
-                {invalidName ? <span id={`additional-field-error-${field.id}`} className="core-caption font-medium text-core-danger" role="alert">Bitte einen eindeutigen Feldnamen eingeben.</span> : null}
+                {invalidName ? <span id={`additional-field-error-${field.id}`} className="core-caption font-medium text-core-danger" role="alert">Jedes Feld braucht einen eigenen Namen.</span> : null}
                 <RichTextEditor value={field.value} onFocus={() => setToolbarField(field.id)} onChange={(value) => {
                   const next = additionalFields.map((candidate) => candidate.id === field.id ? { ...candidate, value } : candidate);
                   setAdditionalFields(next);
@@ -876,7 +876,7 @@ export function ManualCreationPanel({
       <ActionDialog
         open={finishConfirmOpen}
         title="Ungespeicherten Entwurf verwerfen?"
-        description="Deine gespeicherten Karten bleiben erhalten. Nur die aktuell eingegebenen, noch nicht gespeicherten Inhalte gehen verloren."
+        description="Nur die aktuelle Eingabe geht verloren. Gespeicherte Karten bleiben."
         confirmLabel="Verwerfen und abschließen"
         cancelLabel="Weiter bearbeiten"
         destructive
@@ -886,7 +886,7 @@ export function ManualCreationPanel({
       <ActionDialog
         open={discardConfirmOpen}
         title="Entwurf verwerfen?"
-        description="Die noch nicht gespeicherten Inhalte dieser Karte gehen verloren. Bereits gespeicherte Karten bleiben erhalten."
+        description="Nur die aktuelle Eingabe geht verloren. Gespeicherte Karten bleiben."
         confirmLabel="Verwerfen"
         cancelLabel="Weiter bearbeiten"
         destructive
@@ -897,7 +897,7 @@ export function ManualCreationPanel({
       <ActionDialog
         open={imageChangeConfirmOpen}
         title="Vorhandene Masken verwerfen?"
-        description="Die Masken gehören zum aktuellen Bild und passen nicht auf ein anderes. Mit einem neuen Bild beginnst du ohne Masken."
+        description="Deine Masken passen nur auf dieses Bild. Beim Wechsel werden sie gelöscht."
         confirmLabel="Masken verwerfen"
         cancelLabel="Bild behalten"
         destructive

@@ -6,11 +6,11 @@ import { getLearningDayKey, getLearningTimeZone } from "#core/learningDay.ts";
 
 export const DASHBOARD_WIDGETS = [
   { id: "learning", title: "Dein Lernen heute", description: "Tagesziel und Fortschritt auf einen Blick.", width: "small" },
-  { id: "motivation", title: "Dein Impuls", description: "Ein täglicher Lernimpuls mit deinem Gehirn-Maskottchen.", width: "small" },
-  { id: "timer", title: "Lerntimer", description: "Zeit für Fokus. Und für eine kleine Pause.", width: "small" },
-  { id: "decks", title: "Angepinnte Stapel", description: "Deine angepinnten Stapel mit direktem Lernstart.", width: "small" },
-  { id: "todos", title: "To-dos", description: "Aufgaben aus dem Planer und eigene Vorhaben.", width: "small" },
-  { id: "heatmap", title: "Lernaktivität", description: "Deine Heatmap mit Rückblick und Ausblick.", width: "small" },
+  { id: "motivation", title: "Dein Impuls", description: "Jeden Tag eine kurze Anregung zum Lernen.", width: "small" },
+  { id: "timer", title: "Lerntimer", description: "Timer für Lernzeit und Pausen", width: "small" },
+  { id: "decks", title: "Angepinnte Stapel", description: "Angepinnte Stapel sofort lernen.", width: "small" },
+  { id: "todos", title: "To-dos", description: "Eigene Aufgaben und die aus dem Planer.", width: "small" },
+  { id: "heatmap", title: "Lernaktivität", description: "Wann du gelernt hast und was ansteht.", width: "small" },
 ] as const;
 export type DashboardWidgetId = typeof DASHBOARD_WIDGETS[number]["id"];
 /** `color` is the tile colour chosen in the editor; heatmap and timer keep their own browser-local colour instead. */

@@ -26,8 +26,8 @@ const SYNTAX: ReadonlyArray<[string, string]> = [
   ["nacken hals", "Text in allen Feldern, Antwortoptionen und Tags; jedes Wort muss vorkommen"],
   ["-kopf", "Schließt den Begriff aus"],
   ["\"vena cava\"  deck:\"Anatomie 1\"", "Genau diese Wortfolge; Anführungszeichen auch für Begriffe mit Leerzeichen"],
-  ["flag:1 or flag:2", "Einer der beiden genügt; `or` bindet schwächer als das Nebeneinander"],
-  ["(herz or lunge)  -(tag:a or tag:b)", "Klammern fassen zusammen; ein Minuszeichen\u00a0`-` davor schließt die ganze Gruppe aus"],
+  ["flag:1 or flag:2", "Einer der beiden Begriffe genügt"],
+  ["(herz or lunge)  -(tag:a or tag:b)", "Klammern bilden eine Gruppe. Mit `-` davor fällt die ganze Gruppe weg"],
   ["ursprung:scaleni", "Nur im Feld „Ursprung“, Leerzeichen im Feldnamen als Unterstrich\u00a0`_`"],
   ["did:<Stapel-ID>", "Stapel samt Unterstapeln über seine ID; setzt der Stapelfilter"],
   ["tag:anatomie", "Tag samt Untertags; `tag:none` ohne Tags"],
@@ -40,12 +40,12 @@ const SYNTAX: ReadonlyArray<[string, string]> = [
   ["rated:7  rated:7:1", "In den letzten 7 Tagen gelernt, davon mit Nochmal (2 Schwer, 3 Gut, 4 Leicht)"],
   ["added:1  edited:1  introduced:1  resched:1", "Heute hinzugefügt, bearbeitet, erstmals gelernt, neu geplant"],
   ["prop:ivl>=21  prop:d>7  prop:reps=0  prop:lapses>3", "Intervall in Tagen, Schwierigkeit 1 bis 10, Wiederholungen, Fehler; auch `<`, `<=`, `=`, `!=`"],
-  ["prop:s>=90", "Haltbarkeit in Tagen; zählt ab der nächsten Antwort einer Karte"],
+  ["prop:s>=90", "Haltbarkeit in Tagen (erst nach der nächsten Antwort bekannt)"],
   ["is:reveal  is:choice  is:cloze  is:occlusion", "Frage–Antwort, Auswahl, Lückentext, Bildverdeckung"],
   ["note:Basic  has:outdated", "Anki-Notiztyp (wie `deck:` mit `*` und Unterstrich\u00a0`_`), Karten mit veralteter Variante"],
-  ["is:unrephrasable", "Karten, für die keine Variante entsteht"],
+  ["is:unrephrasable", "Karten, die keine Variante bekommen"],
   ["card:2  is:buried", "Zweite Abfrage (Vorlage, Lücke oder Maske), heute manuell zurückgestellt"],
-  ["is:duplicate", "Inhalte mit gleicher Vorderseite im ganzen Konto, nebeneinander; Groß- und Kleinschreibung und Abstände zählen nicht"],
+  ["is:duplicate", "Im ganzen Konto nach gleichen Vorderseiten gruppiert. Großschreibung und Leerzeichen zählen nicht"],
 ];
 
 type WrittenKind = "since" | "prop" | "field";
@@ -283,9 +283,7 @@ function SyntaxHelp() {
     <div className="grid min-w-0 gap-3">
       <h3 className="core-body font-semibold text-core-text">Suchsyntax</h3>
       <p className="core-body text-pretty text-core-secondary">
-        Eine Karte erscheint nur, wenn alle Begriffe zutreffen.
-        Plus zeigt nur passende Karten, Minus blendet sie aus, der Kreis filtert nicht; stehen mehrere Zeilen einer Kategorie auf Plus, genügt eine davon.
-        Begriffe im Suchfeld wirken genauso und erscheinen als Filter.
+        Plus zeigt nur passende Karten, Minus blendet sie aus, der Kreis filtert nicht. Mehrere Plus in einer Kategorie bedeuten „oder“, verschiedene Kategorien „und“.
       </p>
       <Disclosure summary="Alle Schreibweisen">
         <dl className="mt-2 grid min-w-0 core-body">

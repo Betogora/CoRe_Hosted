@@ -42,8 +42,8 @@ export function cardEditorTitle(note: Note) {
 
 export function removedCardsDescription(count: number) {
   return count === 1
-    ? "Durch diese Änderung entfällt diese Karte samt ihrem Lernstand:"
-    : `Durch diese Änderung entfallen ${count} Karten samt ihrem Lernstand:`;
+    ? "Mit dieser Änderung wird diese Karte samt Lernstand gelöscht:"
+    : `Mit dieser Änderung werden ${count} Karten samt Lernstand gelöscht:`;
 }
 
 export function outdatedVariantCount(graph: NoteGraph, plan: NoteContentPlan) {
@@ -56,9 +56,9 @@ export function draftChangeSummary(graph: NoteGraph, plan: NoteContentPlan) {
   const parts: string[] = [];
   const labels = (cards: Card[], content: NoteContent) => cards.map((card) => notePromptLabel(content, card.promptKey)).join(", ");
   if (plan.newCards.length) parts.push(`${plan.newCards.length === 1 ? "1 neue Karte" : `${plan.newCards.length} neue Karten`} (${labels(plan.newCards, plan.note.content)})`);
-  if (plan.removedCards.length) parts.push(`${plan.removedCards.length === 1 ? "1 Karte entfällt" : `${plan.removedCards.length} Karten entfallen`} (${labels(plan.removedCards, graph.note.content)})`);
+  if (plan.removedCards.length) parts.push(`${plan.removedCards.length} gelöscht (${labels(plan.removedCards, graph.note.content)})`);
   const outdated = outdatedVariantCount(graph, plan);
-  if (outdated) parts.push(outdated === 1 ? "1 Variante wird veraltet" : `${outdated} Varianten werden veraltet`);
+  if (outdated) parts.push(`${outdated === 1 ? "1 Variante" : `${outdated} Varianten`} veraltet`);
   return parts.length ? `Beim Speichern: ${parts.join(", ")}.` : null;
 }
 

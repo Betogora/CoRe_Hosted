@@ -215,7 +215,7 @@ export function ExamWeekCalendar({ exams, shown, onToggleExam, capacity, forecas
       previous={{ label: "Vorherige Woche", onSelect: () => { setWeek(shiftExamDay(week, -7)); setSelection(null); setSelectedId(""); } }}
       next={{ label: "Nächste Woche", onSelect: () => { setWeek(shiftExamDay(week, 7)); setSelection(null); setSelectedId(""); } }}
     />
-    {activeSubject ? <p role="status" className="core-body text-core-text">{activeSubject.name}: Karten ausgewählt. Tippe einen Lernblock an, um die Aufgabe zuzuordnen.</p> : null}
+    {activeSubject ? <p role="status" className="core-body text-core-text">Tippe auf einen Lernblock, um „{activeSubject.name}“ dort einzuplanen.</p> : null}
     <div ref={scroller} className="relative max-h-[40rem] overflow-auto" role="region" aria-label="Wochenkalender mit Stundenraster, horizontal und vertikal scrollbar" tabIndex={0}>
       <div className="min-w-[56rem]">
         <div data-week-todos className="sticky top-0 z-20 grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-b border-core-border bg-core-surface">

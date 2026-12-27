@@ -258,7 +258,7 @@ test("[Vertrag: Kartenverwaltung] Stapel, Sortierung und ungespeicherte Änderun
   await expect(changesDialog).toBeVisible();
   await changesDialog.getByRole("button", { name: "Speichern" }).click();
   await expect(changesDialog).toBeVisible();
-  await expect(page.getByText("Bitte die markierten Felder prüfen.")).toBeVisible();
+  await expect(page.getByText("Prüfe die markierten Felder.")).toBeVisible();
   await changesDialog.getByRole("button", { name: "Weiter bearbeiten" }).click();
 
   await front.fill("Ungespeicherte Karte B1");
@@ -404,7 +404,7 @@ test("[Vertrag: URL-Kontext] @beta-core Reload, Direktlink und Review-Rückweg e
   ));
   await page.reload();
   await completeReview(page);
-  await page.getByRole("button", { name: "Zurück zum Ausgangspunkt" }).click();
+  await page.getByRole("button", { name: "Zurück", exact: true }).click();
   await expect(page).toHaveURL(cardUrl.replace("cardTab=content", "cardTab=general"));
   await expect(page.getByTestId("card-detail-dialog").getByRole("heading", { level: 2 })).toContainText("Karte B2");
 
@@ -571,18 +571,20 @@ test("[Vertrag: Browser-History und sichere Fallbacks] @beta-core Zurück, Vorw�
 
   await page.goto("/lernen?deck=missing-deck");
   await waitForApp(page);
-  await expect(page.getByText("Stapel nicht gefunden oder nicht verfügbar.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stapel nicht gefunden", exact: true })).toBeVisible();
+  await expect(page.getByText("Er wurde gelöscht oder gehört zu einem anderen Konto.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Zu Lernen" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Zur Kartenverwaltung" })).toBeVisible();
 
   await page.goto(`/kartenstapel?deck=${DECK_IDS.childB}&card=missing-card`);
   await waitForApp(page);
-  await expect(page.getByText("Die verlinkte Karte ist in diesem Stapel nicht mehr verfügbar.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Die Karte ist nicht mehr in diesem Stapel.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Zur Kartenliste" })).toBeVisible();
 
   await page.goto("/decks/missing-deck/review?returnView=decks&returnDeck=missing-deck&returnCard=missing-card");
   await waitForApp(page);
-  await expect(page.getByText("Stapel nicht gefunden oder nicht verfügbar.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stapel nicht gefunden", exact: true })).toBeVisible();
+  await expect(page.getByText("Er wurde gelöscht oder gehört zu einem anderen Konto.", { exact: true })).toBeVisible();
 });
 
 test("Der Lernstart öffnet sofort die Lernsitzung und lässt sich vor der ersten Karte abbrechen", async ({ page }) => {

@@ -52,6 +52,6 @@ test("browser request sends the session token and returns only a valid answer", 
   assert.equal(answer, "ATP speichert Energie.");
   assert.equal((sent?.headers as Record<string, string>).Authorization, "Bearer token");
   assert.deepEqual(JSON.parse(String(sent?.body)), request);
-  await assert.rejects(requestAiCardHelp(request, supabase, { fetchImpl: async () => Response.json({ answer: "" }) }), /keine gültige Antwort/);
+  await assert.rejects(requestAiCardHelp(request, supabase, { fetchImpl: async () => Response.json({ answer: "" }) }), /Das hat nicht geklappt\. Frag noch einmal\./);
   await assert.rejects(requestAiCardHelp(request, supabase, { fetchImpl: async () => Response.json({ error: { code: "rate_limited", message: "Zu viele Fragen." } }, { status: 429 }) }), /Zu viele Fragen\./);
 });

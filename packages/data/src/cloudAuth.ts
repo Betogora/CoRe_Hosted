@@ -93,7 +93,7 @@ const profileRowSchema = v.looseObject({
 
 function validateProfileRow(input: unknown): ProfileRow {
   const result = v.safeParse(profileRowSchema, input);
-  if (!result.success) throw new Error("Cloud-Profildaten hatten ein ungültiges Format.");
+  if (!result.success) throw new Error("Die Daten ließen sich nicht laden. Lade die Seite neu.", { cause: result.issues });
   return result.output as ProfileRow;
 }
 
@@ -125,7 +125,7 @@ function isSessionMissing(error: any) {
   );
 }
 
-export function formatCloudAuthError(error: any, fallback = "Aktion konnte nicht abgeschlossen werden."): string {
+export function formatCloudAuthError(error: any, fallback = "Das hat nicht geklappt. Versuche es erneut."): string {
   const code = String(error?.code ?? error?.status ?? error?.name ?? "").toLowerCase();
   const message = String(error?.message ?? "").toLowerCase();
   const causeCode = String(error?.cause?.code ?? error?.cause?.status ?? error?.cause?.name ?? "").toLowerCase();
@@ -143,7 +143,7 @@ export function formatCloudAuthError(error: any, fallback = "Aktion konnte nicht
     combined.includes("link is invalid") ||
     combined.includes("link has expired")
   ) {
-    return "Dieser Anmelde- oder Wiederherstellungslink ist abgelaufen oder wurde bereits verwendet. Fordere bitte einen neuen Link an.";
+    return "Dieser Link ist abgelaufen oder wurde schon benutzt. Fordere einen neuen an.";
   }
 
   if (
@@ -152,11 +152,11 @@ export function formatCloudAuthError(error: any, fallback = "Aktion konnte nicht
     combined.includes("refresh_token_not_found") ||
     combined.includes("invalid refresh token")
   ) {
-    return "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.";
+    return "Deine Anmeldung ist abgelaufen. Melde dich neu an.";
   }
   if (code === "user_not_found") return "Dieses Konto gibt es nicht mehr.";
   if (isSessionMissing(error) || isSessionMissing(error?.cause)) {
-    return "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.";
+    return "Deine Anmeldung ist abgelaufen. Melde dich neu an.";
   }
   if (
     error?.name === "AuthRetryableFetchError" ||
@@ -167,41 +167,41 @@ export function formatCloudAuthError(error: any, fallback = "Aktion konnte nicht
     combined.includes("network request failed") ||
     combined.includes("err_network")
   ) {
-    return "Supabase ist momentan nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut.";
+    return "CoRe ist gerade nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.";
   }
   if (combined.includes("sync_device_registration_failed")) {
-    return "Dieses Gerät konnte nicht für die Synchronisierung registriert werden.";
+    return "Dieses Gerät kann gerade nicht synchronisieren. Versuche es später erneut.";
   }
   if (code === "invalid_credentials" || message.includes("invalid login credentials")) return "E-Mail oder Passwort stimmt nicht.";
   if (combined.includes("over_email_send_rate_limit") || combined.includes("email rate limit") || (combined.includes("rate limit") && combined.includes("email"))) {
-    return "Es wurde gerade bereits eine Auth-E-Mail angefordert. Bitte warte kurz und versuche es danach erneut.";
+    return "Du hast gerade schon eine E-Mail angefordert. Warte kurz und versuche es dann erneut.";
   }
   if (combined.includes("email not confirmed") || combined.includes("not confirmed")) {
-    return "Bitte bestätige zuerst die E-Mail-Adresse. Prüfe auch Spam und Werbung.";
+    return "Bestätige zuerst deine E-Mail-Adresse. Der Link liegt in deinem Postfach, vielleicht auch im Spam.";
   }
   if (combined.includes("user already registered") || combined.includes("already registered") || combined.includes("already exists")) {
-    return "Dieser Account existiert wahrscheinlich schon. Melde dich an oder nutze „Passwort vergessen“.";
+    return "Mit dieser E-Mail gibt es wohl schon ein Konto. Melde dich an oder nutze „Passwort vergessen“.";
   }
   if ((combined.includes("signup") || combined.includes("signups")) && (combined.includes("disabled") || combined.includes("not allowed"))) {
-    return "E-Mail-Registrierung ist in Supabase aktuell deaktiviert.";
+    return "Zurzeit kannst du per E-Mail kein Konto erstellen.";
   }
   if (combined.includes("unable to validate email") || combined.includes("invalid email") || combined.includes("email address is invalid")) {
-    return "Die E-Mail-Adresse wirkt ungültig. Bitte prüfe Schreibweise und Sonderzeichen.";
+    return "Diese E-Mail-Adresse scheint nicht zu stimmen. Prüfe die Schreibweise.";
   }
   if (combined.includes("reauthentication_needed")) {
-    return "Bitte bestätige deine Identität erneut, bevor du das Passwort änderst.";
+    return "Melde dich noch einmal an, bevor du das Passwort änderst.";
   }
   if (combined.includes("reauthentication_not_valid")) {
-    return "Der Bestätigungscode ist ungültig oder abgelaufen. Fordere bitte einen neuen Code an.";
+    return "Der Code stimmt nicht oder ist abgelaufen. Fordere einen neuen an.";
   }
   if (combined.includes("weak_password") || combined.includes("authweakpassworderror")) {
     if (combined.includes("pwned") || combined.includes("leak") || combined.includes("compromised")) {
-      return "Dieses Passwort ist aus einem Datenleck bekannt. Bitte wähle ein anderes Passwort.";
+      return "Dieses Passwort tauchte in einem Datenleck auf. Wähle ein anderes.";
     }
-    return "Das Passwort erfüllt die Sicherheitsanforderungen nicht. Nutze mindestens 8 Zeichen.";
+    return "Das Passwort braucht mindestens 8 Zeichen.";
   }
-  if (message.includes("password")) return "Bitte nutze ein gültiges Passwort mit mindestens 8 Zeichen.";
-  if (message.includes("email")) return `Supabase meldet ein E-Mail-Problem: ${error.message}`;
+  if (message.includes("password")) return "Das Passwort braucht mindestens 8 Zeichen.";
+  if (message.includes("email")) return `Problem mit der E-Mail: ${error.message}`;
   return error?.message || fallback;
 }
 
@@ -310,7 +310,7 @@ export function markCloudSignedOut<Fields extends ProfileFields>(profile: Fields
 
 async function assertCloudClient(client: { auth?: unknown; from?: unknown } | null | undefined) {
   if (!client?.auth || !client?.from) {
-    throw new Error("Supabase ist noch nicht konfiguriert.");
+    throw new Error("Die Anmeldung ist hier noch nicht eingerichtet.");
   }
 }
 
@@ -384,7 +384,7 @@ export async function signUpCloudAccount<User extends CloudAuthUser>(
   await assertCloudClient(client);
   const email = normalizeEmail(profile?.email);
   if (!email || !email.includes("@")) throw new Error("Eine gültige E-Mail-Adresse ist erforderlich.");
-  if (String(password ?? "").length < 8) throw new Error("Das Passwort muss mindestens 8 Zeichen haben.");
+  if (String(password ?? "").length < 8) throw new Error("Das Passwort braucht mindestens 8 Zeichen.");
 
   const { data, error } = await client.auth.signUp({
     email,
@@ -478,7 +478,7 @@ export async function updateCloudPassword<User extends CloudAuthUser>(
   password: string,
 ) {
   await assertCloudClient(client);
-  if (String(password ?? "").length < 8) throw new Error("Das Passwort muss mindestens 8 Zeichen haben.");
+  if (String(password ?? "").length < 8) throw new Error("Das Passwort braucht mindestens 8 Zeichen.");
 
   const { data, error } = await client.auth.updateUser({ password });
   if (error) throw error;
@@ -505,7 +505,7 @@ export function readCloudAuthRedirectOutcome(location: CloudAuthLocation | null 
     return {
       kind: "error",
       code: code || "auth_redirect_error",
-      message: formatCloudAuthError({ code, message: description }, "Der Anmeldelink konnte nicht verarbeitet werden."),
+      message: formatCloudAuthError({ code, message: description }, "Der Anmeldelink hat nicht funktioniert. Fordere einen neuen an."),
     };
   }
 

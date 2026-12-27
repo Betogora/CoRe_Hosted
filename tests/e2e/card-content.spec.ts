@@ -100,9 +100,9 @@ test("[Vertrag: KI-Variante, Reveal, Originalkarte und Variantenverwaltung] @gol
   await expect.poll(() => variantReviewEventCount(page, DECK_IDS.africa)).toBe(variantEventsBefore + 1);
   await expect(page.getByRole("heading", { name: "Sitzung abgeschlossen" })).toBeVisible();
   await expect(page.getByText("1 Karte, 0 Wiederholungen")).toBeVisible();
-  await page.getByRole("button", { name: "Zurück zum Ausgangspunkt" }).click();
+  await page.getByRole("button", { name: "Zurück", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Kartenverwaltung", exact: true })).toBeVisible();
-  await page.getByPlaceholder("Stapel, Vorderseite, Rückseite, Felder oder Tags durchsuchen").fill("Côte d'Ivoire");
+  await page.getByPlaceholder("In Stapeln, Karten und Tags suchen").fill("Côte d'Ivoire");
   await expect(page.getByRole("button", { name: "Was ist die Hauptstadt von Côte d'Ivoire?" })).toBeVisible();
 });
 
@@ -146,7 +146,7 @@ test("card rescheduling preserves scheduler state and keeps version history out 
   await expect(page.getByRole("button", { name: "Neu planen" })).toBeEnabled();
   await page.getByRole("button", { name: "Neu planen" }).click();
   const toast = page.locator('[data-toast-region="true"]');
-  await expect(toast).toContainText(`Nächste Fälligkeit auf ${selectedDay}.${selectedMonth}.${selectedYear} gelegt.`);
+  await expect(toast).toContainText(`Nächster Termin: ${selectedDay}.${selectedMonth}.${selectedYear}.`);
   await expect(toast.getByRole("button", { name: "Rückgängig" })).toBeVisible();
 
   const scheduled = await storedCard(page, DECK_IDS.africa, stableId("card_world_capitals_civ"));
@@ -188,7 +188,7 @@ test("a card moved out of the opened deck, moved back and duplicated stays reach
   await expect.poll(async () => Boolean(await storedCard(page, DECK_IDS.europe, stableId("card_world_capitals_alb")))).toBe(true);
 
   await editor.getByRole("button", { name: "Duplizieren", exact: true }).click();
-  await expect(toast).toContainText("Kopie unter der Karte angelegt.");
+  await expect(toast).toContainText("Kopie unter der Karte eingefügt.");
   await expect(editor.getByRole("heading", { level: 2 })).toHaveText("Was ist die Hauptstadt von Albanien?");
   const europe = (await readAppState(page)).decks.find((deck: { id: string }) => deck.id === DECK_IDS.europe);
   const copy = europe.cards.find((card: any) => card.id !== stableId("card_world_capitals_alb") && frontHtml(card)?.includes("Albanien") && frontHtml(card)?.includes("(Kopie)"));
@@ -209,7 +209,7 @@ test("[Vertrag: manuell mit PDF bis Bearbeiten und Review] @golden-e2e @beta-cor
   const sourceInput = page.locator('input[type="file"][accept*=".pdf"]');
   await expect(sourceInput).toHaveAttribute("accept", ".pdf,.txt,.md,.markdown");
   await sourceInput.setInputFiles({ name: "liste.csv", mimeType: "text/csv", buffer: Buffer.from("Frage;Antwort") });
-  await expect(page.getByText("„liste.csv“ ist als Quelle nicht möglich. Möglich sind PDF, Text oder Markdown.")).toBeVisible();
+  await expect(page.getByText("„liste.csv“ geht hier nicht. Nutze PDF, Text oder Markdown.")).toBeVisible();
   await sourceInput.setInputFiles(PDF_SELECTION_FIXTURE);
 
   const viewer = page.getByTestId("pdf-document-viewer");

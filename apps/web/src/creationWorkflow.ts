@@ -1,4 +1,4 @@
-import { createManualNoteContent, createOcclusionNoteContent, parseNoteContent, validateManualNoteInput, validateOcclusionInput, type ManualContentKind, type ManualNoteErrors, type ManualNoteInput, type OcclusionMode } from "#core/coreModel.ts";
+import { createManualNoteContent, createOcclusionNoteContent, INVALID_NOTE_CONTENT_MESSAGE, parseNoteContent, validateManualNoteInput, validateOcclusionInput, type ManualContentKind, type ManualNoteErrors, type ManualNoteInput, type OcclusionMode } from "#core/coreModel.ts";
 import { createDocumentFromFile } from "./documentModel.ts";
 import { appendPlainTextToCardHtml } from "#core/richText.ts";
 import { downscaleImageToFullHd } from "./imageDownscale.ts";
@@ -136,7 +136,7 @@ function getReferencedManualImages(input: ManualCreationInput = {}): ManualImage
   }
   return getManualImageReferences(input).map((reference) => {
     const attachment = attachments.get(reference);
-    if (!attachment) throw new Error("Mindestens ein eingefügtes Bild ist nicht mehr verfügbar. Bitte füge es erneut ein.");
+    if (!attachment) throw new Error("Ein Bild ist nicht mehr da. Füge es erneut ein.");
     return attachment;
   });
 }
@@ -159,14 +159,14 @@ function validateManualCard(input: ManualCreationInput = {}): ManualValidation {
     const errors = validateOcclusionInput(input.occlusion);
     if (errors.image || errors.masks) return { ok: false, content: null, media: null, errors: { occlusion: errors.image ?? errors.masks } };
     const parsed = parseNoteContent(createOcclusionNoteContent({ ...input.occlusion, header: input.front, extra: input.back, additionalFields: input.additionalFields, tags: input.tags }));
-    if (!parsed.ok) return { ok: false, content: null, media: null, errors: { occlusion: parsed.errors.join(" ") } };
+    if (!parsed.ok) return { ok: false, content: null, media: null, errors: { occlusion: INVALID_NOTE_CONTENT_MESSAGE } };
     return { ok: true, content: parsed.value, media: Object.fromEntries(getManualImageReferences(input).map((sha1) => [sha1, sha1])), errors: {} };
   }
   const noteInput = manualNoteInput(input);
   const errors = validateManualNoteInput(noteInput);
   if (Object.keys(errors).length > 0) return { ok: false, content: null, media: null, errors };
   const parsed = parseNoteContent(createManualNoteContent(noteInput));
-  if (!parsed.ok) return { ok: false, content: null, media: null, errors: { front: parsed.errors.join(" ") } };
+  if (!parsed.ok) return { ok: false, content: null, media: null, errors: { front: INVALID_NOTE_CONTENT_MESSAGE } };
   const media = Object.fromEntries(getManualImageReferences(input).map((sha1) => [sha1, sha1]));
   return { ok: true, content: parsed.value, media, errors: {} };
 }
@@ -178,10 +178,10 @@ export function createCreationWorkflow({
   return {
     async prepareManualImage(file: Blob & { name?: string }): Promise<ManualImageAttachment> {
       if (!(file instanceof Blob) || !file.type.startsWith("image/")) {
-        throw new Error("Bitte füge eine Bilddatei ein.");
+        throw new Error("Das ist kein Bild. Füge eine Bilddatei ein.");
       }
       if (!globalThis.crypto?.subtle) {
-        throw new Error("Das Bild kann in diesem Browser nicht sicher verarbeitet werden.");
+        throw new Error("Das Bild lässt sich nicht einfügen. Probiere eine andere Bilddatei.");
       }
       const image = await downscaleImageToFullHd(file);
       const sha1 = await sha1DigestHex(await image.arrayBuffer());
@@ -206,14 +206,14 @@ export function createCreationWorkflow({
       for (const value of attachments) {
         if (!value) continue;
         const attachment = normalizeManualImageAttachment(value);
-        if (!attachment) throw new Error("Mindestens ein Bild enthält ungültige Dateidaten.");
+        if (!attachment) throw new Error("Ein Bild konnte nicht gespeichert werden. Füge es noch einmal ein.");
         unique.set(attachment.sha1, attachment);
       }
       const prepared = [...unique.values()];
       if (prepared.length === 0) return prepared;
       const cached = await mediaStore.cacheMedia(prepared.map((attachment) => ({ sha1: attachment.sha1, name: attachment.originalName, size: attachment.size, mimeType: attachment.mimeType, blob: attachment.blob })));
       if (cached.count !== prepared.length) {
-        throw new Error(cached.errors[0] || "Mindestens ein Bild konnte nicht lokal gespeichert werden.");
+        throw new Error(cached.errors[0] || "Ein Bild konnte nicht gespeichert werden. Füge es noch einmal ein.");
       }
       return prepared;
     },
@@ -227,14 +227,14 @@ export function createCreationWorkflow({
         }).result;
         return { status: result.status, message: result.message };
       } catch (error) {
-        return { status: "blocked", message: describeError(error, "Die Karte ist lokal gespeichert, aber mindestens ein Bild konnte nicht gespeichert werden.") };
+        return { status: "blocked", message: describeError(error, "Die Karte ist gespeichert, aber ein Bild fehlt. Füge es noch einmal ein.") };
       }
     },
 
     async parseApkgFile(file: File, { onStep, signal }: { onStep?: (step: string) => void; signal?: AbortSignal } = {}) {
       try {
         if (file.size > ANKI_PACKAGE_MAX_BYTES) {
-          throw new Error("Die Anki-Datei ist größer als 2 GiB. Bitte wähle eine kleinere Datei aus.");
+          throw new Error("Die Datei ist zu groß (höchstens 2 GB). Exportiere in Anki einzelne Stapel.");
         }
         const { createApkgImportPreview } = await import("./apkgImport.ts");
         const preview = await createApkgImportPreview(file, { onStep, signal });
@@ -242,7 +242,7 @@ export function createCreationWorkflow({
       } catch (error) {
         return {
           preview: null,
-          job: createApkgJob(file, "error", { errors: [describeError(error, "Der Import ist fehlgeschlagen.")] }),
+          job: createApkgJob(file, "error", { errors: [describeError(error, "Der Import hat nicht geklappt. Versuche es erneut.")] }),
         };
       }
     },
@@ -250,7 +250,7 @@ export function createCreationWorkflow({
     async commitApkgPreview(preview: ApkgCreationPreview | null, { onProgress, coreMode }: { onProgress?: (percent: number) => void; coreMode?: ImportCoreMode } = {}) {
       const reportProgress = createProgressReporter(onProgress);
       reportProgress(0);
-      if (!preview) throw new Error("Keine Anki-Vorschau zum Importieren vorhanden.");
+      if (!preview) throw new Error("Anki-Vorschau fehlt. Wähle die Datei erneut.");
       const mediaSha1s: string[] = [];
       const { cardCount, mediaCount } = preview.commitGraph;
       // Cards and media are stored side by side; many media take far longer.

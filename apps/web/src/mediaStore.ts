@@ -47,7 +47,7 @@ interface ResolvedMedia { urls: Record<string, string>; missing: Array<{ name: s
 
 const sessionAssets = new Map<string, AssetRecord>();
 const sessionQueue = new Map<string, QueueRecord>();
-const sessionWarning = "IndexedDB ist nicht verfügbar; Medien bleiben nur für diese Browser-Sitzung erhalten und können nach einem Reload nicht sicher fortgesetzt werden.";
+const sessionWarning = "Dein Browser speichert Bilder und Töne nur vorübergehend. Nach dem Neuladen fehlen sie möglicherweise.";
 const keyFor = (userId: string, sha1: string) => `${userId}\u0000${sha1}`;
 
 function openDatabase(api: IDBFactory | null): Promise<IDBDatabase | null> {
@@ -241,7 +241,7 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
         notify();
         return { status, progress, message: "Keine Medien ausstehend." };
       }
-      if (!client) return { status: "local-pending", progress, failureKind: "network", message: "Medien sind lokal gespeichert; die Cloud-Synchronisierung steht noch aus." };
+      if (!client) return { status: "local-pending", progress, failureKind: "network", message: "Bilder und Töne sind auf diesem Gerät und werden später hochgeladen." };
       try {
         await waitUntilReady;
         const synced = await uploadMediaFiles({ client, supabaseUrl, userId, files, control, onProgress(next) { progress = next; notify(); } });
@@ -255,10 +255,10 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
         status = kind === "cancelled" ? "cancelled" : retryable ? "local-pending" : progress.completed > 0 ? "partial" : "blocked";
         notify();
         const message = kind === "integrity"
-          ? "Ein Medium hat die Integritätsprüfung nicht bestanden."
-          : status === "cancelled" ? "Der Medien-Upload wurde abgebrochen."
-            : status === "local-pending" ? "Medien sind lokal gespeichert; die Cloud-Synchronisierung steht noch aus."
-              : "Mindestens ein Medium konnte nicht vollständig in der Cloud gespeichert werden.";
+          ? "Eine Datei hat die Prüfung nicht bestanden."
+          : status === "cancelled" ? "Hochladen abgebrochen."
+            : status === "local-pending" ? "Bilder und Töne sind auf diesem Gerät und werden später hochgeladen."
+              : "Mindestens eine Datei ist unvollständig im Konto. Versuche es erneut.";
         return { status, progress, failureKind: kind, message };
       }
     })();
@@ -332,7 +332,7 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
       // Kept unpinned, so the next showing loads nothing and eviction may remove it; storing must not delay the card.
       void keepDownloadedMedia(loaded.files, namesBySha1).catch(() => undefined);
     }
-    for (const [name] of Object.entries(media)) if (!urls[name]) missing.push({ name, status: "Medium fehlt lokal und in der Cloud." });
+    for (const [name] of Object.entries(media)) if (!urls[name]) missing.push({ name, status: "Bild oder Ton nicht gefunden." });
     return { urls, missing, expiresAt, revoke() { objectUrls.forEach((url) => URL.revokeObjectURL(url)); } };
   }
 
@@ -347,7 +347,7 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
     manifest: OfflineMediaManifestEntry[],
     onProgress?: (progress: { completed: number; total: number; downloadedBytes: number }) => void,
   ) {
-    if (!client || !fetchImpl) throw new Error("Cloud-Medien können ohne Verbindung nicht geladen werden.");
+    if (!client || !fetchImpl) throw new Error("Geh online, um Dateien aus deinem Konto zu laden.");
     const unique = [...new Map(manifest.map((entry) => [entry.sha1, entry])).values()];
     let completed = 0;
     let downloadedBytes = 0;
@@ -364,12 +364,12 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
       }
     }
     const signed = await signMediaUrls(client, userId, missing.map((entry) => entry.sha1));
-    if (signed.missing.length > 0) throw new Error("Mindestens ein Cloud-Medium ist nicht mehr verfügbar.");
+    if (signed.missing.length > 0) throw new Error("Eine oder mehrere Dateien sind nicht mehr abrufbar.");
     await mapWithConcurrency(missing, CLOUD_MEDIA_DOWNLOAD_CONCURRENCY, async (entry) => {
       const url = trustedSignedMediaUrl(signed.urls[entry.sha1], supabaseUrl);
-      if (!url) throw new Error("Eine Medien-URL konnte nicht sicher geprüft werden.");
+      if (!url) throw new Error("Die Sicherheit des Dateilinks ist unklar.");
       const response = await fetchImpl(url, SIGNED_MEDIA_FETCH_OPTIONS);
-      if (!response.ok) throw new Error(`Medium „${entry.originalName}“ konnte nicht geladen werden.`);
+      if (!response.ok) throw new Error(`„${entry.originalName}“ ließ sich nicht laden.`);
       const blob = await response.blob();
       if (blob.size !== entry.size) throw new Error(`Medium „${entry.originalName}“ hat eine unerwartete Größe.`);
       if (await sha1Hex(blob) !== entry.sha1) throw new Error(`Medium „${entry.originalName}“ hat eine ungültige Prüfsumme.`);

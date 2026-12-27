@@ -202,7 +202,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
     if (!bundle) return;
     let active = true;
     bundle.promise.then((value) => { if (active) { setShown({ reps, value }); setError(""); } })
-      .catch(() => { if (active) setError("Die Karte konnte nicht dargestellt werden."); });
+      .catch(() => { if (active) setError("Die Karte konnte nicht angezeigt werden."); });
     return () => { active = false; };
   }, [bundle, reps]);
   /** The card after every click so far; null when they do not survive one. */
@@ -228,7 +228,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
       const { mathCss, scripts } = await bundle.promise;
       const result = await renderCard({ note, card, side: "answer", surface, theme, mathCss, typedAnswer, noteTypeSource, deckName, scripts: scripts.after(events) });
       if (active) setTypedResult({ result, typed: typedAnswer, reps });
-    })().catch(() => { if (active) setError("Die Karte konnte nicht dargestellt werden."); });
+    })().catch(() => { if (active) setError("Die Karte konnte nicht angezeigt werden."); });
     return () => { active = false; };
   }, [bundle, card, deckName, events, layout, note, reps, surface, theme, typedAnswer]);
   const preparesAnswer = Boolean(presentation && preparesAnswerAhead(note, card, surface, presentation.answer));
@@ -242,7 +242,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
     "data-content-revision": note.contentRevision, "data-study-revision": card.studyRevision,
   };
   if (error) return <div {...host}>{concealed ? null : <StatusMessage tone="error" announce="assertive">{error}</StatusMessage>}</div>;
-  if (!presentation) return <div {...host}>{concealed ? null : <StatusMessage tone="info" announce="polite">Kartendarstellung wird vorbereitet …</StatusMessage>}</div>;
+  if (!presentation) return <div {...host}>{concealed ? null : <StatusMessage tone="info" announce="polite">Karte wird geladen …</StatusMessage>}</div>;
   // Until the answer side matches the final input, the question stays visible instead of a loading state.
   const answerResult = !revealed ? null : typedAnswer === undefined ? presentation.answer : typedResult?.typed === typedAnswer && typedResult.reps === reps ? typedResult.result : null;
   // An original layout turns to its back like in Anki; its back includes the front.

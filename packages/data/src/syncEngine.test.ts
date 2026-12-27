@@ -638,7 +638,7 @@ test("offline warnt der Status, wenn Änderungen wegen vollen Speichers nur im A
     isOnline: () => false,
   });
   engine.queue({ id: "one", type: SYNC_MUTATION_TYPES.entityMutation, table: "cards", payload: {} });
-  assert.match((await engine.flush()).syncStatus.message, /kann gerade nichts speichern/);
+  assert.match((await engine.flush()).syncStatus.message, /gerade nichts speichern/);
 });
 
 test("retryable failures use capped backoff and manual flush bypasses it", async () => {

@@ -39,7 +39,7 @@ test("selbst 6000 Karten an einem einzigen Tag bleiben planbar und werden als se
   const exam = plan({ examDate: shiftExamDay(date, 1), bufferDays: 1, studyTime: { dailyMinutes: 1, weekdays: Array(7).fill(true), dateOverrides: [] } });
   const result = await forecast(cards(6000), exam);
   assert.equal(result.days[0].newCardIds.length, 6000); assert.equal(result.exams[0].unscheduledNewCount, 0);
-  assert.match(result.exams[0].issues.join(" "), /An 1 Tag sind mehr als 2 neue Karten pro Minute Lernzeit eingeplant/);
+  assert.match(result.exams[0].issues.join(" "), /An 1 Tag müsstest du mehr als 2 neue Karten pro Minute lernen\./);
   assert.equal((await forecast(cards(30), plan())).exams[0].issues.length, 0, "eine machbare Menge erzeugt keinen Hinweis");
 });
 test("proportional skalierte Stunden verändern die Verteilung nicht", async () => {
@@ -102,7 +102,7 @@ test("fehlende Einführungstage und verstrichene Stichtage bleiben ausdrücklich
   assert.equal(result.exams[0].unscheduledNewCount, 100); assert.match(result.exams[0].issues.join(" "), /Lerntag/);
   assert.equal(result.exams[0].studyDays, 0);
   const late = await forecast(cards(100), plan({ bufferDays: 30 }));
-  assert.equal(late.exams[0].unscheduledNewCount, 100); assert.match(late.exams[0].issues.join(" "), /stichtag/i);
+  assert.equal(late.exams[0].unscheduledNewCount, 100); assert.match(late.exams[0].issues.join(" "), /passen nicht mehr vor den Puffer/);
 });
 test("der kalendarische Stichtag endet auch vor der späteren Lerntagsgrenze", async () => {
   const exam = plan({ examDate: "2026-10-25", bufferDays: 4 });

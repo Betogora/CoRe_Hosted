@@ -86,7 +86,7 @@ test("Unterstapel zeigen den Zweig wie die Lernen-Liste und öffnen jeden Stapel
   await expect(tree.getByTestId("content-deck-row-catalog-substack-1")).toHaveAttribute("data-deck-depth", "0");
   await lisbon.getByRole("button", { name: /^Inhalte von .* öffnen$/ }).click();
   await expect(heading.getByRole("heading", { name: "Lissabon", exact: true })).toBeVisible();
-  await expect(tree).toContainText("Keine Unterstapel");
+  await expect(tree).toContainText("Keine Unterstapel vorhanden");
   await expect(tree.getByRole("button", { name: "Karten lernen", exact: true })).toHaveClass(/core-action-primary/);
   await expect(product.getByTestId("deck-content-study")).toHaveCount(0);
 });

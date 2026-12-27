@@ -35,7 +35,7 @@ export function ImportDropWiring() {
     const target = sharedFileTarget(sharedFile.name);
     if (target) open(sharedFile, target);
     else if (sharedFile.type.startsWith("image/")) setSharedImage(sharedFile);
-    else showToast("CoRe übernimmt nur Anki-Pakete (.apkg, .colpkg), PDFs und Bilder.", { tone: "info" });
+    else showToast("Hier gehen nur Anki-Pakete (.apkg, .colpkg), PDFs und Bilder.", { tone: "info" });
   }, [sharedFile]);
 
   async function useImage(image: File, use: SharedImageUse) {
@@ -57,7 +57,7 @@ export function ImportDropWiring() {
       caption="Anki-Paket (.apkg, .colpkg)"
       onFile={(file) => {
         if (sharedFileTarget(file.name) === "import") open(file, "import");
-        else showToast("Hier kannst du nur Anki-Pakete (.apkg, .colpkg) ablegen.", { tone: "info" });
+        else showToast("Hier gehen nur Anki-Pakete (.apkg, .colpkg).", { tone: "info" });
       }}
     />
   </>);

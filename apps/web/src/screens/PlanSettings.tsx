@@ -23,7 +23,7 @@ function Usage({ status }: { status: AiQuotaStatus }) {
   return (
     <div className="core-settings-group">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="core-heading-3 text-core-text">KI im {month}</h3>
+        <h3 className="core-heading-3 text-core-text">Deine KI-Nutzung im {month}</h3>
         <span className="core-body text-core-muted">Neu ab {next}</span>
       </div>
       <div className="core-settings-list" data-testid="ai-usage">
@@ -70,7 +70,7 @@ export function PlanSettings() {
     <section className="core-settings-section" aria-labelledby="settings-plan-heading">
       <h2 id="settings-plan-heading" tabIndex={-1} className="core-heading-2 text-core-text outline-none">Tarif</h2>
       {status ? <>
-        <StatusMessage tone="info">Testbetrieb: frei wählbar, ohne Bezahlung.</StatusMessage>
+        <StatusMessage tone="info">Im Moment sind alle Tarife kostenlos. Wähle frei.</StatusMessage>
         <div className="grid gap-2 sm:grid-cols-3 sm:gap-3" role="group" aria-label="Tarif wählen">
           {AI_PLANS.map((plan) => {
             const current = plan === status.plan;

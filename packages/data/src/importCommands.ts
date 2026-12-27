@@ -40,14 +40,14 @@ export function createImportCommands(context: ImportCommandsContext) {
       await repository.flush();
       const activeSyncEngine = syncEngine();
       if (!activeSyncEngine) {
-        return { status: "local-pending", message: "Die Karten sind lokal gespeichert; die Synchronisierung steht noch aus." };
+        return { status: "local-pending", message: "Karten auf diesem Gerät gespeichert, noch nicht synchronisiert." };
       }
       const result = await activeSyncEngine.flush({ force: true });
       if (result?.paused) {
-        return { status: "blocked", message: "Die Karten sind lokal gespeichert. Ein Cloud-Konflikt verhindert den Abschluss der Synchronisierung." };
+        return { status: "blocked", message: "Die Karten sind gespeichert. Eine Änderung braucht noch deine Entscheidung." };
       }
       if (result?.deferred || activeSyncEngine.pendingCount() > 0) {
-        return { status: "local-pending", message: "Die Karten sind lokal gespeichert; die Synchronisierung steht noch aus." };
+        return { status: "local-pending", message: "Karten auf diesem Gerät gespeichert, noch nicht synchronisiert." };
       }
       const { ImportGraphVerificationError, verifyAccountImportGraph } = await import("./cloudRepository.ts");
       try {
@@ -61,9 +61,9 @@ export function createImportCommands(context: ImportCommandsContext) {
         if (error instanceof ImportGraphVerificationError) {
           await repository.requeueImportVerificationScope(verificationScope, error.repairScope);
         }
-        return { status: "local-pending", message: "Die Karten sind lokal gespeichert; die vollständige Cloud-Bestätigung steht noch aus." };
+        return { status: "local-pending", message: "Karten hier gespeichert. Die Synchronisierung ist noch nicht ganz bestätigt." };
       }
-      return { status: "cloud-ready", message: "Karten und Wiederholungen sind in der Cloud bestätigt." };
+      return { status: "cloud-ready", message: "Karten und Wiederholungen sind synchronisiert." };
     });
     pending.add(task);
     void task.retry();

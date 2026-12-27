@@ -79,7 +79,7 @@ function connectReplicaWorker(userId: string, initialState: WorkspaceState): Rep
     worker = started;
     started.onmessage = receive;
     // Failures of single calls arrive as messages, so this worker could not start or has died.
-    started.onerror = () => stop(new LocalStorageError("Der Kartenspeicher dieses Geräts ist nicht erreichbar. Falls das so bleibt, lade CoRe neu."));
+    started.onerror = () => stop(new LocalStorageError("CoRe kann hier nicht auf deine Karten zugreifen. Falls das so bleibt, lade CoRe neu."));
     sendVisibility();
     const opening = request<OpenedReplica>(nextId += 1, { kind: "open", userId, fileName, initialState });
     opening.then(() => {

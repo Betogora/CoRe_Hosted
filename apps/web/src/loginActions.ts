@@ -28,30 +28,30 @@ export async function signUp({ displayName, email, password }: { displayName: st
   try {
     const profile = await signUpCloudAccount(getSupabaseBrowserClient(), { displayName, email }, password);
     if (profile.account?.status === "pending-email-confirmation") {
-      return { message: "Account erstellt. Bitte bestätige deine E-Mail-Adresse und melde dich danach an.", messageType: "status" };
+      return { message: "Fast fertig: Öffne den Link in deiner E-Mail und melde dich an.", messageType: "status" };
     }
     dropAuthRedirect();
     return null;
   } catch (error) {
-    return failure(error, "Account konnte nicht erstellt werden.");
+    return failure(error, "Das Konto konnte nicht erstellt werden. Versuche es erneut.");
   }
 }
 
 export async function resetPassword({ email }: { email: string }): LoginResult {
   try {
     await resetCloudPassword(getSupabaseBrowserClient(), email);
-    return { message: "Wenn diese E-Mail registriert ist, wurde ein Reset-Link verschickt.", messageType: "status" };
+    return { message: "Falls es zu dieser E-Mail ein Konto gibt, ist ein Link zum Zurücksetzen unterwegs.", messageType: "status" };
   } catch (error) {
-    return failure(error, "Reset-Link konnte nicht gesendet werden.");
+    return failure(error, "Die E-Mail konnte nicht gesendet werden. Versuche es erneut.");
   }
 }
 
 export async function sendMagicLink({ email }: { email: string }): LoginResult {
   try {
     await signInWithMagicLink(getSupabaseBrowserClient(), email);
-    return { message: "Wenn dieser Account existiert, wurde ein Magic Link verschickt.", messageType: "status" };
+    return { message: "Falls es zu dieser E-Mail ein Konto gibt, ist ein Anmeldelink unterwegs.", messageType: "status" };
   } catch (error) {
-    return failure(error, "Magic Link konnte nicht gesendet werden.");
+    return failure(error, "Die E-Mail konnte nicht gesendet werden. Versuche es erneut.");
   }
 }
 
@@ -62,6 +62,6 @@ export async function updatePassword({ password, passwordRepeat }: { password: s
     dropAuthRedirect();
     return null;
   } catch (error) {
-    return { ...failure(error, "Passwort konnte nicht gespeichert werden."), recovery: true };
+    return { ...failure(error, "Das Passwort konnte nicht gespeichert werden. Versuche es erneut."), recovery: true };
   }
 }

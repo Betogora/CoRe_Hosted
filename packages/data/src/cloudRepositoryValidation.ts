@@ -313,9 +313,12 @@ const offlineMediaManifestSchema = v.object({
   createdAt: v.string(),
 });
 
+/** The learner reads what to do; `cause` names the refused answer. */
+export const invalidCloudResponse = (cause: string) => new Error("Die Daten ließen sich nicht laden. Lade die Seite neu.", { cause });
+
 function parseValue<T>(schema: v.GenericSchema<unknown, T>, input: unknown, message: string): T {
   const result = v.safeParse(schema, input);
-  if (!result.success) throw new Error(message);
+  if (!result.success) throw invalidCloudResponse(message);
   return result.output;
 }
 
@@ -324,7 +327,7 @@ function parseRows<T>(schema: v.GenericSchema<unknown, T>, input: unknown, messa
 }
 
 export function requireJsonRecord(value: unknown, message: string): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(message);
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw invalidCloudResponse(message);
   return value as Record<string, unknown>;
 }
 
@@ -368,7 +371,7 @@ export function deckFromRow(row: AccountRow): Deck {
 
 export function noteFromRow(row: AccountRow): Note {
   const parsed = parseNoteContent(row.content, String(row.translator_id));
-  if (!parsed.ok) throw new Error(`Inhalt ${String(row.id)} aus der Cloud ist ungültig: ${parsed.errors[0]}`);
+  if (!parsed.ok) throw invalidCloudResponse(`Inhalt ${String(row.id)} aus der Cloud ist ungültig: ${parsed.errors[0]}`);
   return {
     id: String(row.id),
     userId: String(row.user_id),

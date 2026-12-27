@@ -67,7 +67,7 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
     if (!parentRow) return;
 
     setDeckDraft(createDefaultDeckDraft(parentRow.id));
-    setDeckStatus(`Unterstapel unter "${parentRow.name}" anlegen.`);
+    setDeckStatus(`Neuer Unterstapel in „${parentRow.name}“`);
     setDeckStatusType("status");
     onDeckCreationHandled?.();
     window.requestAnimationFrame(() => deckNameRef.current?.focus());
@@ -82,7 +82,7 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
     const name = deckDraft.name.trim();
     if (!name) {
       showToast("");
-      setDeckStatus("Bitte gib einen Stapelnamen ein.");
+      setDeckStatus("Gib dem Stapel einen Namen.");
       setDeckStatusType("alert");
       return;
     }
@@ -93,7 +93,7 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
     });
     if (!created) {
       showToast("");
-      setDeckStatus("Der Stapel konnte nicht angelegt werden.");
+      setDeckStatus("Stapel nicht erstellt. Versuche es erneut.");
       setDeckStatusType("alert");
       return;
     }
@@ -101,8 +101,8 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
     setDeckStatus("");
     setDeckStatusType("status");
     showToast(created.parentDeckId
-      ? `Unterstapel „${created.name}“ angelegt.`
-      : `Stapel „${created.name}“ angelegt.`);
+      ? `Unterstapel „${created.name}“ erstellt.`
+      : `Stapel „${created.name}“ erstellt.`);
     window.requestAnimationFrame(() => deckNameRef.current?.focus());
   }
 
@@ -170,8 +170,8 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
       {focusedDeckMissing ? (
         <EmptyState
           icon={Layers}
-          title="Stapel nicht gefunden oder nicht verfügbar."
-          body="Der verlinkte Stapel wurde gelöscht oder steht in diesem Account nicht zur Verfügung."
+          title="Stapel nicht gefunden"
+          body="Er wurde gelöscht oder gehört zu einem anderen Konto."
           action={
             <div className="flex flex-wrap justify-center gap-3">
               <ActionButton type="button" variant="primary" onClick={() => onFocusDeck(null)}>

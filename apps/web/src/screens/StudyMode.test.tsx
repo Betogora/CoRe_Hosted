@@ -91,7 +91,7 @@ test("StudyMode exposes no origin or scheduler hints before reveal", () => {
     />,
   );
 
-  assert.match(markup, /Kartendarstellung wird vorbereitet …/);
+  assert.match(markup, /Karte wird geladen …/);
   assert.match(markup, /data-testid="study-card-content"/);
   assert.match(markup, /Antwort anzeigen/);
   assert.doesNotMatch(markup, /Erklär mal/);
@@ -161,7 +161,7 @@ test("StudyMode shows a loading status instead of an empty card while the conten
   );
 
   assert.match(markup, /role="status"[^>]*><span class="sr-only">Karte wird geladen<\/span>/);
-  assert.doesNotMatch(markup, /Kartendarstellung wird vorbereitet/);
+  assert.doesNotMatch(markup, /Karte wird geladen …/);
 });
 
 test("StudyMode exposes labeled learning without an idle Lerntimer", () => {
@@ -325,7 +325,7 @@ test("StudyMode explains when every due card is hidden by the daily limit", () =
   );
 
   assert.match(markup, /Tageslimit erreicht/);
-  assert.match(markup, /1 fällige Karte bleibt wegen deiner Tageslimits/);
+  assert.match(markup, /1 fällige Karte kommt später dran, weil dein Tageslimit erreicht ist\./);
   assert.doesNotMatch(markup, /Keine fälligen Karten/);
 });
 

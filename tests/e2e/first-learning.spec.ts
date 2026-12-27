@@ -192,7 +192,7 @@ test("KI-Hilfe beantwortet Fragen zur aufgedeckten Karte, zeigt Fehler und brich
   await page.route("**/api/ai/card-help", async (route) => {
     bodies.push(route.request().postDataJSON());
     if (bodies.length === 1) return route.fulfill({ json: { answer: "ATP speichert Energie.\n\n- Es entsteht in der Zellatmung.", model: "test", privacyMode: "zdr", usage: null } });
-    if (bodies.length === 2) return route.fulfill({ status: 429, json: { error: { code: "rate_limited", message: "„Erklär mal“ ist gerade ausgelastet. Bitte versuche es in einer Minute erneut." } } });
+    if (bodies.length === 2) return route.fulfill({ status: 429, json: { error: { code: "rate_limited", message: "Bei mir ist gerade viel los. Frag in einer Minute noch mal." } } });
     await new Promise<void>((resolve) => { hold = resolve; });
     await route.abort().catch(() => undefined);
   });
@@ -208,8 +208,8 @@ test("KI-Hilfe beantwortet Fragen zur aufgedeckten Karte, zeigt Fehler und brich
 
   await help.getByRole("textbox", { name: "Frage zu dieser Karte" }).fill("Warum Phosphat?");
   await help.getByRole("button", { name: "Frage senden" }).click();
-  await expect(help.getByText("„Erklär mal“ ist gerade ausgelastet.", { exact: false })).toBeVisible();
-  expect(bodies[1]).toMatchObject({ mode: "question", question: "Warum Phosphat?", history: [{ question: "Erkläre mir diese Karte.", answer: "ATP speichert Energie.\n\n- Es entsteht in der Zellatmung." }] });
+  await expect(help.getByText("Bei mir ist gerade viel los.", { exact: false })).toBeVisible();
+  expect(bodies[1]).toMatchObject({ mode: "question", question: "Warum Phosphat?", history: [{ question: "Erklär mir die Karte.", answer: "ATP speichert Energie.\n\n- Es entsteht in der Zellatmung." }] });
 
   await help.getByRole("button", { name: "Beispiel" }).click();
   await expect(help.getByText("Ich denke nach …")).toBeVisible();
@@ -226,7 +226,7 @@ test("KI-Hilfe beantwortet Fragen zur aufgedeckten Karte, zeigt Fehler und brich
 
   await page.getByRole("button", { name: "Antwort anzeigen" }).click();
   await page.getByRole("button", { name: "Erklär mal" }).click();
-  await expect(help.getByText("Erkläre mir diese Karte.")).toHaveCount(0);
+  await expect(help.getByText("Erklär mir die Karte.")).toHaveCount(0);
   await expect(help.getByText("Ich denke nach …")).toHaveCount(0);
 });
 
@@ -250,7 +250,7 @@ test("ungenutzte neue Karten verlinken gezielt zum fokussierten Tageslimit", asy
   await page.getByTestId(`deck-options-menu-${deckId}`).getByRole("button", { name: "Lernen", exact: true }).click();
   const emptyDialog = page.getByRole("dialog", { name: "Tageslimit erreicht" });
   await expect(emptyDialog).toBeVisible();
-  await expect(emptyDialog).toContainText("1 neue Karte bleibt wegen deiner Tageslimits für später vorgemerkt.");
+  await expect(emptyDialog).toContainText("1 neue Karte kommt später dran, weil dein Tageslimit erreicht ist.");
   await emptyDialog.getByRole("button", { name: "Neue Karten pro Tag anpassen" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/lernen\\?.*settingsDeck=${deckId}&settings=neue-karten`));

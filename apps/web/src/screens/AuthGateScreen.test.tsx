@@ -42,14 +42,14 @@ test("auth gate names every further mode with a visible heading in the same pane
 test("auth fields report in German what keeps the form from being sent, only for the fields shown", () => {
   const shown = { needsEmail: true, needsPassword: true, needsRepeat: false };
   assert.deepEqual(authFieldErrors({ email: "", password: "", passwordRepeat: "", ...shown }), {
-    email: "Bitte gib deine E-Mail-Adresse ein.",
-    password: "Bitte gib dein Passwort ein.",
+    email: "Gib deine E-Mail-Adresse ein.",
+    password: "Gib dein Passwort ein.",
   });
   assert.deepEqual(authFieldErrors({ email: "lea", password: "kurz", passwordRepeat: "", ...shown }), {
-    email: "Bitte gib eine gültige E-Mail-Adresse ein.",
+    email: "Gib eine gültige E-Mail-Adresse ein.",
     password: "Das Passwort braucht mindestens 8 Zeichen.",
   });
   assert.deepEqual(authFieldErrors({ email: " lea@example.org ", password: "langes Passwort", passwordRepeat: "", ...shown }), {});
-  assert.deepEqual(authFieldErrors({ email: "", password: "", passwordRepeat: "", needsEmail: true, needsPassword: false, needsRepeat: false }), { email: "Bitte gib deine E-Mail-Adresse ein." });
-  assert.deepEqual(authFieldErrors({ email: "", password: "langes Passwort", passwordRepeat: "", needsEmail: false, needsPassword: true, needsRepeat: true }), { passwordRepeat: "Bitte wiederhole das Passwort." });
+  assert.deepEqual(authFieldErrors({ email: "", password: "", passwordRepeat: "", needsEmail: true, needsPassword: false, needsRepeat: false }), { email: "Gib deine E-Mail-Adresse ein." });
+  assert.deepEqual(authFieldErrors({ email: "", password: "langes Passwort", passwordRepeat: "", needsEmail: false, needsPassword: true, needsRepeat: true }), { passwordRepeat: "Wiederhole das Passwort." });
 });
