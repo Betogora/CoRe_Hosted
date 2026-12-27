@@ -10961,10 +10961,16 @@ Laufzeiten bei jedem Lauf selbst.</p>
 <td>ja, <code>affected-e2e</code> ist Pflicht-Check für <code>main</code></td>
 </tr>
 <tr>
-<td>jedes Vercel-Deployment</td>
+<td>Vercel-Deployment für Production</td>
 <td>Build-Befehl in <code>vercel.json</code></td>
 <td><code>npm run gate:push</code></td>
 <td>ja, ohne Erfolg kein Deployment</td>
+</tr>
+<tr>
+<td>Vercel-Vorschau</td>
+<td>wie oben</td>
+<td><code>npm run build</code> mit Bundlebudgets; den Rest prüft <code>quality</code></td>
+<td>ja, ohne Erfolg keine Vorschau</td>
 </tr>
 <tr>
 <td>täglich 02:17 UTC, veröffentlichtes Release, manuell</td>

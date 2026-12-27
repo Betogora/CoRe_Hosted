@@ -13,7 +13,8 @@ Laufzeiten bei jedem Lauf selbst.
 | Pull Request, Push auf `main`, manuell | GitHub `ci.yml`, Job `quality` | `npm run gate:push` | ja, Pflicht-Check für `main` |
 | wie oben | GitHub `ci.yml`, sechs Jobs `catalog-e2e-shard`, Sammeljob `catalog-e2e` | `npm run test:e2e:catalog` | ja, Pflicht-Check für `main` |
 | Pull Request | GitHub `ci.yml`, fünf Jobs `affected-e2e-shard`, Sammeljob `affected-e2e` | `npm run test:e2e:affected:local` mit `CORE_E2E_SHARD` | ja, `affected-e2e` ist Pflicht-Check für `main` |
-| jedes Vercel-Deployment | Build-Befehl in `vercel.json` | `npm run gate:push` | ja, ohne Erfolg kein Deployment |
+| Vercel-Deployment für Production | Build-Befehl in `vercel.json` | `npm run gate:push` | ja, ohne Erfolg kein Deployment |
+| Vercel-Vorschau | wie oben | `npm run build` mit Bundlebudgets; den Rest prüft `quality` | ja, ohne Erfolg keine Vorschau |
 | täglich 02:17 UTC, veröffentlichtes Release, manuell | GitHub `nightly-core.yml` | `npm run gate:nightly` | ja |
 | montags 04:17 UTC, manuell | GitHub `weekly-performance.yml` | `npm run performance:measure:local` | ja |
 | manuell | GitHub `paired-performance.yml` | `npm run performance:messlatte` und `tsx scripts/runLocalE2E.ts --gate=paired-performance` | nein, Messung |
