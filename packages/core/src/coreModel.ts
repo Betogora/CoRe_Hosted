@@ -51,6 +51,7 @@ export {
   shownMedia,
 } from "./coreModel/notes.ts";
 export {
+  clozeOrdinals,
   deriveNotePromptKeys,
   noteContentMediaRefs,
   notePromptLabel,

@@ -50,7 +50,7 @@ Karte
 ### Inhaltsformen
 
 - **Frage–Antwort:** optional mit Rückrichtung; dann entstehen zwei unabhängige Karten mit eigenem Lernstand.
-- **Lückentext:** Jede Lückengruppe ist eine eigene Karte.
+- **Lückentext:** Jede Lückengruppe ist eine eigene Karte. Bei Importen zählen die Lücken aller Felder, die die Vorlage als Lückentext zeigt, auch die eines Felds namens „Extra“ oder „Quelle“.
 - **Auswahl:** Single Choice (genau eine richtige von mindestens zwei Optionen), Multiple Choice (mindestens eine richtige; alle dürfen richtig sein) und Kprim (beliebig viele Aussagen, jede richtig oder falsch; nur aus Anki-Importen). Ein Inhalt ergibt genau eine Karte, nicht mit Lücken oder Rückrichtung kombinierbar.
 - **Bildverdeckung:** Jede Maskengruppe ist eine eigene Karte ([Bildverdeckung](erstellen-import.md#bildverdeckung)).
 - **Antwort eintippen:** Baustein für Frage–Antwort; die Eingabe wird zeichengenau wie in Anki verglichen und selbst bewertet.
@@ -61,6 +61,7 @@ Karte
 
 - Review, Vorschau, Editor und Importvorschau zeigen dieselbe Karte gleich, im CoRe-Design.
 - Beim Aufdecken bleibt die Frage stehen; die Antwort folgt und wiederholt die Frage nicht.
+- Text, den der Autor im Feld selbst versteckt, bleibt wie in Anki versteckt. Beim Eintippen zählen die Töne des Felds nicht mit.
 - Generisch übersetzte Importe zeigen auch im CoRe-Design Text, Reihenfolge, Abschnitte und Bilder ihrer Vorlage, nur nicht deren Gestaltung. Was die Vorlage versteckt oder erst ein Script oder Bedienelement zeigt, steht vorn nicht und folgt nach der Antwort als Zusatz. `Zusatz`, `Quelle` und `Notiz` bleiben vorn auch dann aus, wenn die Vorlage sie dort zeigt. Baut erst ein Script die Vorderseite auf, stehen die Fragefelder unter dem Text, den die Vorlage selbst zeigt; eingeklappte Abschnitte sind dann Hinweise und folgen darunter. Eine Lücke, die Anki eintippen lässt, bleibt eine gezeigte Lücke; Eintippen gibt es nur bei Frage und Antwort. Dasselbe gilt für importierte Bildverdeckungen und Auswahlfragen: Das Bild mit seinen Masken steht an seinem Platz in der Vorlage; Optionen und Lösung zeigt CoRe selbst, deren Beschriftung in der Vorlage entfällt.
 - Im Editor ergänzte Felder eines Imports kennt dessen Vorlage nicht. Sie folgen ihrer Rolle nach unter der Karte, auch im Originallayout und neben einem Script.
 - Single Choice deckt mit der Auswahl auf, Multiple Choice und Kprim erst nach ausdrücklicher Prüfung.

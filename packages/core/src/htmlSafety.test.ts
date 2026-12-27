@@ -183,6 +183,17 @@ test("inline styles from scripts load files of the package or nothing", () => {
   assert.doesNotMatch(sanitizeLayoutHtml(`<p style="list-style:'\u2028' image-set('//evil.example/a' 1x)">x</p>`), /evil/);
 });
 
+test("text the author hides stays hidden, other layout still goes", () => {
+  for (const style of ["display:none", "display: none !important", "visibility:hidden", "opacity:0", "opacity:0.0", "font-size:0px"]) {
+    const safe = sanitizeNoteHtml(`<span style="${style};position:absolute">x</span>`);
+    assert.equal(safe, `<span style="${style.replace(": ", ":")}">x</span>`);
+    assert.equal(sanitizeNoteHtml(safe), safe);
+  }
+  assert.equal(sanitizeStyledNoteHtml('<b style="left:0;display: none !important">x</b>'), '<b style="left:0;display: none !important">x</b>');
+  assert.equal(sanitizeNoteHtml("<p hidden>x</p>"), "<p hidden>x</p>");
+  for (const style of ["display:block", "opacity:0.5", "opacity:.05", "font-size:10px", "visibility:visible"]) assert.equal(sanitizeNoteHtml(`<b style="${style}">x</b>`), "<b>x</b>", style);
+});
+
 test("CSS from scripts loads files of the package or nothing", () => {
   const file = (name: string) => ["_bild.png", "Schrift (1).woff2"].find((known) => known === name) ?? null;
   for (const css of [
