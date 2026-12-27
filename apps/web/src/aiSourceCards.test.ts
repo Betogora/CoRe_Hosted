@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { adoptionDeckId, describeAiSourceCardsRun, proposalNoteContent, readAiSource, requestAiSourceCards, runAiSourceCards, saveProposals, splitAiSource, type AiSourceCardsRequester, type SourceUnit } from "./aiSourceCards.ts";
+import { adoptionDeckId, describeAiSourceCardsRun, partlySavedMessage, proposalNoteContent, readAiSource, requestAiSourceCards, runAiSourceCards, saveProposals, splitAiSource, type AiSourceCardsRequester, type SourceUnit } from "./aiSourceCards.ts";
 import { createNote } from "#core/coreModel.ts";
 import { AiSourceCardsError, MAX_SOURCE_CARDS_PER_PORTION, parseAiSourceCardsRequest, type AiSourceCardsRequest, type AiSourceStageRequest, type GeneratedSourceCard, type GeneratedSourceCards, type GeneratedSourceItems, type GeneratedSourceSelection } from "#core/aiSourceCardsContract.ts";
 import { aiSourceCardTarget, createAiSourceCreationDraft } from "#core/aiSourceCreation.ts";
@@ -232,6 +232,11 @@ test("Übernahme speichert nacheinander, der erste Vorschlag legt den Stapel an,
   const thrown = await saveProposals(proposals, { deckId: "deck-alt", deckName: "Skript" }, async () => { throw new Error("Speicher voll."); });
   assert.deepEqual(thrown, { deckId: "deck-alt", saved: 0, createdCards: 0, error: "Speicher voll." });
   assert.deepEqual(await saveProposals(proposals, { deckId: "deck-alt", deckName: "Skript" }, async () => ({ deck: { id: "deck-alt" }, cardIds: ["a", "b"] })), { deckId: "deck-alt", saved: 3, createdCards: 6, error: null });
+});
+
+test("Teilweise gespeichert: die Aufforderung steht einmal da, auch wenn der Fehler sie schon enthält", () => {
+  assert.equal(partlySavedMessage(2, 3, "Der Download ist unvollständig. Versuche es erneut."), "2 von 3 gespeichert. Der Download ist unvollständig. Die übrigen sind noch hier. Versuche es erneut.");
+  assert.equal(partlySavedMessage(0, 3, "Speicher voll."), "0 von 3 gespeichert. Speicher voll. Die übrigen sind noch hier. Versuche es erneut.");
 });
 
 test("Eine Wiederholung der Übernahme bleibt im gewählten oder im zuvor angelegten Stapel", async () => {

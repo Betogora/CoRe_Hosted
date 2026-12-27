@@ -433,6 +433,13 @@ export async function saveProposals(proposals: ProposalDraft[], target: { deckId
   }
 }
 
+/** Some save errors already end with the retry sentence, which must not appear twice. */
+export function partlySavedMessage(saved: number, total: number, error: string | null) {
+  const retry = "Versuche es erneut.";
+  const reason = error?.endsWith(retry) ? error.slice(0, -retry.length).trim() : error;
+  return [`${saved.toLocaleString("de-DE")} von ${total.toLocaleString("de-DE")} gespeichert.`, reason, "Die übrigen sind noch hier.", retry].filter(Boolean).join(" ");
+}
+
 /**
  * The deck an adoption attempt stores into: the chosen deck while it exists, otherwise a top-level deck an earlier
  * attempt of this order created (its name may carry a suffix against a sibling of the same name), otherwise none,

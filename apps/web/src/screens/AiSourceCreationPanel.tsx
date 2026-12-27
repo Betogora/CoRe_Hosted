@@ -1,7 +1,7 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, CircleDot, FileText, ListChecks, MessageSquare, Sparkles, TextCursorInput, X } from "lucide-react";
 import type { CreationScreenProps } from "../appScreenProps.ts";
-import { adoptionDeckId, describeAiSourceCardsRun, proposalNoteContent, readAiSource, runAiSourceCards, saveProposals, type AiSourceCardsProgress, type AiSourceCardsRequester, type AiSourceCardsRunResult, type ProposalDraft, type ReadSource } from "../aiSourceCards.ts";
+import { adoptionDeckId, describeAiSourceCardsRun, partlySavedMessage, proposalNoteContent, readAiSource, runAiSourceCards, saveProposals, type AiSourceCardsProgress, type AiSourceCardsRequester, type AiSourceCardsRunResult, type ProposalDraft, type ReadSource } from "../aiSourceCards.ts";
 import {
   AI_SOURCE_ACCEPT, AI_SOURCE_ANSWER_LENGTHS, AI_SOURCE_CARD_FORMS, AI_SOURCE_FORMAT_LABEL, AI_SOURCE_AMOUNTS, AI_SOURCE_LANGUAGES, AI_SOURCE_LIMIT_HINT, AI_SOURCE_PRIOR_KNOWLEDGE, AI_SOURCE_REGISTERS, MAX_AI_SOURCE_CARDS, MAX_AI_SOURCE_WISHES_CHARS,
   aiSourceFileError, createAiSourceCreationDraft, describeAiSourceSettings, estimateAiSourceCards, isValidAiSourceCount, suggestSourceDeckName, validateAiSourceCreation,
@@ -223,7 +223,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
     const keptDeckId = outcome.deckId;
     if (keptDeckId) setDraft((current) => ({ ...current, targetMode: "existing", deckId: keptDeckId }));
     updateProposals((proposals) => proposals.slice(outcome.saved));
-    setSaveError(`${outcome.saved.toLocaleString("de-DE")} von ${pending.length.toLocaleString("de-DE")} gespeichert. ${outcome.error ?? ""} Die übrigen sind noch hier. Versuche es erneut.`);
+    setSaveError(partlySavedMessage(outcome.saved, pending.length, outcome.error));
   }
 
   const editedProposal = run?.phase === "done" ? run.proposals.find((proposal) => proposal.id === editing) ?? null : null;
