@@ -54,7 +54,7 @@ export function OutsideAppRows({ outside }: { outside: NonNullable<Platform["out
     <div className="core-settings-row" data-layout="inline">
       <div className="core-settings-row-heading">
         <span className="core-settings-row-title">Laufendes Lernen anzeigen</span>
-        <InfoHint label="Laufendes Lernen anzeigen">Verlässt du CoRe während einer Lernsitzung oder bei laufendem Lerntimer, siehst du den Stand in den Benachrichtigungen und kommst mit einem Tippen zurück.</InfoHint>
+        <InfoHint label="Laufendes Lernen anzeigen">Wenn du beim Lernen oder mit laufendem Timer die App wechselst, zeigt dir eine Benachrichtigung deinen Stand. Tippe darauf, um zurückzukehren.</InfoHint>
       </div>
       <div className="core-settings-row-control">
         <CoreSwitch aria-label="Laufendes Lernen anzeigen" checked={allowed && live} onCheckedChange={(checked) => { if (checked) void withPermission(() => changeLive(true)); else changeLive(false); }} />

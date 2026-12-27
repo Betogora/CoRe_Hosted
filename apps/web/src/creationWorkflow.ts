@@ -262,7 +262,7 @@ export function createCreationWorkflow({
         coreMode,
         async onMedia(files) {
           const cached = await mediaStore.cacheMedia(files);
-          if (cached.count !== files.length) throw new Error(cached.errors[0] || "Mindestens eine Mediendatei konnte nicht lokal gespeichert werden.");
+          if (cached.count !== files.length) throw new Error(cached.errors[0] || "Ein Bild oder Ton konnte nicht gespeichert werden. Füge die Datei noch einmal ein.");
           for (const file of files) mediaSha1s.push(file.sha1);
           reportProgress(cardsEnd + mediaSha1s.length / mediaCount * (95 - cardsEnd));
         },

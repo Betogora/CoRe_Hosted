@@ -60,7 +60,7 @@ export function useImportSession(commands: ImportCommands | null, accountId: str
   React.useEffect(() => {
     if (!commands) return undefined;
     let active = true;
-    const take = () => void platform.takeSharedFile(() => { if (active) showToast("Die Datei wird übernommen.", { tone: "info" }); }).then((file) => {
+    const take = () => void platform.takeSharedFile(() => { if (active) showToast("Die Datei wird geladen …", { tone: "info" }); }).then((file) => {
       if (active && file) setSharedFile(file);
     }).catch((error: unknown) => {
       if (active && error instanceof UnreadableSharedFileError) showToast(error.message, { tone: "error" });
