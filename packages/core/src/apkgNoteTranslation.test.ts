@@ -104,6 +104,21 @@ test("Quizvorlagen mit einem Feld je Option und Buchstaben als Lösung werden Au
   assert.deepEqual(folded.notes[0].content.fields.map((field) => [field.name, field.role]), [["Question", "prompt"], ["Explanation", "extra"]], "eine vorn eingeklappte Erklärung verrät nichts");
 });
 
+test("Jede Lücke wird eine Karte, auch in Feldern namens Extra oder Quelle und nur auf der Rückseite", async () => {
+  const translate = async (names: string[], front: string, back: string, fields: string[]) => {
+    const graph = await translateAnkiPackage(ankiPackage({
+      models: { 2: model("2", names, [[front, back]], { kind: 1 }) }, notes: [note("100", "2", fields)], cards: [card("200", "100"), { ...card("201", "100"), ord: 1 }],
+    }), { importedAt: IMPORTED_AT });
+    return [graph.cards.map((item) => item.promptKey).sort(), graph.notes[0].content.fields.map((field) => field.role)];
+  };
+  const both = "{{cloze:Text}}<br>{{cloze:Extra}}";
+  assert.deepEqual(await translate(["Text", "Extra"], both, both, ["{{c1::Rom}}", "{{c2::Tiber}}"]), [["cloze:1", "cloze:2"], ["prompt", "prompt"]]);
+  assert.deepEqual(await translate(["Text", "Extra"], both, both, ["{{c1::Rom}} {{c2::Paris}}", "am Tiber"]), [["cloze:1", "cloze:2"], ["prompt", "extra"]], "ohne Lücke bleibt es Zusatz");
+  const back = "{{cloze:Text}}<br>{{cloze:Quelle}}";
+  assert.deepEqual(await translate(["Text", "Quelle"], "{{cloze:Text}}", back, ["{{c1::Rom}}", "{{c2::Buch}}"]), [["cloze:1", "cloze:2"], ["prompt", "prompt"]]);
+  assert.deepEqual(await translate(["Text", "Quelle"], "{{cloze:Text}}", back, ["{{c1::Rom}} {{c2::Paris}}", "{{c2::Buch}}"]), [["cloze:1", "cloze:2"], ["prompt", "source"]], "eine schon gefragte Nummer braucht hinten kein Fragefeld");
+});
+
 test("Eine Quizvorlage als Lückentext wird Auswahlfrage, solange ihre Lücke leer ist", async () => {
   const front = "<p>{{cloze:Question}}</p><script>baue('{{Options}}', '{{Answer}}')</script>";
   const graph = await translateAnkiPackage(ankiPackage({
@@ -286,20 +301,28 @@ test("Vorlagendateien stehen am Notiztyp, sobald in irgendeinem Teil des Pakets 
 
 test("Native Bildverdeckung liest Radien, maskierte Doppelpunkte, Drehung, Schriftgröße und dauerhaft verdeckte Formen", async () => {
   const masks = parseImageOcclusionField(
-    "{{c1::image-occlusion:ellipse:left=.2:top=.3:rx=.1:ry=.05:angle=15:oi=1}}"
+    "{{c1::image-occlusion:ellipse:left=.2:top=.3:rx=.1:ry=.05:angle=1250:oi=1}}"
     + "{{c2::image-occlusion:text:text=A\\:B:left=.5:top=.6:scale=1.5:fs=.08}}"
     + "{{c2::image-occlusion:text:text=Alt:left=.5:top=.7}}"
     + "{{c2::image-occlusion:polygon:points=.1,.1 .2,.1 .15,.2}}"
     + "{{c3::image-occlusion:polygon:left=.3:top=.4:angle=20:points=.1,.1 .2,.1 .15,.2}}",
   );
   assert.deepEqual(masks.map((mask) => [mask.ordinal, mask.alwaysOccluded, mask.shape]), [
-    [1, true, { kind: "ellipse", left: 0.2, top: 0.3, width: 0.2, height: 0.1, angle: 15 }],
+    [1, true, { kind: "ellipse", left: 0.2, top: 0.3, width: 0.2, height: 0.1, angle: 45 }],
     [2, false, { kind: "text", left: 0.5, top: 0.6, text: "A:B", scale: 1.5, fontSize: 0.08, angle: 0 }],
     [2, false, { kind: "text", left: 0.5, top: 0.7, text: "Alt", scale: 1, fontSize: null, angle: 0 }],
     [2, false, { kind: "polygon", points: [[0.1, 0.1], [0.2, 0.1], [0.15, 0.2]] }],
     // Like Anki: the polygon's top-left corner moves to left/top and its angle is ignored.
     [3, false, { kind: "polygon", points: [[0.3, 0.4], [0.4, 0.4], [0.35, 0.5]] }],
   ]);
+});
+
+test("Der Winkel einer Maske zählt 10.000 Schritte je Umdrehung", () => {
+  const angle = (value: string) => {
+    const [mask] = parseImageOcclusionField(`{{c1::image-occlusion:rect:left=.1:top=.1:width=.2:height=.1:angle=${value}}}`);
+    return mask.shape.kind === "rect" && mask.shape.angle;
+  };
+  assert.deepEqual(["0", "15", "2500", "9875", "12500", "-1250", "schief"].map(angle), [0, 0.54, 90, 355.5, 90, -45, 0]);
 });
 
 test("Masken über den Bildrand hinaus enden am Rand und geben dabei nichts frei, was Anki verdeckt", () => {

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import type { AnkiPackage } from "#core/apkgImportInternal.ts";
 import { translateAnkiPackage } from "#core/apkgNoteTranslation.ts";
@@ -167,6 +168,54 @@ test("Stapel aus Medizinstudium und KI-Agenten kommen vollständig an und zeigen
       }
     });
   }
+});
+
+type AnkiRule = Omit<Case, "cards"> & { cards: Array<{ ord: number; front: string; back: string }> };
+
+/** The text a learner reads: without hidden elements, sounds and spacing, and with one sign for a deletion. */
+const readText = (html: string) => notePlainText(html
+  .replace(/^[\s\S]*<body[^>]*>|<style>[\s\S]*?<\/style>|<div class="core-note-hint">[\s\S]*?<\/div>(?=<\/details>)|\[(?:sound|anki:play|\[type):[^\]]*\]\]?/g, "")
+  .replace(/<(\w+)\b[^>]*(?:\shidden\b|display:\s*none|visibility:\s*hidden|opacity:\s*0\b|font-size:\s*0\b)[^>]*>.*?<\/\1>/g, "")
+  .replace(/\[…\]/g, "[...]")).replace(/\s+/g, "");
+
+/** Rules CoRe answers differently, on purpose or not yet. */
+const DIFFERS_FROM_ANKI: Record<string, string> = {
+  "C04 Tipp": "ein leerer Tipp zeigt […] statt leerer Klammern",
+  "C07 großes C": "{{C1::…}} gilt als Lücke",
+  "C09 offen": "nach einer offenen Lücke bleibt der Text stehen",
+  "C10 geschweift": "Klammern in einer Lücke bleiben gepaart",
+  "C23 im Attribut": "eine Lücke im Attribut zerbricht das Element nicht",
+  "F01 text": "maskierte spitze Klammern bleiben Text",
+  "F06 cloze-only": "offen: cloze-only",
+  "F08 hint+furigana": "Lesungen stehen auf beiden Seiten über dem Wort",
+  "F14 nur eintippen Lücke": "ohne Eingabe steht die Lösung da",
+  "F16 eintippen ohne FrontSide": "die Frage bleibt stehen",
+  "T08 Karten-ID": "offen: CardID",
+  "T18 Feld doppelt": "die Frage bleibt stehen",
+  "T19 zwei Karten": "die Frage bleibt stehen",
+  "T20 nur Text vorn": "statt einer Fehlermeldung erscheint die Karte",
+  "T21 Rückseite ohne Frage": "die Frage bleibt stehen",
+  "T22 Rückseite leer": "die Frage bleibt stehen",
+  "W12 leere Vorderseite Feld": "eine leere Vorderseite zeigt die Antwort",
+  "Z02 Lücken in Extra": "eine Lücke nur auf der Rückseite wird auch vorn gefragt",
+};
+
+test("Karten zeigen je Regel denselben Text wie Anki, bekannte Abweichungen ausgenommen", async () => {
+  const { rules } = JSON.parse(await readFile(new URL("../../../fixtures/apkg/anki-rules.json", import.meta.url), "utf8")) as { rules: AnkiRule[] };
+  const graph = await translateAnkiPackage(packageOf(rules.map((rule) => ({ ...rule, cards: rule.cards.map(({ ord }) => ({ ord, front: [], back: [] })) }))));
+  const differences = new Map<string, string>();
+  for (const [index, { name, cards }] of rules.entries()) for (const { ord, front, back } of cards) {
+    const card = graph.cards.find(({ ankiCardId }) => ankiCardId === String(1_000 + index * 10 + ord));
+    const note = graph.notes.find(({ id }) => id === card?.noteId);
+    if (!card || !note) { differences.set(name, `Karte ${ord} fehlt`); continue; }
+    const noteTypeSource = graph.noteTypeSources.find(({ id }) => id === note.noteTypeSourceId)!;
+    for (const [side, anki] of [["question", front], ["answer", back]] as const) {
+      const shown = readText((await renderCard({ note, card, side, surface: "preview", theme: THEME, noteTypeSource, deckName: "Medizin::Klinik" })).srcdoc);
+      if (shown !== readText(anki)) differences.set(name, `${side} ${ord}: „${shown}“ statt „${readText(anki)}“`);
+    }
+  }
+  assert.deepEqual([...differences].filter(([name]) => !(name in DIFFERS_FROM_ANKI)), []);
+  assert.deepEqual(Object.keys(DIFFERS_FROM_ANKI).filter((name) => !differences.has(name)), [], "stimmt inzwischen, aus der Liste nehmen");
 });
 
 test("Die Prüfung findet fehlende Inhalte, eine verratene Lösung und einen verlorenen Lernstand", async () => {
