@@ -14,7 +14,7 @@ export interface LearningDatabase {
 /** One transaction over all stores of the account's database; `run` returns what to read once it has completed. */
 export async function withLearningDatabase<T>({ name, label, createStores }: LearningDatabase, userId: string, mode: IDBTransactionMode, run: (transaction: IDBTransaction) => (() => T) | void, failure: string): Promise<T> {
   if (!userId) throw new Error("Zum Speichern ist ein aktives Konto erforderlich.");
-  if (typeof indexedDB === "undefined") throw new Error(`Der lokale Speicher für ${label} ist nicht verfügbar.`);
+  if (typeof indexedDB === "undefined") throw new Error(`CoRe kann ${label} hier gerade nicht speichern.`);
   const database = await new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(`${name}.${encodeURIComponent(userId)}`, 2);
     request.onupgradeneeded = () => {
@@ -22,8 +22,8 @@ export async function withLearningDatabase<T>({ name, label, createStores }: Lea
       createStores(request.result);
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(new Error(`Der lokale Speicher für ${label} konnte nicht geöffnet werden.`));
-    request.onblocked = () => reject(new Error("Der lokale Speicher ist blockiert. Schließe andere CoRe-Tabs und versuche es erneut."));
+    request.onerror = () => reject(new Error(`CoRe kann ${label} hier gerade nicht speichern.`));
+    request.onblocked = () => reject(new Error("Speicher blockiert. Schließe alle anderen CoRe-Tabs und versuche es erneut."));
   });
   try {
     return await new Promise<T>((resolve, reject) => {
@@ -137,7 +137,7 @@ export function createLearningDocumentStore<T extends { id: string; deckId: stri
         return () => request.result.map(fromRow);
       }, loadFailure);
       for (const record of records) {
-        if (record.pending && (await push(account, record)).unsynced) throw new Error(`Die ${label} sind noch nicht vollständig in der Cloud.`);
+        if (record.pending && (await push(account, record)).unsynced) throw new Error(`Deine ${label} sind noch nicht ganz synchronisiert. Versuche es gleich noch einmal.`);
       }
     },
 

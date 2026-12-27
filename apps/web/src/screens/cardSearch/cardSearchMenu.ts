@@ -124,7 +124,7 @@ export function createCardSearchMenu({ decks, tags, flagNames, noteTypes = [] }:
     { id: "inhalt", label: "Inhalt", icon: Sparkles, items: [
       { label: "Variante", description: "Karten mit Variante", term: "has:variant" },
       { label: "Veraltete Variante", description: "Karten mit veralteter Variante", term: "has:outdated" },
-      { label: "Bleibt beim Original", description: "Karten, für die keine Variante entsteht", term: "is:unrephrasable" },
+      { label: "Bleibt beim Original", description: "Karten, die keine Variante bekommen", term: "is:unrephrasable" },
       { label: "Duplikate", description: "Karten mit doppelter Vorderseite", term: "is:duplicate" },
       ...CONTENT_FORMS,
       { label: "Abfrage 1 (vorwärts)", description: "Karten der ersten Abfrage ihrer Notiz", term: "card:1" },
@@ -142,9 +142,9 @@ export function cardSearchConflictMessage(query: string, categories: readonly Ca
     const labels = sources.map((source) => cardSearchTermLabel(source, categories));
     const shared = labels.every((entry) => entry.category === labels[0].category) ? labels[0].category : undefined;
     const names = labels.map(({ label, category, negated }) => `„${negated ? `ohne ${label}` : label}“${category && shared === undefined ? ` (${category})` : ""}`);
-    return `${names.slice(0, -1).join(", ")} und ${names.at(-1)}${shared ? ` (${shared})` : ""} schließen sich aus.`;
+    return `${names.slice(0, -1).join(", ")} und ${names.at(-1)}${shared ? ` (${shared})` : ""} passen nicht zusammen.`;
   });
-  return conflicts.length ? `So passt keine Karte: ${conflicts.join(" ")}` : null;
+  return conflicts.length ? `${conflicts.join(" ")} Entferne einen.` : null;
 }
 
 export function cardSearchTermLabel(term: string, categories: readonly CardSearchMenuCategory[]): { label: string; category: string | null; negated: boolean } {

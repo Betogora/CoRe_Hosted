@@ -95,7 +95,7 @@ test("text sources are required only in text mode and cannot bypass file validat
   assert.equal(validateAiSourceCreation(draft, []).source, null);
   draft.sourceMode = "file";
   draft.file = null;
-  assert.match(validateAiSourceCreation(draft, []).source!, /Quelldatei/);
+  assert.match(validateAiSourceCreation(draft, []).source!, /Wähle eine Datei aus\./);
 });
 
 test("Weniger, Normal und Mehr wachsen mit der Quelle, bleiben bei jeder Länge unterscheidbar und enden bei 50, 80 und 100", () => {

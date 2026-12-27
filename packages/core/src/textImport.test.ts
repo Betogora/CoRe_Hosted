@@ -71,21 +71,21 @@ test("invalid rows are listed with their line and reason and skipped", () => {
   const result = plan("Frage;Antwort\nNur Frage;\n;Nur Antwort\nCloze;ohne Lücke", "x.txt");
   assert.equal(result.creates.length, 2);
   assert.deepEqual(result.errors, [
-    { line: 2, message: "Bitte eine Rückseite eingeben." },
-    { line: 3, message: "Bitte eine Vorderseite eingeben." },
+    { line: 2, message: "Gib eine Rückseite ein." },
+    { line: 3, message: "Gib eine Vorderseite ein." },
   ]);
   const cloze = plan("#notetype:Lückentext\n{{c1::Herz}} pumpt;Extra\nKeine Lücke;", "x.txt");
   assert.equal(cloze.creates.length, 1);
   assert.equal(cloze.cardCount, 1);
-  assert.deepEqual(cloze.errors, [{ line: 3, message: "Bitte gültige Lücken wie {{c1::Begriff}} verwenden." }]);
+  assert.deepEqual(cloze.errors, [{ line: 3, message: "Markiere mindestens eine Lücke, zum Beispiel {{c1::Begriff}}." }]);
 });
 
 test("files beyond the limits are refused with a German message", async () => {
-  assert.throws(() => parseTextImport("", "x.txt"), /keine Zeilen/);
-  assert.throws(() => parseTextImport(Array.from({ length: 50_001 }, (_, index) => `F${index};A`).join("\n"), "x.txt"), /mehr als 50\.000 Zeilen/);
+  assert.throws(() => parseTextImport("", "x.txt"), /Die Datei ist leer\./);
+  assert.throws(() => parseTextImport(Array.from({ length: 50_001 }, (_, index) => `F${index};A`).join("\n"), "x.txt"), /zu viele Zeilen \(höchstens 50\.000\)/);
   const large = Object.assign(new Blob(["x"]), { name: "gross.csv" });
   Object.defineProperty(large, "size", { value: 20 * 1024 * 1024 + 1 });
-  await assert.rejects(readTextImportFile(large), /größer als 20 MB/);
+  await assert.rejects(readTextImportFile(large), /zu groß \(höchstens 20 MB\)/);
 });
 
 test("duplicates of the same form in the target deck are updated, skipped or created anew", () => {

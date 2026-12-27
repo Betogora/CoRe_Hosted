@@ -47,7 +47,7 @@ export async function deleteCloudAccount(client: AccountClient, email: string, p
     for (const bucket of new Set(files.map((file) => file.bucket_id))) {
       const { data: removed, error: removeError } = await client.storage.from(bucket).remove(files.flatMap((file) => file.bucket_id === bucket ? [file.name] : []));
       if (removeError) throw removeError;
-      if (!removed.length) throw new Error("Die Dateien des Kontos ließen sich nicht löschen.");
+      if (!removed.length) throw new Error("Dein Konto konnte nicht gelöscht werden. Versuche es erneut.");
     }
   }
   const { error } = await client.rpc("delete_own_account");

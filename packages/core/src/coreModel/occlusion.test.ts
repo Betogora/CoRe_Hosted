@@ -46,7 +46,7 @@ test("grouping, ungrouping and always occluded masks keep existing group numbers
 
 test("occlusion content validates and turns groups into cards; removing a group removes only its card", () => {
   const masks = threeMasks();
-  assert.deepEqual(validateOcclusionInput({ image: "", masks: [] }), { image: "Bitte ein Bild wählen.", masks: "Bitte mindestens eine Maske zeichnen, die abgefragt wird." });
+  assert.deepEqual(validateOcclusionInput({ image: "", masks: [] }), { image: "Wähle ein Bild aus.", masks: "Zeichne mindestens eine Maske, die abgefragt wird." });
   const content = createOcclusionNoteContent({ image: "herz.png", mode: "hide-all-guess-one", masks, header: "Herz", tags: ["anatomie"] });
   assert.equal(parseNoteContent(content).ok, true);
   const graph = createNote({ content, deckId: "deck", media: { "herz.png": "a".repeat(40) } });

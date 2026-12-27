@@ -154,7 +154,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
       setSourceError(null);
       return read;
     } catch (error) {
-      setSourceError({ of, message: error instanceof Error ? error.message : "Die Quelle konnte nicht gelesen werden." });
+      setSourceError({ of, message: error instanceof Error ? error.message : "Die Datei konnte nicht gelesen werden. Vielleicht ist sie beschädigt oder mit einem Passwort geschützt." });
       return null;
     } finally {
       setReading(false);
@@ -198,7 +198,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
       if (result.stopped?.reason !== "cancelled") setRunError(describeAiSourceCardsRun(result).join(" "));
     } catch (error) {
       setRun(null);
-      if (!controller.signal.aborted) setRunError(error instanceof Error ? error.message : "Die Karten konnten nicht erstellt werden.");
+      if (!controller.signal.aborted) setRunError(error instanceof Error ? error.message : "Die KI hat keine brauchbaren Karten geliefert. Versuche es erneut.");
     } finally {
       runRef.current = null;
     }
@@ -223,7 +223,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
     const keptDeckId = outcome.deckId;
     if (keptDeckId) setDraft((current) => ({ ...current, targetMode: "existing", deckId: keptDeckId }));
     updateProposals((proposals) => proposals.slice(outcome.saved));
-    setSaveError(`${outcome.saved.toLocaleString("de-DE")} von ${pending.length.toLocaleString("de-DE")} Vorschlägen wurden gespeichert. ${outcome.error ?? ""} Die übrigen bleiben hier; versuche es erneut.`);
+    setSaveError(`${outcome.saved.toLocaleString("de-DE")} von ${pending.length.toLocaleString("de-DE")} gespeichert. ${outcome.error ?? ""} Die übrigen sind noch hier. Versuche es erneut.`);
   }
 
   const editedProposal = run?.phase === "done" ? run.proposals.find((proposal) => proposal.id === editing) ?? null : null;
@@ -244,7 +244,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
 
   return (
     <section className="core-ai-source grid w-full min-w-0 gap-6" data-testid="ai-source-creation">
-      {onRequestSourceCards ? null : <StatusMessage tone="info">Die automatische Erstellung ist noch nicht verfügbar.</StatusMessage>}
+      {onRequestSourceCards ? null : <StatusMessage tone="info">Karten mit KI sind noch nicht verfügbar.</StatusMessage>}
       {run?.phase === "running" ? (
         <SoftPanel className="grid min-w-0 gap-4 p-4 sm:p-6" data-testid="ai-source-progress">
           <h3 ref={(element) => { focusRef.current = element; }} tabIndex={-1} className="min-w-0 scroll-mt-24 core-heading-3 text-core-text outline-none">Karten werden erstellt</h3>
@@ -286,7 +286,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
           {draft.sourceMode === "text" ? <Disclosure summary="Quelltext ansehen"><p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere] core-body text-core-text">{draft.sourceText.trim()}</p></Disclosure> : null}
           {!valid ? <StatusMessage tone="warning">{Object.values(errors).filter(Boolean).join(" ")}</StatusMessage> : null}
           {runError ? <StatusMessage tone="error" announce="assertive">{runError}</StatusMessage> : null}
-          {onRequestSourceCards && !online ? <StatusMessage tone="warning">Ohne Verbindung kann die KI keine Karten erstellen.</StatusMessage> : null}
+          {onRequestSourceCards && !online ? <StatusMessage tone="warning">Die KI braucht Internet, um Karten zu erstellen.</StatusMessage> : null}
           <div className="flex flex-wrap gap-3">
             <ActionButton type="button" variant="secondary" icon={ChevronLeft} onClick={() => editStep(step)}>Einstellungen bearbeiten</ActionButton>
             <ActionButton type="button" variant="primary" icon={Sparkles} disabled={!onRequestSourceCards || !valid || !online} onClick={() => void createCards()}>Karten erstellen</ActionButton>
@@ -307,7 +307,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
                 <legend className="mb-3 core-field-label">Quelle</legend>
                 <CoreSegmentedControl ariaLabel="Art der Quelle" className="w-full" value={draft.sourceMode} options={[{ value: "file", label: "Datei" }, { value: "text", label: "Text einfügen" }]} onValueChange={(value) => { setFileError(null); setDraft((current) => ({ ...current, sourceMode: value as "file" | "text" })); }} />
                 <div ref={sourceRef} className="grid min-w-0">{draft.sourceMode === "file" ? <>
-                  <FileDropField accept={AI_SOURCE_ACCEPT} ariaLabel="Quelle für automatische Karten auswählen oder ablegen" prompt="Quelldatei hier ablegen" detail={AI_SOURCE_FORMAT_LABEL} actionLabel={draft.file ? "Ersetzen" : "Datei auswählen"} onFile={selectFile}>
+                  <FileDropField accept={AI_SOURCE_ACCEPT} ariaLabel="Quelle für automatische Karten auswählen oder ablegen" prompt="Datei hier ablegen" detail={AI_SOURCE_FORMAT_LABEL} actionLabel={draft.file ? "Ersetzen" : "Datei auswählen"} onFile={selectFile}>
                     {draft.file ? (
                       <div className="flex min-w-0 items-center gap-3">
                         <FileText size={22} className="shrink-0 text-core-action" aria-hidden="true" />
@@ -341,7 +341,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
                     <label className="core-field-label" htmlFor="ai-source-deck">Stapel</label>
                     <DeckSelect id="ai-source-deck" ariaLabel="Stapel" value={draft.deckId} decks={decks} specialOption={{ value: "", label: "Stapel auswählen", icon: FileText }} onValueChange={(deckId) => setDraft((current) => ({ ...current, deckId }))} />
                   </div>
-                ) : <p className={HINT}>Du hast noch keine Stapel. Lege einen neuen an.</p>}
+                ) : <p className={HINT}>Noch kein Stapel da. Erstelle einen.</p>}
                 {(showErrors || draft.targetMode === "existing") && errors.target ? <p className="core-field-error" role="alert">{errors.target}</p> : null}
               </div>
             </> : step === 1 ? (

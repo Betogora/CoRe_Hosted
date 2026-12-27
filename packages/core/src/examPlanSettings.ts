@@ -119,7 +119,7 @@ export function normalizeExamPlanningSettings(value: unknown): ExamPlanningSetti
 
 export function validateExamPlanningSettings(value: unknown): ExamPlanningSettings {
   const result = v.safeParse(settingsSchema, value);
-  if (!result.success) throw new Error("Die Angaben zur Prüfungsplanung sind ungültig.");
+  if (!result.success) throw new Error("Prüfe deine Angaben zur Prüfung.");
   return normalizeExamPlanningSettings(result.output);
 }
 
@@ -135,7 +135,7 @@ export function getExamPlanningKey(exam: ExamPlan, capacity: StudyTimeCapacity) 
 
 export function upsertExamPlan(settings: ExamPlanningSettings, plan: ExamPlan): ExamPlanningSettings {
   const exists = settings.exams.some((exam) => exam.id === plan.id);
-  if (!exists && settings.exams.length >= EXAM_PLANNING_LIMITS.exams) throw new Error(`Höchstens ${EXAM_PLANNING_LIMITS.exams} Prüfungen sind möglich.`);
+  if (!exists && settings.exams.length >= EXAM_PLANNING_LIMITS.exams) throw new Error(`Du kannst höchstens ${EXAM_PLANNING_LIMITS.exams} Prüfungen planen.`);
   const previous = settings.exams.find((exam) => exam.id === plan.id);
   const next = { ...settings, exams: exists ? settings.exams.map((exam) => exam.id === plan.id ? plan : exam) : [...settings.exams, plan] };
   if (previous && getExamPlanningKey(previous, settings.capacity) !== getExamPlanningKey(plan, settings.capacity)) next.dailyTasks = next.dailyTasks?.filter((task) => task.examId !== plan.id || task.completed !== null);

@@ -72,8 +72,8 @@ function pageScale(pageEntry: PdfPageEntry, containerWidth: number, zoom: number
 
 function pdfErrorMessage(error: { name?: string } | null) {
   if (error?.name === "PasswordException") return "Das PDF ist passwortgeschützt und kann hier nicht geöffnet werden.";
-  if (error?.name === "InvalidPDFException") return "Die PDF-Datei ist beschädigt oder ungültig.";
-  if (error?.name === "MissingPDFException") return "Die PDF-Datei ist nicht mehr verfügbar.";
+  if (error?.name === "InvalidPDFException") return "Das PDF ist beschädigt.";
+  if (error?.name === "MissingPDFException") return "Das PDF ist nicht mehr da. Füge es noch einmal an.";
   return "Das PDF konnte nicht angezeigt werden.";
 }
 
@@ -504,7 +504,7 @@ export function PdfDocumentViewer({ document, src, onSelection }: PdfDocumentVie
           <div className="max-w-md">
             <AlertCircle className="mx-auto text-core-danger" size={28} aria-hidden="true" />
             <p className="mt-3 font-semibold text-core-text">{errorMessage}</p>
-            <p className="mt-1 core-body text-core-muted">Du kannst die extrahierte Textquelle weiterhin für Karten verwenden.</p>
+            <p className="mt-1 core-body text-core-muted">Den Text aus dem PDF kannst du trotzdem für Karten nutzen.</p>
           </div>
         </div>
       ) : (

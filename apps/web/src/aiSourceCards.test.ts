@@ -20,8 +20,8 @@ test("PDF-Seiten werden einzeln belegt, Seiten ohne Textlayer werden genannt, la
   assert.deepEqual(labels(pdf), ["Seite 1", "Seite 3, Teil 1", "Seite 3, Teil 2"]);
   assert.ok(pdf.units.every((unit) => unit.text.length <= 4_000));
   assert.equal(pdf.units.slice(1).map((unit) => unit.text).join(" "), long);
-  assert.deepEqual(pdf.notices, ["Seite 2 ohne Textlayer wurde nicht ausgewertet."]);
-  assert.throws(() => splitAiSource({ fileName: "scan.pdf", text: "", textExtractionStatus: "empty", metadata: { pages: [{ pageNumber: 1, text: "Seite 1\nKein Textlayer gefunden.", textItemCount: 0 }] } }), /keinen lesbaren Text/);
+  assert.deepEqual(pdf.notices, ["Auf Seite 2 fand CoRe keinen Text. Vielleicht ist sie eingescannt."]);
+  assert.throws(() => splitAiSource({ fileName: "scan.pdf", text: "", textExtractionStatus: "empty", metadata: { pages: [{ pageNumber: 1, text: "Seite 1\nKein Textlayer gefunden.", textItemCount: 0 }] } }), { code: "unreadable_source", message: /findet keinen Text/ });
 });
 
 test("Text und Markdown werden nach Überschriften und Absätzen mit echten Zeilen belegt", () => {
@@ -44,7 +44,7 @@ test("Lange Überschriften kürzen nur sich selbst, Code-Kommentare sind keine �
   assert.ok(labels(long).every((label) => label.length < 120));
   const code = splitAiSource(text("# Installation\nSo geht es:\n```bash\n# Pakete installieren\nnpm ci\n```\nFertig."));
   assert.deepEqual(labels(code), ["Installation · Zeilen 1–7"]);
-  assert.throws(() => splitAiSource(text("# Titel\n\n## Untertitel\n")), /keinen lesbaren Text/);
+  assert.throws(() => splitAiSource(text("# Titel\n\n## Untertitel\n")), { code: "unreadable_source", message: /findet keinen Text/ });
 });
 
 test("CSV und TSV wiederholen die Kopfzeile je Block und Teil und nennen die Zeilen", () => {
@@ -58,7 +58,7 @@ test("CSV und TSV wiederholen die Kopfzeile je Block und Teil und nennen die Zei
   const wide = splitAiSource(text(`Begriff,Erklärung\nATP,${"Energie ".repeat(700)}`, "liste.csv"));
   assert.deepEqual(labels(wide), ["Zeile 2, Teil 1", "Zeile 2, Teil 2"]);
   assert.ok(wide.units.every((unit) => unit.text.startsWith("Begriff,Erklärung\n") && unit.text.length <= 4_000));
-  assert.throws(() => splitAiSource(text("Begriff,Erklärung\n", "leer.csv")), /keinen lesbaren Text/);
+  assert.throws(() => splitAiSource(text("Begriff,Erklärung\n", "leer.csv")), { code: "unreadable_source", message: /findet keinen Text/ });
   const longHeader = Array.from({ length: 40 }, (_, index) => `Wie bewerten Sie Aussage ${index + 1} zur Lehrveranstaltung?`).join(",");
   const survey = splitAiSource(text(`${longHeader}\n${Array.from({ length: 40 }, () => "gut").join(",")}`, "umfrage.csv"));
   assert.deepEqual(labels(survey), ["Zeile 1", "Zeile 2"]);
@@ -66,8 +66,8 @@ test("CSV und TSV wiederholen die Kopfzeile je Block und Teil und nennen die Zei
 });
 
 test("Leere, unlesbare oder zu große Quellen werden mit Meldung abgewiesen", async () => {
-  assert.throws(() => splitAiSource(text(" \n\n ")), /keinen lesbaren Text/);
-  assert.throws(() => splitAiSource({ ...text(""), textExtractionStatus: "error" }), /Geschützte oder beschädigte/);
+  assert.throws(() => splitAiSource(text(" \n\n ")), { code: "unreadable_source", message: /findet keinen Text/ });
+  assert.throws(() => splitAiSource({ ...text(""), textExtractionStatus: "error" }), /beschädigt oder mit einem Passwort geschützt/);
   assert.throws(() => splitAiSource(text("x".repeat(1_000_001))), /höchstens 1\.000\.000 Zeichen/);
   const big = new File(["x"], "gross.pdf");
   Object.defineProperty(big, "size", { value: 50 * 1_024 * 1_024 + 1 });
@@ -95,12 +95,12 @@ test("Eine kurze Quelle braucht einen Aufruf, der die Zielanzahl der gewählten 
   assert.deepEqual(progress, ["write 0/1", "write 1/1"]);
   assert.deepEqual(result.proposals.map(({ id, sourceLabels }) => ({ id, sourceLabels })), [{ id: "p1", sourceLabels: ["Seite 2"] }, { id: "p2", sourceLabels: ["Seite 1"] }]);
   assert.deepEqual([result.warnings, result.discarded, result.stopped], [["Seite 2 ist knapp."], 1, null]);
-  assert.deepEqual(describeAiSourceCardsRun(result), ["1 Vorschlag wurde verworfen: ungültig oder doppelt.", `2 statt ${result.target} Karten: Ungültige oder doppelte Vorschläge wurden verworfen.`]);
+  assert.deepEqual(describeAiSourceCardsRun(result), ["1 doppelten oder ungültigen Vorschlag entfernt.", `2 statt ${result.target} Karten: Doppelte oder ungültige Vorschläge entfernt.`]);
 });
 
 test("Erbittet eine kurze Quelle mehr Karten, als ein Auftrag aus ihr ergibt, nennt die Meldung diese Grenze", async () => {
   const result = await runAiSourceCards({ units: [unit(1)], settings: custom(100), signal: new AbortController().signal, request: checked(async (body) => ({ cards: Array.from({ length: body.count }, (_, index) => card(`Frage ${index + 1}?`)), warnings: [], discarded: 0 })) });
-  assert.deepEqual(describeAiSourceCardsRun(result), [`${MAX_SOURCE_CARDS_PER_PORTION} statt 100 Karten: Eine Quelle dieser Länge ergibt höchstens ${MAX_SOURCE_CARDS_PER_PORTION} Karten.`]);
+  assert.deepEqual(describeAiSourceCardsRun(result), [`${MAX_SOURCE_CARDS_PER_PORTION} statt 100 Karten: Für mehr ist der Text zu kurz.`]);
 });
 
 test("Eine lange Quelle wird ganz analysiert, über alle Stellen ausgewählt und je Lerninhalt mit ihren Belegen formuliert", async () => {
@@ -142,12 +142,12 @@ test("Zu viele Lerninhalte für eine Auswahl werden in Runden vorausgewählt", a
 test("Fehler einzelner Stellen werden genannt, Fehler für alle und Abbruch stoppen; Formuliertes bleibt", async () => {
   const items = (body: AiSourceStageRequest<"analyze">) => ({ items: body.units.map((entry) => ({ text: `Inhalt ${entry.label}`, weight: 2 as const, sources: [entry.id] })), warnings: [] });
   const failing = await runAiSourceCards({ units: Array.from({ length: 9 }, (_, index) => unit(index + 1)), settings: custom(3), signal: new AbortController().signal, request: checked(async (body) => {
-    if (body.stage === "analyze") { if (body.units[0].label === "Seite 1") throw new AiSourceCardsError("invalid_response", "Die KI hat keine gültige Antwort geliefert."); return items(body); }
+    if (body.stage === "analyze") { if (body.units[0].label === "Seite 1") throw new AiSourceCardsError("invalid_response", "Die KI hat keine brauchbaren Karten geliefert. Versuche es erneut."); return items(body); }
     if (body.stage === "select") return { selected: body.items.slice(0, body.count).map((item) => item.id) };
     return { cards: body.items.map((item) => card(`${item}?`)), warnings: [], discarded: 0 };
   }) });
   assert.deepEqual(failing.proposals.map((proposal) => proposal.front), ["Inhalt Seite 4?", "Inhalt Seite 5?", "Inhalt Seite 6?"]);
-  assert.deepEqual(describeAiSourceCardsRun(failing), ["Seite 1 bis Seite 3 konnte nicht ausgewertet werden: Die KI hat keine gültige Antwort geliefert."]);
+  assert.deepEqual(describeAiSourceCardsRun(failing), ["Seite 1 bis Seite 3 konnte nicht ausgewertet werden: Die KI hat keine brauchbaren Karten geliefert. Versuche es erneut."]);
 
   const limited = await runAiSourceCards({ units: Array.from({ length: 9 }, (_, index) => unit(index + 1)), settings: custom(3), signal: new AbortController().signal, request: checked(async (body) => {
     if (body.stage === "analyze" && body.units[0].label === "Seite 1") return items(body);
@@ -172,7 +172,7 @@ test("Fehler einzelner Stellen werden genannt, Fehler für alle und Abbruch stop
   }) });
   assert.ok(cancelled.proposals.length > 0 && cancelled.unwritten > 0);
   assert.deepEqual(cancelled.stopped, { reason: "cancelled" });
-  assert.deepEqual(describeAiSourceCardsRun(cancelled), [`Abgebrochen. Zu ${cancelled.unwritten} ausgewählten Lerninhalten wurden keine Karten formuliert.`]);
+  assert.deepEqual(describeAiSourceCardsRun(cancelled), [`Abgebrochen. Die KI hat zu ${cancelled.unwritten} Lerninhalten keine Karte erstellt.`]);
 });
 
 const okResponse = (cards: GeneratedSourceCard[]) => ({ cards, warnings: [], discarded: 0, model: "openai/gpt-6-luna", privacyMode: "zdr", promptVersion: "source-cards-v7", usage: null });
@@ -193,11 +193,11 @@ test("Der Abruf sendet die Sitzung mit und prüft die Antwort gegen Anfrage und 
   const twoCorrect = { ...card("Welche?"), form: "single-choice" as const, back: "", options: [{ text: "A", correct: true }, { text: "B", correct: true }] };
   for (const cards of [[card("Unbekannt?", ["s9"])], [card("A?"), card("B?"), card("C?")], [{ ...card("Form?"), form: "cloze" as const, front: "{{c1::x}}", back: "" }], [twoCorrect]]) {
     const restricted = { ...request, settings: { ...settings, cardForms: cards[0] === twoCorrect ? ["single-choice" as const] : ["basic" as const] } };
-    await assert.rejects(requestAiSourceCards(restricted, job, supabase, signal, async () => new Response(JSON.stringify(okResponse(cards)))), /keine gültige Antwort/);
+    await assert.rejects(requestAiSourceCards(restricted, job, supabase, signal, async () => new Response(JSON.stringify(okResponse(cards)))), /keine brauchbaren Karten/);
   }
   const select = { stage: "select" as const, settings, count: 2, items: [{ id: "i1", text: "ATP", weight: 2 as const, place: "Seite 1" }, { id: "i2", text: "ADP", weight: 1 as const, place: "Seite 1" }] };
   const { cards: _cards, discarded: _discarded, warnings: _warnings, ...route } = okResponse([]);
-  await assert.rejects(requestAiSourceCards(select, job, supabase, signal, async () => new Response(JSON.stringify({ ...route, selected: ["i1", "i1"] }))), /keine gültige Antwort/);
+  await assert.rejects(requestAiSourceCards(select, job, supabase, signal, async () => new Response(JSON.stringify({ ...route, selected: ["i1", "i1"] }))), /keine brauchbaren Karten/);
   await assert.rejects(requestAiSourceCards(request, job, supabase, signal, async () => new Response(JSON.stringify({ error: { code: "rate_limited", message: "Später erneut versuchen." } }), { status: 429 })), (error: Error & { code?: string }) => error.code === "rate_limited");
 });
 

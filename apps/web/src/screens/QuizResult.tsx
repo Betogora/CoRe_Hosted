@@ -118,7 +118,7 @@ export function QuizSaveCards({ quiz, attempt, decks, deckId, onSaveCard, onBack
     setSaving(false);
     if (!outcome.error) { onSaved(outcome.createdCards, target.name); return; }
     setProposals((current) => current.slice(outcome.saved));
-    setSaveError(`${outcome.saved.toLocaleString("de-DE")} von ${proposals.length.toLocaleString("de-DE")} Vorschlägen wurden gespeichert. ${outcome.error} Die übrigen bleiben hier; versuche es erneut.`);
+    setSaveError(`${outcome.saved.toLocaleString("de-DE")} von ${proposals.length.toLocaleString("de-DE")} gespeichert. ${outcome.error} Die übrigen sind noch hier. Versuche es erneut.`);
   }
 
   return <div className="core-quiz-view">

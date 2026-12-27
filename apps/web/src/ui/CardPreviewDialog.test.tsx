@@ -16,7 +16,7 @@ test("CardPreviewDialog renders the content in an accessible larger dialog with 
   assert.match(markup, /role="dialog"/);
   assert.match(markup, /aria-modal="true"/);
   assert.match(markup, /Kartenvorschau/);
-  assert.match(markup, /Kartendarstellung wird vorbereitet/);
+  assert.match(markup, /Karte wird geladen …/);
   assert.match(markup, /aria-label="Kartenseite anzeigen"/);
   assert.match(markup, />Vorderseite<\/button>/);
   assert.match(markup, />Rückseite<\/button>/);
@@ -41,7 +41,7 @@ test("CardPreviewDialog names missing required input instead of a card", () => {
   const markup = renderToStaticMarkup(
     <CardPreviewDialog open note={null} cards={[]} onOpenChange={() => undefined} />,
   );
-  assert.match(markup, /Für die Vorschau fehlen noch Pflichtangaben/);
+  assert.match(markup, /Fülle zuerst die Karte aus/);
   assert.doesNotMatch(markup, /card-preview-navigation/);
 });
 

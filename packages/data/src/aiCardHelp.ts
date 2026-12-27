@@ -61,12 +61,12 @@ export async function requestAiCardHelp(request: AiCardHelpRequest, supabase: Su
     timeoutMs: AI_CARD_HELP_DEADLINE_MS + 5_000,
     fail: (_code, message) => new Error(message),
     messages: {
-      timeout: "Die Antwort hat zu lange gedauert. Bitte frag erneut.",
-      network: "Die Frage konnte nicht gesendet werden. Prüfe deine Verbindung.",
-      failed: "„Erklär mal“ konnte nicht antworten.",
+      timeout: "Das hat zu lange gedauert. Frag noch einmal.",
+      network: "Deine Frage kam nicht an. Prüfe deine Verbindung.",
+      failed: "Das hat nicht geklappt. Frag noch einmal.",
     },
   });
   const parsed = parseAiCardHelpSuccess(body);
-  if (!parsed.success) throw new Error("„Erklär mal“ hat keine gültige Antwort geliefert.");
+  if (!parsed.success) throw new Error("Das hat nicht geklappt. Frag noch einmal.");
   return parsed.output.answer;
 }

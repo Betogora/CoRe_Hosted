@@ -29,6 +29,6 @@ test("simulator exposes bounded calendar controls", () => {
   assert.match(markup, /aria-label="Tag"[^>]*>09<[\s\S]*?aria-label="Monat"[^>]*>08<[\s\S]*?aria-label="Jahr"[^>]*>2026</);
   assert.doesNotMatch(markup, /type="date"/);
   assert.match(markup, /\d{2}:\d{2} Uhr/);
-  assert.match(markup, /echte Reviews/);
-  assert.match(markup, /nicht bereits gespeicherte Reviews/);
+  assert.match(markup, /zählen deine Bewertungen wirklich/);
+  assert.match(markup, /„Heute“ stellt nur die Uhr zurück, nicht deine Bewertungen\./);
 });

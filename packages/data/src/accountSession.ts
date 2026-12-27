@@ -19,10 +19,10 @@ export function createSyncOfflineStatus({ pendingCount = 0, nextRetryAt = null }
   const parsedRetryAt = nextRetryAt ? Date.parse(nextRetryAt) : Number.NaN;
   const normalizedNextRetryAt = Number.isFinite(parsedRetryAt) ? new Date(parsedRetryAt).toISOString() : null;
   const pendingMessage = normalizedPendingCount === 1
-    ? "Offline. Eine Änderung bleibt vorgemerkt und wird automatisch synchronisiert."
+    ? "Offline. CoRe synchronisiert die Änderung, sobald du wieder online bist."
     : normalizedPendingCount > 1
-      ? `Offline. ${normalizedPendingCount} Änderungen bleiben vorgemerkt und werden automatisch synchronisiert.`
-      : "Offline. Die Verbindung wird automatisch erneut geprüft.";
+      ? `Offline. CoRe synchronisiert ${normalizedPendingCount} Änderungen, sobald du wieder online bist.`
+      : "Offline. Deine Änderungen werden synchronisiert, sobald du wieder online bist.";
   const retryMessage = normalizedNextRetryAt
     ? ` Nächster Versuch: ${new Date(normalizedNextRetryAt).toLocaleTimeString("de-DE")}.`
     : "";
@@ -60,7 +60,7 @@ export function createSyncConflictStatus(count = 1): SyncStatus {
 export function formatSyncStatusText(syncStatus: SyncStatus) {
   switch (syncStatus.status) {
     case "idle":
-      return "Noch keine Änderung synchronisiert.";
+      return "Bisher wurde nichts synchronisiert.";
     case "pending":
       return "Änderungen werden gleich synchronisiert.";
     case "saving":
@@ -68,7 +68,7 @@ export function formatSyncStatusText(syncStatus: SyncStatus) {
     case "saved":
       return syncStatus.savedAt ? `Zuletzt synchronisiert: ${new Date(syncStatus.savedAt).toLocaleString("de-DE")}.` : "Synchronisiert.";
     case "offline":
-      return syncStatus.message || "Offline. Änderungen werden automatisch synchronisiert, sobald die Verbindung wieder da ist.";
+      return syncStatus.message || "Offline. Deine Änderungen werden synchronisiert, sobald du wieder online bist.";
     case "conflict":
       return syncStatus.message || "Eine Änderung braucht deine Entscheidung.";
     case "error":

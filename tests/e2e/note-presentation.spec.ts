@@ -88,9 +88,9 @@ test("Kartenbausteine: KaTeX lädt eingebettete Schriften, Diagnosen erst auf ih
     return faces.every((loaded) => loaded.some((face) => face.status === "loaded"));
   })).toBe(true);
   await expect.poll(() => question.locator("style").textContent()).not.toContain("url(fonts/");
-  await expect(demo.getByText("Diese Formel konnte nicht dargestellt werden.", { exact: true })).toHaveCount(0);
+  await expect(demo.getByText("Diese Formel kann CoRe nicht anzeigen.", { exact: true })).toHaveCount(0);
   await demo.getByRole("button", { name: "Aufdecken", exact: true }).click();
-  await expect(demo.getByText("Diese Formel konnte nicht dargestellt werden.", { exact: true })).toBeVisible();
+  await expect(demo.getByText("Diese Formel kann CoRe nicht anzeigen.", { exact: true })).toBeVisible();
   await expect(demo.frameLocator('iframe[title="Antwort"]').locator("code")).toContainText("unsupportedcommand");
   const richChoice = page.locator('[data-note-demo="choice-rich"]');
   await expect(richChoice.locator(".katex math mfrac")).toHaveCount(1);

@@ -50,19 +50,19 @@ export function cardActionShortcuts(): Array<[keys: string, action: string]> {
 type DialogActionId = Exclude<CardSelectionActionId, "study" | "replace" | "variants">;
 
 const EFFECT: Record<DialogActionId, { lead: (cards: React.ReactNode, one: boolean) => React.ReactNode; done: (cards: string) => string; danger?: true }> = {
-  deck: { lead: (cards, one) => <>{cards} {one ? "wechselt" : "wechseln"} in diesen Stapel.</>, done: (cards) => `${cards} verschoben` },
-  "tags-add": { lead: (cards) => <>Diese Tags kommen zu den Inhalten von {cards} hinzu.</>, done: (cards) => `Tags zu ${cards} hinzugefügt` },
-  "tags-remove": { lead: (cards) => <>Diese Tags verschwinden von den Inhalten von {cards}.</>, done: (cards) => `Tags von ${cards} entfernt` },
-  flag: { lead: (cards, one) => <>{cards} {one ? "erhält" : "erhalten"} diese Flagge.</>, done: (cards) => `Flagge bei ${cards} gesetzt` },
+  deck: { lead: (cards, one) => <>{cards} {one ? "kommt" : "kommen"} in diesen Stapel.</>, done: (cards) => `${cards} verschoben` },
+  "tags-add": { lead: (cards) => <>{cards} und verwandte Karten bekommen diese Tags.</>, done: (cards) => `Tags zu ${cards} hinzugefügt` },
+  "tags-remove": { lead: (cards) => <>{cards} und verwandte Karten verlieren diese Tags.</>, done: (cards) => `Tags von ${cards} entfernt` },
+  flag: { lead: (cards, one) => <>{cards} {one ? "bekommt" : "bekommen"} diese Flagge.</>, done: (cards) => `Flagge bei ${cards} gesetzt` },
   "flag-remove": { lead: (cards, one) => <>{cards} {one ? "verliert ihre" : "verlieren ihre"} Flagge.</>, done: (cards) => `Flagge bei ${cards} entfernt` },
-  mark: { lead: (cards) => <>Die Inhalte von {cards} werden markiert.</>, done: (cards) => `${cards} markiert` },
-  unmark: { lead: (cards) => <>Die Inhalte von {cards} verlieren ihre Markierung.</>, done: (cards) => `Markierung bei ${cards} entfernt` },
+  mark: { lead: (cards) => <>{cards} samt verwandten Karten markieren.</>, done: (cards) => `${cards} markiert` },
+  unmark: { lead: (cards) => <>Markierung bei {cards} und verwandten Karten entfernen.</>, done: (cards) => `Markierung bei ${cards} entfernt` },
   suspend: { lead: (cards, one) => <>{cards} {one ? "kommt" : "kommen"} nicht mehr in Lernsitzungen, bis du sie reaktivierst.</>, done: (cards) => `${cards} ausgesetzt` },
   unsuspend: { lead: (cards, one) => <>{cards} {one ? "kommt" : "kommen"} wieder in Lernsitzungen.</>, done: (cards) => `${cards} reaktiviert` },
   bury: { lead: (cards, one) => <>{cards} {one ? "pausiert" : "pausieren"} bis zum nächsten Lerntag.</>, done: (cards) => `${cards} zurückgestellt` },
-  due: { lead: (cards, one) => one ? <>{cards} wird an einem Tag in diesem Zeitraum fällig.</> : <>{cards} werden in diesem Zeitraum fällig, jede an einem zufälligen Tag.</>, done: (cards) => `Fälligkeit für ${cards} gesetzt` },
+  due: { lead: (cards, one) => one ? <>{cards} wird an einem Tag in diesem Zeitraum fällig.</> : <>{cards} werden an zufälligen Tagen in diesem Zeitraum fällig.</>, done: (cards) => `Fälligkeit für ${cards} gesetzt` },
   reset: { lead: (cards, one) => <>{cards} {one ? "wird" : "werden"} wieder wie neu gelernt. Der Verlauf bleibt erhalten.</>, done: (cards) => `Lernstand von ${cards} zurückgesetzt`, danger: true },
-  delete: { lead: (cards) => <>Die Inhalte von {cards} werden gelöscht, samt ihrer weiteren Karten.</>, done: (cards) => `${cards} gelöscht`, danger: true },
+  delete: { lead: (cards) => <>{cards} und ihre verwandten Karten werden gelöscht.</>, done: (cards) => `${cards} gelöscht`, danger: true },
 };
 
 const GROUP_STARTS = new Set<CardSelectionActionId>(["deck", "flag", "suspend", "variants", "delete"]);

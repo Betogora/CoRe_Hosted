@@ -251,7 +251,7 @@ export function CardLibrary({
       return true;
     } catch (error) {
       setDeckStatusType("alert");
-      setDeckStatus(error instanceof Error ? error.message : "Die Aktion konnte nicht ausgeführt werden.");
+      setDeckStatus(error instanceof Error ? error.message : "Das hat nicht geklappt. Versuche es erneut.");
       return false;
     } finally {
       setRunningBatch(false);
@@ -265,10 +265,10 @@ export function CardLibrary({
     try {
       const count = await selection.selectLoadedCards(() => onListSurplusDuplicateIds!({ deckIds: hitScope, query: deferredQuery, searchContext }));
       setDeckStatusType("status");
-      setDeckStatus(count === 0 ? "Keine überzähligen Duplikate" : "");
+      setDeckStatus(count === 0 ? "Keine Duplikate" : "");
     } catch (error) {
       setDeckStatusType("alert");
-      setDeckStatus(error instanceof Error ? error.message : "Duplikate konnten nicht ausgewählt werden.");
+      setDeckStatus(error instanceof Error ? error.message : "Das hat nicht geklappt. Versuche es erneut.");
     }
   }
   const [hitStudy, setHitStudy] = React.useState<"hits" | "selection" | null>(null);
@@ -297,8 +297,8 @@ export function CardLibrary({
       const deleted = { deckId: deletion.deckId, cardId: deletion.cardId, undo: result.undo };
       showToast(deletion.graph.cards.length > 1 ? `„${description}“ mit ${deletion.graph.cards.length} Karten gelöscht.` : `„${description}“ gelöscht.`, { undo: () => void undoCardDelete(deleted) });
       focusCardRow(null, true);
-    } catch (error) {
-      setDeckStatus(error instanceof Error ? `Die Karte konnte nicht sicher gelöscht werden: ${error.message}` : "Die Karte konnte nicht sicher gelöscht werden.");
+    } catch {
+      setDeckStatus("Die Karte konnte nicht gelöscht werden. Versuche es erneut.");
       setDeckStatusType("alert");
     } finally {
       setDeletingCard(false);
@@ -314,7 +314,7 @@ export function CardLibrary({
       showToast("Rückgängig gemacht.");
     } catch {
       onSelectDeck(deleted.deckId, deleted.cardId);
-      setDeckStatus("Kartenlöschung lokal rückgängig gemacht; die Cloud-Synchronisierung steht noch aus.");
+      setDeckStatus("Die Karte konnte nicht wiederhergestellt werden.");
       setDeckStatusType("alert");
     }
   }
@@ -380,14 +380,14 @@ export function CardLibrary({
             <EmptyState
               icon={Layers}
               title="Stapel nicht gefunden"
-              body="Der verlinkte Stapel ist nicht mehr verfügbar."
+              body="Er wurde gelöscht oder gehört zu einem anderen Konto."
               action={<div className="flex flex-wrap justify-center gap-2"><ActionButton type="button" variant="primary" onClick={() => onOpenLearn(null)}>Zu Lernen</ActionButton><ActionButton type="button" variant="secondary" onClick={() => onSelectDeck(null)}>Alle Karten</ActionButton></div>}
             />
           ) : (
             <EmptyState
               icon={Layers}
               title={selectedPage?.loadError ? "Karte noch nicht geladen" : "Karte nicht gefunden"}
-              body={selectedPage?.loadError ?? "Die verlinkte Karte ist in diesem Stapel nicht mehr verfügbar."}
+              body={selectedPage?.loadError ?? "Die Karte ist nicht mehr in diesem Stapel."}
               action={<div className="flex flex-wrap justify-center gap-2">
                 {selectedPage?.loadError && selectedDeckId ? (
                   <ActionButton type="button" variant="primary" onClick={() => onRequestCardPage({
@@ -427,8 +427,8 @@ export function CardLibrary({
               {canStudyHits ? <CrossLinkButton onSelect={() => setHitStudy("hits")}><GraduationCap size={16} aria-hidden="true" />Treffer lernen</CrossLinkButton> : null}
             </div>
           ) : undefined}
-          placeholder={contentDeckId ? "Vorderseite, Rückseite, Felder oder Tags durchsuchen" : "Stapel, Vorderseite, Rückseite, Felder oder Tags durchsuchen"}
-          hint={unsupportedTerms.length ? `Noch nicht unterstützt, wird als Text gesucht: ${unsupportedTerms.join(" ")}` : undefined}
+          placeholder={contentDeckId ? "In Karten und Tags suchen" : "In Stapeln, Karten und Tags suchen"}
+          hint={unsupportedTerms.length ? `Filter unbekannt. CoRe sucht den Text „${unsupportedTerms.join(" ")}“.` : undefined}
         >
           {advancedSearchOpen ? (
             <AdvancedCardSearch

@@ -115,11 +115,11 @@ test("manuelle Validierung meldet die deutschen Feldfehler und erzeugt sonst gep
     ok: false,
     content: null,
     media: null,
-    errors: { front: "Bitte eine Vorderseite eingeben.", back: "Bitte eine Rückseite eingeben." },
+    errors: { front: "Gib eine Vorderseite ein.", back: "Gib eine Rückseite ein." },
   });
-  assert.deepEqual(workflow.validateManualCard({ kind: "cloze", front: "Kein Lückentext" }).errors, { front: "Bitte gültige Lücken wie {{c1::Begriff}} verwenden." });
+  assert.deepEqual(workflow.validateManualCard({ kind: "cloze", front: "Kein Lückentext" }).errors, { front: "Markiere mindestens eine Lücke, zum Beispiel {{c1::Begriff}}." });
   assert.deepEqual(workflow.validateManualCard({ kind: "single-choice", front: "Welche?", answerOptions: ["A", "B"], correctOptionIndices: [] }).errors, {
-    correctOptions: "Bitte genau eine gültige richtige Antwort auswählen.",
+    correctOptions: "Markiere genau eine richtige Antwort.",
   });
 
   const valid = workflow.validateManualCard({ kind: "basic-reversed", front: "Hund", back: "dog", tags: ["Englisch", "englisch", " Tiere "] });
@@ -167,7 +167,7 @@ test("ein Inline-Bild ohne vorbereitete Bytes wird abgelehnt", () => {
 
   assert.throws(
     () => workflow.getReferencedManualImages({ front: `<p><img src="${missingReference}"></p>`, mediaAttachments: [] }),
-    { message: "Mindestens ein eingefügtes Bild ist nicht mehr verfügbar. Bitte füge es erneut ein." },
+    { message: "Ein Bild ist nicht mehr da. Füge es erneut ein." },
   );
   assert.deepEqual(workflow.getManualImageReferences({ front: '<img src="bild.png"><img src="data:image/png;base64,AA==">' }), []);
 });
@@ -176,7 +176,7 @@ test("Inhalte aus der Zwischenablage ohne Bild werden abgelehnt", async () => {
   const workflow = createCreationWorkflow();
   const textFile = Object.assign(new Blob(["kein Bild"], { type: "text/plain" }), { name: "notiz.txt" });
 
-  await assert.rejects(() => workflow.prepareManualImage(textFile), { message: "Bitte füge eine Bilddatei ein." });
+  await assert.rejects(() => workflow.prepareManualImage(textFile), { message: "Das ist kein Bild. Füge eine Bilddatei ein." });
 });
 
 test("manuelle Rasterbilder werden orientierungsabhängig auf Full HD verkleinert", async () => {
@@ -304,12 +304,12 @@ test("manuelle Medienvorbereitung meldet Speicher- und Datenfehler vor jedem Upl
   const partial = createCreationWorkflow({
     mediaStore: fakeMediaStore({ async cacheMedia() { return { persisted: true, count: 0, errors: [] }; }, syncQueuedMedia }),
   });
-  await assert.rejects(() => partial.prepareManualMedia([manualAttachment("teilweise.png")]), { message: "Mindestens ein Bild konnte nicht lokal gespeichert werden." });
+  await assert.rejects(() => partial.prepareManualMedia([manualAttachment("teilweise.png")]), { message: "Ein Bild konnte nicht gespeichert werden. Füge es noch einmal ein." });
 
   const invalid = createCreationWorkflow({ mediaStore: fakeMediaStore({ syncQueuedMedia }) });
   await assert.rejects(
     () => invalid.prepareManualMedia([{ ...manualAttachment("kaputt.png"), size: 99 }]),
-    { message: "Mindestens ein Bild enthält ungültige Dateidaten." },
+    { message: "Ein Bild konnte nicht gespeichert werden. Füge es noch einmal ein." },
   );
   assert.deepEqual(await invalid.prepareManualMedia([null, undefined]), []);
   assert.equal(uploadCalls, 0);
@@ -322,7 +322,7 @@ test("eine beschädigte APKG-Datei endet als sichtbarer Dateifehler", async () =
   assert.equal(result.job.status, "error");
   assert.equal(result.job.fileName, "broken.apkg");
   assert.equal(result.job.fileSize, 12);
-  assert.deepEqual(result.job.errors, ["Die APKG-Datei ist als ZIP-Datei abgeschnitten."]);
+  assert.deepEqual(result.job.errors, ["Die Anki-Datei ist beschädigt. Exportiere sie in Anki noch einmal. (Die APKG-Datei ist als ZIP-Datei abgeschnitten)"]);
 });
 
 test("APKG-Dateien über 2 GiB werden vor jedem Lesen abgelehnt", async () => {
@@ -333,13 +333,13 @@ test("APKG-Dateien über 2 GiB werden vor jedem Lesen abgelehnt", async () => {
 
   assert.equal(result.preview, null);
   assert.equal(result.job.status, "error");
-  assert.deepEqual(result.job.errors, ["Die Anki-Datei ist größer als 2 GiB. Bitte wähle eine kleinere Datei aus."]);
+  assert.deepEqual(result.job.errors, ["Die Datei ist zu groß (höchstens 2 GB). Exportiere in Anki einzelne Stapel."]);
   assert.equal(reads, 0);
 
   const boundary = { name: "grenze.apkg", size: ANKI_PACKAGE_MAX_BYTES, arrayBuffer: async () => new ArrayBuffer(1) } as unknown as File;
   const boundaryResult = await createCreationWorkflow().parseApkgFile(boundary);
   assert.equal(boundaryResult.job.status, "error");
-  assert.doesNotMatch(boundaryResult.job.errors[0], /größer als 2 GiB/);
+  assert.doesNotMatch(boundaryResult.job.errors[0], /zu groß/);
 });
 
 test("eine lokale APKG wird mit Analyse-Schritten in der Vorschau angezeigt und gestreamt übernommen", async () => {
@@ -406,7 +406,7 @@ test("ohne Vorschau wird kein Import übernommen", async () => {
   const progress: number[] = [];
   const workflow = createCreationWorkflow({ commitImport: async () => { commits += 1; return persistence(); } });
 
-  await assert.rejects(() => workflow.commitApkgPreview(null, { onProgress: (percent) => progress.push(percent) }), { message: "Keine Anki-Vorschau zum Importieren vorhanden." });
+  await assert.rejects(() => workflow.commitApkgPreview(null, { onProgress: (percent) => progress.push(percent) }), { message: "Anki-Vorschau fehlt. Wähle die Datei erneut." });
   assert.equal(commits, 0);
   assert.deepEqual(progress, [0]);
 });
@@ -468,7 +468,7 @@ test("ein nicht lokal speicherbares Paketmedium bricht den Commit sichtbar ab", 
 
   await assert.rejects(
     () => workflow.commitApkgPreview({ ...preview, commitGraph: createTestImportGraph({}, () => [], [[media]]) }),
-    { message: "Die Mediendatei „bild.png“ konnte nicht lokal gespeichert werden." },
+    { message: "Ein Bild oder Ton konnte nicht gespeichert werden. Füge die Datei noch einmal ein." },
   );
   assert.equal(uploads, 0);
 });
@@ -532,8 +532,8 @@ test("Bildverdeckung braucht Bild und abgefragte Maske; das Bild wird über sein
   const workflow = createCreationWorkflow();
   const image = "b".repeat(40);
   const mask = { id: "mask-1", ordinal: 1, shape: { kind: "rect" as const, left: 0.1, top: 0.1, width: 0.2, height: 0.2, angle: 0 }, alwaysOccluded: false };
-  assert.deepEqual(workflow.validateManualCard({ occlusion: { image: "", mode: "hide-all-guess-one", masks: [mask] } }).errors, { occlusion: "Bitte ein Bild wählen." });
-  assert.deepEqual(workflow.validateManualCard({ occlusion: { image, mode: "hide-all-guess-one", masks: [] } }).errors, { occlusion: "Bitte mindestens eine Maske zeichnen, die abgefragt wird." });
+  assert.deepEqual(workflow.validateManualCard({ occlusion: { image: "", mode: "hide-all-guess-one", masks: [mask] } }).errors, { occlusion: "Wähle ein Bild aus." });
+  assert.deepEqual(workflow.validateManualCard({ occlusion: { image, mode: "hide-all-guess-one", masks: [] } }).errors, { occlusion: "Zeichne mindestens eine Maske, die abgefragt wird." });
   const validation = workflow.validateManualCard({
     front: "Herz",
     back: "<p>Vier Kammern</p>",

@@ -7,23 +7,23 @@ import { SoftPanel } from "../../ui/coreUi.tsx";
 const SCHEDULING_STEPS = [
   {
     label: "Gedächtniszustand aktualisieren",
-    text: "Nach deiner Bewertung werden Stabilität S und Schwierigkeit D neu geschätzt.",
+    text: "Mit jeder Bewertung schätzt FSRS Stabilität S und Schwierigkeit D neu.",
   },
   {
     label: "Vergessen vorhersagen",
-    text: "Zwischen Reviews bleiben S und D unverändert, während R mit der Zeit fällt.",
+    text: "Bis zur nächsten Bewertung sinkt R, während S und D gleich bleiben.",
   },
   {
     label: "Nächsten Termin setzen",
-    text: "FSRS wählt den Zeitpunkt, an dem R voraussichtlich die gewünschte Zielerinnerung erreicht.",
+    text: "FSRS plant die Karte für den Tag, an dem R wohl deine gewünschte Erinnerungsrate erreicht.",
   },
 ] as const;
 
 const RATING_GUIDE: ReadonlyArray<{ label: string; text: string }> = [
-  { label: "Nochmal", text: "Nicht gewusst oder falsch. Die Karte kommt nach wenigen Minuten in derselben Sitzung zurück; in der Wiederholung bricht ihre Haltbarkeit ein." },
-  { label: "Schwer", text: "Richtig, aber nur mit Mühe, nach Zögern oder lückenhaft. Der Abstand wächst deutlich langsamer. Im Zweifel ist das die ehrliche Wahl." },
-  { label: "Gut", text: "Richtig mit normalem Nachdenken. Das ist die übliche Antwort." },
-  { label: "Leicht", text: "Sofort und mühelos. Beendet die Lernphase und streckt den Abstand stark." },
+  { label: "Nochmal", text: "Falsch oder keine Antwort. Die Karte kommt in wenigen Minuten wieder und verliert beim Wiederholen stark an Haltbarkeit." },
+  { label: "Schwer", text: "Richtig, aber mühsam oder unvollständig. Wähle das auch im Zweifel, dann wächst der Abstand deutlich langsamer." },
+  { label: "Gut", text: "Nach kurzem Überlegen richtig. Das ist der Normalfall." },
+  { label: "Leicht", text: "Sofort gewusst. Die Lernphase endet, der Abstand wächst stark." },
 ];
 
 const MEMORY_TERMS: ReadonlyArray<{ term: string; description: string }> = [
@@ -102,7 +102,7 @@ export function PlanningTopic() {
             <h3 className="core-heading-2 text-core-text">Transparenz zum aktuellen Scheduler</h3>
           </div>
           <p className="mt-6 core-body leading-6 text-core-secondary">
-            CoRe verwendet FSRS-7 mit den offiziellen Standardparametern. Es berücksichtigt alle Reviews einschließlich mehrerer Abrufe am selben Tag. Die persönliche Optimierung der Parameter aus deiner eigenen Reviewhistorie ist noch nicht aktiviert.
+            CoRe nutzt FSRS-7 mit den offiziellen Standardwerten und zählt alle deine Antworten, auch mehrere am selben Tag. Eine Anpassung an dein eigenes Lernverhalten gibt es noch nicht.
           </p>
           <p className="mt-3 core-body leading-6 text-core-secondary">
             Neue Karten durchlaufen zuerst kurze Lernschritte, nach einem Fehler einen Wiederlernschritt; beide kommen in derselben Sitzung zurück. Eine höhere Zielerinnerung bedeutet kürzere Intervalle und mehr Reviews pro Tag.
@@ -127,7 +127,7 @@ export function PlanningTopic() {
           <Brain size={20} aria-hidden="true" className="shrink-0 text-core-secondary" />
           <h3 id="help-fsrs-heading" className="core-heading-2 text-core-text">Mehr über FSRS</h3>
         </div>
-        <p className="mt-4 core-body leading-6 text-core-secondary">Die offizielle Einführung erklärt das vollständige FSRS-Modell, seine Modellparameter und die Zielerinnerung.</p>
+        <p className="mt-4 core-body leading-6 text-core-secondary">Die offizielle Einführung erklärt, wie FSRS rechnet und welche Rolle deine Erinnerungsrate spielt.</p>
         <a className="core-action-secondary mt-6 w-fit" href="https://github.com/open-spaced-repetition/awesome-fsrs/wiki/ABC-of-FSRS" target="_blank" rel="noreferrer noopener">
           ABC of FSRS öffnen
           <ExternalLink size={17} aria-hidden="true" />
@@ -140,11 +140,11 @@ export function PlanningTopic() {
 export function VariantsTopic() {
   return (
     <ReferenceList testId="help-variants" items={[
-      "Die Variante prüft dieselbe Wissenseinheit und führt keine neuen Fakten ein.",
-      "Genau eine Originalkarte bleibt als Vertrauensanker erhalten.",
+      "Eine Variante fragt dasselbe Wissen ab und fügt nichts Neues hinzu.",
+      "Deine Originalkarte bleibt immer erhalten.",
       "Varianten erscheinen nur in der Wiederholungsphase und erst ab der Haltbarkeit des Stapels: so vielen Tagen, bis die Erinnerung voraussichtlich auf 90\u00a0% fällt. Richtige Antworten verlängern die Haltbarkeit, Fehler verkürzen sie.",
-      "Frühestens drei Tage nach der letzten Antwort kommen nur noch Varianten, eine nach der anderen: Eine richtige Antwort führt zur nächsten, „Schwer“ wiederholt sie. Nach einem Fehler fragt CoRe die Originalkarte ab, bis die Haltbarkeit wieder reicht; dann geht es eine Variante zurück weiter.",
-      "Der Variantenpunkt im Diagramm ist keine garantierte Produktionsschwelle und keine garantierte Reviewnummer.",
+      "Frühestens drei Tage nach deiner letzten Antwort kommen nur Varianten. Richtig führt zur nächsten, „Schwer“ zur selben. Bei Fehlern übst du das Original, bis die Haltbarkeit wieder reicht, und steigst eine Variante früher ein.",
+      "Der Punkt im Diagramm ist nur ein Beispiel. Wann Varianten kommen, hängt von deinen Antworten ab.",
     ]} />
   );
 }
@@ -153,8 +153,8 @@ export function ExamSessionTopic() {
   return (
     <ReferenceList testId="help-exam-session" items={[
       "„Heutige Einheit lernen“ enthält die geplanten neuen Karten deiner Prüfungsthemen, ihre Lernschritte und die heute fälligen Wiederholungen dieser Stapel. Eine einzelne Lernaufgabe startet nur ihr Thema.",
-      "Themen kommen in der geplanten Reihenfolge. Es gilt das Abrufziel der Prüfung; normale Tageslimits greifen nicht, und deine Stapeleinstellungen bleiben unverändert.",
-      "Eine Lernaufgabe wird automatisch abgehakt, sobald alle ihre Karten bewertet und erst nach heute wieder fällig sind. Selbst abhaken ändert keinen Lernstand.",
+      "Du lernst die Themen der Reihe nach wie geplant, mit dem Abrufziel der Prüfung und ohne Tageslimits. Deine Stapeleinstellungen bleiben erhalten.",
+      "CoRe hakt die Aufgabe ab, wenn alle Karten bewertet und erst nach heute wieder dran sind. Selbst abhaken ändert deinen Lernstand nicht.",
       "Die Zielkarten eines Tages bleiben fest. Nach deinen Antworten verteilt CoRe nur noch ungesehenen Stoff neu. Ohne Verbindung startet die Einheit mit den Karten auf diesem Gerät; neu geplant wird erst wieder online.",
     ]} />
   );

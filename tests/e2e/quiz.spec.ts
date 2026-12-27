@@ -19,7 +19,7 @@ test("Ein Durchgang fragt vor dem Verlassen nach, wertet offene Fragen als falsc
   await expect(panel.getByText("1 von 8 beantwortet", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Unterstapel", exact: true }).click();
   const leave = page.getByRole("dialog", { name: "Quiz verlassen?", exact: true });
-  await expect(leave).toContainText("Deine Antwort wird verworfen.");
+  await expect(leave).toContainText("Deine Antwort geht verloren.");
   await leave.getByRole("button", { name: "Weitermachen", exact: true }).click();
   await expect(panel.getByRole("button", { name: "Antwortoption B: Lissabon", exact: true })).toHaveAttribute("aria-pressed", "true");
 

@@ -125,7 +125,7 @@ export function CardPresentationSurface({
   surface = "card-management",
   mediaUrls = {},
   title,
-  loadingLabel = "Kartendarstellung wird vorbereitet …",
+  loadingLabel = "Karte wird geladen …",
   className = "",
   scrollTargetId,
   concealed = false,

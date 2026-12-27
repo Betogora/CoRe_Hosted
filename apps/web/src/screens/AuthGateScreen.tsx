@@ -30,9 +30,9 @@ export function authFieldErrors({ email, password, passwordRepeat, needsEmail, n
 }): Partial<Record<AuthField, string>> {
   const passwordError = (value: string, empty: string) => !value ? empty : value.length < 8 ? "Das Passwort braucht mindestens 8 Zeichen." : undefined;
   const errors: Partial<Record<AuthField, string | undefined>> = {
-    email: !needsEmail ? undefined : !email.trim() ? "Bitte gib deine E-Mail-Adresse ein." : /^[^\s@]+@[^\s@]+$/.test(email.trim()) ? undefined : "Bitte gib eine gültige E-Mail-Adresse ein.",
-    password: needsPassword ? passwordError(password, "Bitte gib dein Passwort ein.") : undefined,
-    passwordRepeat: needsRepeat ? passwordError(passwordRepeat, "Bitte wiederhole das Passwort.") : undefined,
+    email: !needsEmail ? undefined : !email.trim() ? "Gib deine E-Mail-Adresse ein." : /^[^\s@]+@[^\s@]+$/.test(email.trim()) ? undefined : "Gib eine gültige E-Mail-Adresse ein.",
+    password: needsPassword ? passwordError(password, "Gib dein Passwort ein.") : undefined,
+    passwordRepeat: needsRepeat ? passwordError(passwordRepeat, "Wiederhole das Passwort.") : undefined,
   };
   return Object.fromEntries(Object.entries(errors).filter(([, error]) => error));
 }
@@ -124,7 +124,7 @@ export function AuthGateScreen({
 
             {!configured ? (
               <p className="mb-4 core-status-error core-body font-semibold" role="alert">
-                Supabase ist für diese Umgebung noch nicht konfiguriert.
+                Die Anmeldung ist hier noch nicht eingerichtet.
               </p>
             ) : null}
 

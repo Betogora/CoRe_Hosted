@@ -75,7 +75,7 @@ const hasValidChoice = (question: QuizQuestion) => {
 export function readQuiz(value: unknown): Quiz {
   const parsed = v.safeParse(quizSchema, value);
   if (!parsed.success || !parsed.output.questions.every(hasValidChoice) || new Set(parsed.output.questions.map((question) => question.id)).size !== parsed.output.questions.length) {
-    throw new Error("Das gespeicherte Quiz ist ungültig und kann nicht geöffnet werden.");
+    throw new Error("Dieses Quiz ist beschädigt und lässt sich nicht öffnen.");
   }
   return parsed.output;
 }
@@ -185,11 +185,11 @@ export async function generateQuizQuestions(input: QuizGenerationInput, sources:
     });
   }
   signal.throwIfAborted();
-  if (!units.length) throw new Error(input.file ? "Die Datei enthält keinen lesbaren Text." : "Der Stapel enthält keine Karten mit lesbarem Text.");
+  if (!units.length) throw new Error(input.file ? "In dieser Datei ist kein lesbarer Text." : "In diesem Stapel sind keine Karten mit Text.");
   const result = await runAiSourceCards({ units, settings: quizSourceSettings(input.settings), request: sources.request, signal });
   signal.throwIfAborted();
   const questions = quizQuestionsFromCards(result.proposals, random);
-  if (!questions.length) throw new Error(result.stopped?.reason === "error" ? result.stopped.message : result.failed[0]?.message ?? "Die KI hat keine verwendbaren Fragen geliefert. Versuche es erneut.");
+  if (!questions.length) throw new Error(result.stopped?.reason === "error" ? result.stopped.message : result.failed[0]?.message ?? "Die KI hat keine brauchbaren Fragen geliefert. Versuche es erneut.");
   const skipped = [...new Set([...result.failed.map((failure) => failure.range), ...result.unevaluated])];
   const shortfall = [
     questions.length < input.settings.questionCount ? `${questions.length} statt ${input.settings.questionCount} Fragen erstellt.` : "",

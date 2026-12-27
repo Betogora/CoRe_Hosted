@@ -59,7 +59,7 @@ test("settings save bar politely announces a blocked navigation", () => {
 
 test("a failed save is announced in the bar itself", () => {
   const html = renderToStaticMarkup(<SettingsSaveBar failed onSave={() => undefined} onDiscard={() => undefined} />);
-  assert.match(html, /role="alert"[^>]*>Speichern fehlgeschlagen – bitte erneut versuchen\.</);
+  assert.match(html, /role="alert"[^>]*>Speichern fehlgeschlagen\. Versuche es erneut\.</);
 });
 
 test("the bar is the static footer of a settings dialog, not a floating overlay", () => {

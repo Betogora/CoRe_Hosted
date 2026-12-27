@@ -119,7 +119,7 @@ test("Lernstände vor und nach einer Bewertung überstehen die typisierten Spalt
     schedulerAfter: { card: { state: "learning", intervalDays: 0, intervalMinutes: 10 } },
   });
   assert.deepEqual(roundTrip({ schedulerBefore: null, schedulerAfter: null }), { schedulerBefore: null, schedulerAfter: null });
-  assert.throws(() => validateAccountRows("review_events", [{ ...reviewEventToCloudRow(event, "user"), before_state: "suspended" }]), /ungültiges Format/);
+  assert.throws(() => validateAccountRows("review_events", [{ ...reviewEventToCloudRow(event, "user"), before_state: "suspended" }]), { cause: /ungültiges Format/ });
 });
 
 test("atomare Reviews senden nur den Lernstand und übernehmen studyRevision statt revision", async () => {
@@ -170,15 +170,15 @@ test("Cloudzeilen weisen ungültige Revisionen und JSONB-Strukturen vor der Übe
   const note = rows.notes[0];
   assert.equal(validateAccountRows("cards", [card]).length, 1);
   assert.equal(validateAccountRows("notes", [note]).length, 1);
-  assert.throws(() => validateAccountRows("cards", { card }), /ungültiges Format/);
+  assert.throws(() => validateAccountRows("cards", { card }), { cause: /ungültiges Format/ });
   for (const change of [
     { revision: 0 }, { revision: 1.5 }, { study_revision: -1 }, { study_revision: 1.5 },
     { maturity_band: "mastered" }, { variant_stage: -1 }, { status: "deleted" }, { anki_flag: 8 }, { note_id: null },
-  ]) assert.throws(() => validateAccountRows("cards", [{ ...card, ...change }]), /ungültiges Format/, JSON.stringify(change));
+  ]) assert.throws(() => validateAccountRows("cards", [{ ...card, ...change }]), { cause: /ungültiges Format/ }, JSON.stringify(change));
   for (const change of [
     { content_revision: 0 }, { imported_content_revision: 1.5 }, { content: [] }, { media: { "bild.png": "kein-hash" } }, { marked: "ja" },
-  ]) assert.throws(() => validateAccountRows("notes", [{ ...note, ...change }]), /ungültiges Format/, JSON.stringify(change));
-  assert.throws(() => noteFromRow({ ...note, content: { schemaVersion: 1, fields: [] } }), /ungültig/);
+  ]) assert.throws(() => validateAccountRows("notes", [{ ...note, ...change }]), { cause: /ungültiges Format/ }, JSON.stringify(change));
+  assert.throws(() => noteFromRow({ ...note, content: { schemaVersion: 1, fields: [] } }), { cause: /ungültig/ });
 });
 
 test("Lernstand-Zeitstempel aus Postgres erscheinen im lokalen ISO-Format", () => {
@@ -212,7 +212,7 @@ test("die Variantensperre einer Karte geht als JSONB-Spalte hin und zurück; fre
   assert.deepEqual(cardFromRow(validateAccountRows("cards", [row])[0]).variantRefusal, variantRefusal);
   assert.equal(Object.hasOwn(cardFromRow(validateAccountRows("cards", [{ ...row, variant_refusal: null }])[0]), "variantRefusal"), false);
   for (const variant_refusal of [{ ...variantRefusal, state: "später" }, { ...variantRefusal, failures: -1 }, { ...variantRefusal, contentRevision: 0 }, { state: null }]) {
-    assert.throws(() => validateAccountRows("cards", [{ ...row, variant_refusal }]), /ungültiges Format/, JSON.stringify(variant_refusal));
+    assert.throws(() => validateAccountRows("cards", [{ ...row, variant_refusal }]), { cause: /ungültiges Format/ }, JSON.stringify(variant_refusal));
   }
 });
 
@@ -223,7 +223,7 @@ test("Konfliktzeilen werden geprüft; eine Zeile ohne Stelle, Text oder Zeitpunk
   assert.deepEqual(validateSyncConflictRows([row]), [row]);
   const { entity_id: _missing, ...withoutEntity } = row;
   for (const invalid of [withoutEntity, { ...row, entity_table: "cards" }, { ...row, field_key: null }, { ...row, text: null }, { ...row, created_at: null }]) {
-    assert.throws(() => validateSyncConflictRows([invalid]), /Synchronisierungskonflikte aus der Cloud hatten ein ungültiges Format/, JSON.stringify(invalid));
+    assert.throws(() => validateSyncConflictRows([invalid]), { cause: /Synchronisierungskonflikte aus der Cloud hatten ein ungültiges Format/ }, JSON.stringify(invalid));
   }
 });
 
@@ -233,7 +233,7 @@ test("Quittierungen prüfen Revision, Zeitpunkte und Gerät und lassen die übri
   assert.deepEqual(validateRevisionAcknowledgements([{ ...acknowledgement, deleted_at: now, updated_by_device_id: "device" }])[0].deleted_at, now);
   const { revision: _missing, ...withoutRevision } = acknowledgement;
   for (const invalid of [withoutRevision, { ...acknowledgement, revision: "2" }, { ...acknowledgement, revision: 0 }, { ...acknowledgement, updated_at: null }, { ...acknowledgement, deleted_at: 5 }]) {
-    assert.throws(() => validateRevisionAcknowledgements([invalid]), /Die Cloud-Bestätigung einer Änderung hatte ein ungültiges Format/, JSON.stringify(invalid));
+    assert.throws(() => validateRevisionAcknowledgements([invalid]), { cause: /Die Cloud-Bestätigung einer Änderung hatte ein ungültiges Format/ }, JSON.stringify(invalid));
   }
 });
 
@@ -309,7 +309,7 @@ test("eine ungültige Cloud-Bestätigung lässt lokale Revision und Outbox unver
   });
   const before = await localRevision();
 
-  await assert.rejects(engine.flush({ force: true }), /Die Cloud-Bestätigung einer Änderung hatte ein ungültiges Format/);
+  await assert.rejects(engine.flush({ force: true }), { cause: /Die Cloud-Bestätigung einer Änderung hatte ein ungültiges Format/ });
   await repository.flush();
   assert.equal(await localRevision(), before, "die ungültige Quittierung wird nicht übernommen");
   assert.equal(repository.outbox.count(), 1, "die Änderung wartet weiter auf eine gültige Bestätigung");
@@ -367,10 +367,10 @@ test("Offline-Manifeste akzeptieren leere Medien, aber keine beschädigten Revis
   assert.deepEqual(validateOfflineManifestRows({ cards: [card], media: [media] }), { cards: [card], media: [media] });
   assert.deepEqual(validateOfflineManifestRows({ cards: [], media: [] }), { cards: [], media: [] });
   for (const change of [{ bodyRevision: 0 }, { studyRevision: -1 }, { dependencyRevision: 1.5 }, { bodyBytes: -1 }]) {
-    assert.throws(() => validateOfflineManifestRows({ cards: [{ ...card, ...change }], media: [] }), /ungültiges Format/);
+    assert.throws(() => validateOfflineManifestRows({ cards: [{ ...card, ...change }], media: [] }), { cause: /ungültiges Format/ });
   }
   for (const change of [{ sha1: "kein-hash" }, { size: -1 }]) {
-    assert.throws(() => validateOfflineManifestRows({ cards: [], media: [{ ...media, ...change }] }), /ungültiges Format/);
+    assert.throws(() => validateOfflineManifestRows({ cards: [], media: [{ ...media, ...change }] }), { cause: /ungültiges Format/ });
   }
 });
 
@@ -431,7 +431,7 @@ test("Lernstände ganzer Stapel kommen ohne Kartenkörper und seitenweise nach K
   assert.deepEqual(await listAccountCardStudyStates(client, []), []);
   assert.equal(requests.length, 2, "ohne Stapel entsteht keine Anfrage");
   const invalid = fakeCloudClient({ async rpc() { return { data: [{ ...row(0), stability: -1 }], error: null }; } });
-  await assert.rejects(() => listAccountCardStudyStates(invalid, ["deck-a"]), /Lernstände/);
+  await assert.rejects(() => listAccountCardStudyStates(invalid, ["deck-a"]), { cause: /Lernstände/ });
 });
 
 test("Reimport-Ziele liefern Inhalte, Karten mit Anki-Karten-ID und Vorlagen", async () => {
@@ -461,7 +461,7 @@ test("Reimport-Ziele liefern Inhalte, Karten mit Anki-Karten-ID und Vorlagen", a
   assert.deepEqual(targets.cards.map((card) => card.ankiCardId), ["1700000000001", null]);
   assert.deepEqual(targets.noteTypeSources, [{ id: "source", ankiNotetypeId: "1600000000000" }]);
   const invalid = fakeCloudClient({ async rpc() { return { data: { notes: [], cards: [{ id: "card" }], noteTypeSources: [] }, error: null }; } });
-  await assert.rejects(() => loadReimportTargets(invalid, ["guid-1"]), /ungültige Karte/);
+  await assert.rejects(() => loadReimportTargets(invalid, ["guid-1"]), { cause: /ungültige Karte/ });
 });
 
 /** A delta table as `pull_account_catalog_delta` sends it: the columns once, then positional rows. */
@@ -494,9 +494,9 @@ test("jede Delta-Seite kommt mit allen Tabellen in einem Aufruf, Inhalte vor Kar
     noteId: "note-1", revision: 3, contentRevision: 2, preview: "Herz", tagKeys: ["anatomie", "anatomie::herz"], contentKind: "reveal", marked: true,
     noteTypeId: null, editedAt: "2026-11-02T08:00:00+00:00", searchText: "herz muskel", searchFields: [{ name: "vorderseite", text: "herz" }], deletedAt: null,
   }], cursor: 9 });
-  await assert.rejects(streamAccountCatalogChanges(delta({ notes: deltaTable([{ id: "note-1" }]) }), 0, async () => undefined), /Inhalte des Katalogs/);
-  await assert.rejects(streamAccountCatalogChanges(delta({ notes: { columns: ["id"], rows: [["note-1", 2]] } }), 0, async () => undefined), /Delta-Tabelle/);
-  await assert.rejects(streamAccountCatalogChanges(delta({ card_catalog: deltaTable([NOTE_ROW]) }), 0, async () => undefined), /Delta-Tabelle/);
+  await assert.rejects(streamAccountCatalogChanges(delta({ notes: deltaTable([{ id: "note-1" }]) }), 0, async () => undefined), { cause: /Inhalte des Katalogs/ });
+  await assert.rejects(streamAccountCatalogChanges(delta({ notes: { columns: ["id"], rows: [["note-1", 2]] } }), 0, async () => undefined), { cause: /Delta-Tabelle/ });
+  await assert.rejects(streamAccountCatalogChanges(delta({ card_catalog: deltaTable([NOTE_ROW]) }), 0, async () => undefined), { cause: /Delta-Tabelle/ });
 });
 
 test("Feldtexte gehen als Stelle im Suchtext in die Cloud und kommen als dieselben Texte zurück", async () => {

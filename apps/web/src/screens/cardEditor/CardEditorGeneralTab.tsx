@@ -136,7 +136,7 @@ export function CardEditorGeneralTab({ decks, graph, card, now, dayStartHour, ti
     showToast(message, {
       undo: () => void (async () => {
         if (!(await undo()).restoredCount) {
-          showToast("Nicht mehr rückgängig: Die Karte wurde inzwischen geändert.", { tone: "info" });
+          showToast("Rückgängig geht nicht mehr, die Karte wurde inzwischen geändert.", { tone: "info" });
           return;
         }
         setEventsVersion((version) => version + 1);
@@ -161,8 +161,8 @@ export function CardEditorGeneralTab({ decks, graph, card, now, dayStartHour, ti
   async function reschedule() {
     const dueAt = getLearningDayStartForKey(date, dayOptions);
     if (!dueAt || date < minimumKey || date === dueDateKey) return;
-    const result = await run("reschedule", () => services.runCardAction(graph, card.id, { kind: "due", dueAts: [dueAt.toISOString()] }), "Die nächste Fälligkeit konnte nicht neu geplant werden.");
-    if (result?.changedCount) offerUndo(`Nächste Fälligkeit auf ${formatDayKey(date)} gelegt.`, result.undo);
+    const result = await run("reschedule", () => services.runCardAction(graph, card.id, { kind: "due", dueAts: [dueAt.toISOString()] }), "Neuer Termin nicht gespeichert. Versuche es erneut.");
+    if (result?.changedCount) offerUndo(`Nächster Termin: ${formatDayKey(date)}.`, result.undo);
   }
 
   async function bury(buriedNext: boolean) {
@@ -317,7 +317,7 @@ export function CardEditorGeneralTab({ decks, graph, card, now, dayStartHour, ti
             </dl>
           </Disclosure>
           {online && services.cloud && similar?.length ? (
-            <Disclosure summary={`Ähnliche Inhalte (${similar.length})`} data-testid="card-similar">
+            <Disclosure summary={`Ähnliche Karten (${similar.length})`} data-testid="card-similar">
               <ul className="-mx-3 mt-1 grid grid-cols-[minmax(0,1fr)] gap-1">
                 {similar.map((entry) => (
                   <li key={entry.noteId}>

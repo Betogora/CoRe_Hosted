@@ -95,15 +95,15 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
     };
     try {
       const saved = await onSaveSettings(normalized, scope);
-      if (!saved) throw new Error("Lerneinstellungen konnten nicht gespeichert werden.");
+      if (!saved) throw new Error("Die Einstellungen konnten nicht gespeichert werden. Versuche es erneut.");
       commitDraft(normalized);
       setErrorMessage("");
       showToast(scope === "all-decks"
-        ? "Auf alle Stapel angewandt und als Standard gespeichert."
-        : "Als Standard für neue Stapel gespeichert.");
+        ? "Gilt für alle Stapel und ist jetzt Standard."
+        : "Gilt ab jetzt für neue Stapel.");
       return "saved";
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Lerneinstellungen konnten nicht gespeichert werden.");
+      setErrorMessage(error instanceof Error ? error.message : "Die Einstellungen konnten nicht gespeichert werden. Versuche es erneut.");
       return "failed";
     }
   }
@@ -127,7 +127,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
             <div className="core-settings-row">
               <div className="core-settings-row-heading">
                 <label htmlFor="card-settings-learn-ahead" className="core-settings-row-title">Lernkarten vorziehen</label>
-                <InfoHint label="Lernkarten vorziehen" id="card-settings-learn-ahead-hint">Ist sonst keine Karte mehr dran, zeigt dir CoRe Lernschritte, die innerhalb dieser Zeit fällig würden, schon jetzt. So musst du nicht warten oder für wenige Karten später zurückkommen. Wiederholungen werden nie vorgezogen; 0 schaltet das aus.</InfoHint>
+                <InfoHint label="Lernkarten vorziehen" id="card-settings-learn-ahead-hint">Ist keine Karte mehr dran, zeigt CoRe Lernschritte, die in dieser Zeit fällig würden, schon jetzt. So musst du nicht warten. Wiederholungen bleiben, wo sie sind. 0 schaltet das aus.</InfoHint>
               </div>
               <div className="core-settings-row-control">
                 <CoreNumberField id="card-settings-learn-ahead" value={draft.learnAheadMinutes} min={0} max={720} unit="Min." ariaDescribedBy="card-settings-learn-ahead-hint" className="w-32" onChange={(learnAheadMinutes) => changeDraft((current) => ({ ...current, learnAheadMinutes }))} />
@@ -136,7 +136,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
             <div className="core-settings-row" data-testid="card-settings-leech">
               <div className="core-settings-row-heading">
                 <label htmlFor="card-settings-leech-threshold" className="core-settings-row-title">Lernbremse ab Fehlern</label>
-                <InfoHint label="Lernbremse ab Fehlern" id="card-settings-leech-hint">Vergisst du eine Karte in der Wiederholung so oft, markiert CoRe sie als Lernbremse, danach erneut nach jeweils der halben Zahl weiterer Fehler. Die Karte bleibt im Lernplan; die Markierung zeigt dir, dass sich eine Überarbeitung lohnen kann.</InfoHint>
+                <InfoHint label="Lernbremse ab Fehlern" id="card-settings-leech-hint">Vergisst du eine Karte so oft, markiert CoRe sie als Lernbremse. Du lernst sie normal weiter, aber vielleicht lohnt es sich, sie zu überarbeiten.</InfoHint>
               </div>
               <div className="core-settings-row-control">
                 <CoreNumberField id="card-settings-leech-threshold" value={draft.leechThreshold} min={1} max={99} unit="Fehler" ariaDescribedBy="card-settings-leech-hint" className="w-32" onChange={(leechThreshold) => changeDraft((current) => ({ ...current, leechThreshold }))} />
@@ -152,7 +152,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
             <legend className="float-left w-full">
               <span className="core-settings-row-heading">
                 <span className="core-heading-3 text-core-text">Wochenrhythmus</span>
-                <InfoHint label="Wochenrhythmus">Stell Tage, an denen du wenig Zeit hast, auf ‚Weniger‘ oder ‚Minimal‘. CoRe plant neue Wiederholungen dann bevorzugt auf die übrigen Tage; bereits geplante Karten bleiben, wo sie sind.</InfoHint>
+                <InfoHint label="Wochenrhythmus">Stell Tage mit wenig Zeit auf „Weniger“ oder „Minimal“. CoRe legt neue Wiederholungen dann lieber auf andere Tage. Schon geplante Karten bleiben, wo sie sind.</InfoHint>
               </span>
             </legend>
             <div className="core-settings-matrix-frame mt-2">

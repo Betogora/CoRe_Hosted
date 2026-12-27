@@ -243,7 +243,7 @@ test("die Variantenerzeugung merkt sich „nicht umformulierbar“ und abgewiese
     await assert.rejects(commands.generateDeckCardVariant("deck-a", "card-0-forward"), { code: "network_error" });
     assert.equal(await refusalOf("card-0-forward"), undefined);
 
-    answer({ error: { code: "unchanged_front", message: "Das Modell hat die Kartenfrage nicht erkennbar umformuliert." } }, 502);
+    answer({ error: { code: "unchanged_front", message: "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut." } }, 502);
     await assert.rejects(commands.generateDeckCardVariant("deck-a", "card-0-forward"), { code: "unchanged_front" });
     assert.deepEqual([(await refusalOf("card-0-forward"))?.state, (await refusalOf("card-0-forward"))?.failures], [null, 1]);
 

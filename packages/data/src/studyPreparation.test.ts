@@ -77,18 +77,18 @@ test("eine fehlgeschlagene Vorbereitung trägt die Meldung für den Dialog", asy
 
   assert.deepEqual(await preparation.prepareStart(HIT_SESSION_DECK_ID, NOW), {
     status: "failed",
-    failure: { deckId: HIT_SESSION_DECK_ID, message: "Diese Auswahl ist nach dem Neuladen nicht mehr da. Starte sie erneut." },
+    failure: { deckId: HIT_SESSION_DECK_ID, message: "Deine Auswahl ging beim Neuladen verloren. Wähle die Karten noch einmal aus." },
   });
   assert.deepEqual(await preparation.prepareStart(EXAM_SESSION_DECK_ID, NOW), {
     status: "failed",
-    failure: { deckId: EXAM_SESSION_DECK_ID, message: "Für heute ist in der Prüfungsplanung nichts mehr offen." },
+    failure: { deckId: EXAM_SESSION_DECK_ID, message: "Der Lernplan hat für heute keine offenen Aufgaben." },
   });
 
   const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   Object.defineProperty(globalThis, "navigator", { value: { onLine: false }, configurable: true });
   try {
     const offline = await preparation.prepareStart(HIT_SESSION_DECK_ID, NOW);
-    assert.equal(offline?.status === "failed" && offline.failure.message, "Du bist offline, und die fälligen Karten dieses Stapels liegen nicht auf diesem Gerät. Versuche es mit Verbindung erneut oder mache den Stapel vorher mit „Offline verfügbar machen“ verfügbar.");
+    assert.equal(offline?.status === "failed" && offline.failure.message, "Du bist offline und dieser Stapel ist nicht auf dem Gerät. Mit „Offline verfügbar machen“ kannst du ihn nächstes Mal auch ohne Internet lernen.");
   } finally {
     if (navigatorDescriptor) Object.defineProperty(globalThis, "navigator", navigatorDescriptor);
     else Reflect.deleteProperty(globalThis, "navigator");

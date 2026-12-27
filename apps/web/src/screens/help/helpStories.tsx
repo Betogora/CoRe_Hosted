@@ -80,22 +80,22 @@ const ACTIVE_RECALL_STEPS: readonly StoryStep<"stack" | "blur" | "variants">[] =
   {
     id: "active-stack",
     title: "Wiederholen kann überraschend passiv werden",
-    text: "Karteikartenlernen wird schnell anstrengend, besonders wenn viele ähnliche Karten nacheinander kommen. Unser Gehirn versucht, möglichst energiesparend zu arbeiten.",
+    text: "Viele ähnliche Karten hintereinander strengen an. Dann sucht dein Gehirn nach Abkürzungen.",
     selection: "stack",
   },
   {
     id: "active-blur",
     title: "Irgendwann erkennst du eher die Karte als den Inhalt",
-    text: "Nach einiger Zeit bleiben leicht Position, Satzlänge oder einzelne Signalwörter hängen. Die Antwort fühlt sich bekannt an, obwohl die eigentliche Frage nicht mehr vollständig verstanden wird.",
+    text: "Irgendwann erkennst du die Karte an einem Wort oder an ihrer Länge. Die Antwort kommt von selbst, ohne dass du die Frage richtig liest.",
     selection: "blur",
-    note: "Je vertrauter die Kartenform wird, desto schwächer wird der aktive Abruf des Inhalts.",
+    note: "Je vertrauter die Frage klingt, desto weniger musst du im Gedächtnis suchen.",
   },
   {
     id: "active-variants",
     title: "CoRe verändert die Frage, nicht das Wissen",
-    text: "Wie ein Tutor formuliert CoRe dieselbe Wissenseinheit nach ausreichender Reife neu. Die Varianten fragen denselben Inhalt anders ab, ohne neue Fakten einzuführen.",
+    text: "Sitzt eine Karte gut, stellt CoRe die Frage in neuen Worten, so wie es ein guter Tutor tun würde. Der Inhalt bleibt derselbe.",
     selection: "variants",
-    note: "So wird sichergestellt, dass du den Inhalt jedes Mal erneut aktiv abrufst – Smarter Recall.",
+    note: "So musst du jedes Mal wirklich nachdenken. Das ist Smarter Recall.",
   },
 ];
 
@@ -125,7 +125,7 @@ const SPACED_REPETITION_STEPS: readonly StoryStep<ExplorerSelectionId>[] = [
   {
     id: "spaced-idea",
     title: "Wiederholt wird, kurz bevor du vergisst",
-    text: "Ohne Wiederholung sinkt die Abrufwahrscheinlichkeit mit der Zeit. FSRS plant jede Karte so, dass du sie wiederholst, kurz bevor sie unter deine Zielerinnerung fällt. So wiederholst du nur, was du sonst vergessen würdest.",
+    text: "Ohne Übung erinnerst du dich mit der Zeit seltener. FSRS plant jede Wiederholung kurz bevor deine Chance, die Antwort zu wissen, unter die gewünschte Erinnerungsrate sinkt.",
     selection: "overview",
   },
   {

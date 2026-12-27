@@ -1,3 +1,5 @@
+import { damagedPackage, unsupportedPackage } from "./zipReader.ts";
+
 export type SqliteRow = Record<string, unknown>;
 
 /** Every runtime has it, but only the browser's type library, which the packages leave out, describes it. */
@@ -31,6 +33,8 @@ const enum Kind { Missing, Null, Number, BigInteger, Text, Blob }
 
 const textDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
 let compiled: Promise<object> | null = null;
+/** The module reports limits as text like every other error, but such a package is not damaged. */
+const OVERSIZED = /größer als|entpackt zu groß|Arbeitsspeicher/;
 
 async function instantiate() {
   compiled ??= import("./ankiCollectionBinary.ts").then(({ ANKI_COLLECTION_WASM }) => WebAssembly.compile(Uint8Array.from(atob(ANKI_COLLECTION_WASM), (character) => character.charCodeAt(0))));
@@ -45,7 +49,11 @@ async function instantiate() {
     } catch (error) {
       throw new Error("Für dieses Anki-Paket reicht der Arbeitsspeicher nicht.", { cause: error });
     }
-    if (!status) throw new Error(textDecoder.decode(result()));
+    if (!status) {
+      const reason = textDecoder.decode(result());
+      if (reason.startsWith("SQLite-Seitentyp")) throw unsupportedPackage();
+      throw OVERSIZED.test(reason) ? new Error(reason) : damagedPackage(reason.replace(/\.$/, ""));
+    }
     return status;
   };
   const withBytes = (bytes: Uint8Array, work: (pointer: number) => number) => {

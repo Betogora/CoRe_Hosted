@@ -3,6 +3,7 @@ import { translateFile } from "./apkgTranslation.ts";
 import {
   APKG_WORKER_PROTOCOL_VERSION,
   APKG_WORKER_VERSION_MESSAGE,
+  importStopped,
   isCurrentApkgWorkerMessage,
   parseApkgWorkerRequest,
   type ApkgWorkerResponse,
@@ -72,7 +73,7 @@ workerScope.onmessage = async (event) => {
     const sampleMedia = await readSampleMedia(translatedPackage.mediaFiles, descriptor.samples);
     post({ type: "result", requestId, result: { ...descriptor, sampleMedia } as any }, sampleMedia.map((file) => file.bytes.buffer as ArrayBuffer));
   } catch (error) {
-    post({ type: "error", requestId, message: error instanceof Error ? error.message : "APKG konnte im Import-Worker nicht gelesen werden." });
+    post({ type: "error", requestId, message: error instanceof Error ? error.message : importStopped().message });
     workerScope.close();
   }
 };

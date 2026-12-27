@@ -9,7 +9,7 @@ test("[Vertrag: Tarif] Free erklärt vor dem Start, was fehlt, und ein Wechsel g
 
   await page.goto("/neue-karten?method=ai-source");
   const creation = page.getByTestId("ai-source-creation");
-  await expect(creation.getByText("Karten aus einer Quelle erstellst du ab Plus. Dein Tarif ist Free.")).toBeVisible();
+  await expect(creation.getByText("Karten aus einer Quelle gibt es ab Plus. Du hast Free.")).toBeVisible();
   await creation.getByRole("button", { name: "Tarif ansehen" }).click();
 
   const plans = settingsDialog(page).getByRole("group", { name: "Tarif wählen" });

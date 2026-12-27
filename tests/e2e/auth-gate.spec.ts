@@ -122,7 +122,7 @@ test("render errors show a safe recovery page without build metadata", async ({ 
   await page.goto("/?core_e2e_render_error=1");
 
   await expect(page.getByRole("heading", { name: "CoRe konnte nicht geladen werden" })).toBeVisible();
-  await expect(page.getByText("Nicht synchronisierte Änderungen seit dem letzten erfolgreichen Speichern können verloren gehen.")).toBeVisible();
+  await expect(page.getByText("Noch nicht synchronisierte Änderungen können verloren gehen.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Seite neu laden" })).toBeVisible();
   await expect(page.getByLabel("Release-Information")).toHaveCount(0);
   await expect(page.getByText("v0.2.0", { exact: true })).toHaveCount(0);

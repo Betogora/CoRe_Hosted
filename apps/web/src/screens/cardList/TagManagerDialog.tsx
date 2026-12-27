@@ -70,7 +70,7 @@ export function TagManagerDialog({ tags, onRename, onClose }: TagManagerDialogPr
                       )}
                     </div>
                   )}
-                  {editing?.tag === entry.tag && mergesInto ? <p className="core-caption text-core-muted">Führt mit dem vorhandenen Tag {mergesInto} zusammen.</p> : null}
+                  {editing?.tag === entry.tag && mergesInto ? <p className="core-caption text-core-muted">„{mergesInto}“ gibt es schon. Beide werden zu einem.</p> : null}
                 </li>
               ))}
             </ul>

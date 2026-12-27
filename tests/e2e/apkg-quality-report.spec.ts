@@ -49,7 +49,7 @@ test("latest APKG preview shows the complete quality report without mutating acc
   await expect(page.getByRole("heading", { name: "Matrix Medien" })).toBeVisible();
   await expect(page.getByTestId("apkg-metrics").getByRole("definition")).toHaveText(["6", "1", "3", "1"]);
   await expect(page.getByText("Notiztypen", { exact: true }), "ohne Befund nennt der Bericht keine Notiztypen").toHaveCount(0);
-  await expect(page.getByText("1 referenziertes Medium fehlt im Paket. Betroffene Karten können ohne Bild oder Ton erscheinen.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Im Paket fehlt 1 Datei. Auf manchen Karten kann deshalb Bild oder Ton fehlen.", { exact: true })).toBeVisible();
   await expect(page.getByText(/^\d+ Warnung/), "das fehlende Medium steht nur einmal da").toHaveCount(0);
   await expect(page.getByText(/SHA-1|Importidentität/i)).toHaveCount(0);
   const examples = page.getByRole("region", { name: "Vorschau", exact: true });

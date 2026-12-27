@@ -315,7 +315,7 @@ export function OcclusionEditor({ imageUrl, imageAlt, masks, mode, onMasksChange
     </div>
   );
 
-  const hint = <p className="core-caption text-core-muted" role="status">{tool === "polygon" ? polygon.length ? "Weitere Punkte setzen; ersten Punkt, Doppelklick oder Enter schließt die Form." : "Punkte des Polygons nacheinander setzen." : tool === "select" ? "Maske antippen; mit Umschalt mehrere wählen. Pfeiltasten verschieben, Entf löscht." : "Auf dem Bild ziehen, um eine Maske zu zeichnen. Jede neue Maske wird eine eigene Karte."}</p>;
+  const hint = <p className="core-caption text-core-muted" role="status">{tool === "polygon" ? polygon.length ? "Punkte setzen. Zum Schließen ersten Punkt antippen, doppelklicken oder Enter drücken." : "Punkte des Polygons nacheinander setzen." : tool === "select" ? "Tippe eine Maske an, mit Umschalt auch mehrere. Pfeiltasten verschieben, Entf löscht." : "Ziehe auf dem Bild, um etwas zu verdecken. Jede Maske wird eine eigene Karte."}</p>;
 
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-start" data-testid="occlusion-editor" onKeyDown={onEditorKeyDown}>

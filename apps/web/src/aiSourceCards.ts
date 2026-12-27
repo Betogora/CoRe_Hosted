@@ -142,7 +142,7 @@ const pdfPagesSchema = v.array(v.looseObject({ pageNumber: v.number(), text: v.s
 export async function readAiSource(draft: Pick<AiSourceCreationDraft, "sourceMode" | "sourceText" | "file">): Promise<ReadSource> {
   if (draft.sourceMode === "text") return splitAiSource({ fileName: "", text: draft.sourceText, textExtractionStatus: "success", metadata: {} });
   const file = draft.file;
-  if (!file) throw new AiSourceCardsError("missing_source", "Wähle eine Quelldatei aus.");
+  if (!file) throw new AiSourceCardsError("missing_source", "Wähle eine Datei aus.");
   const fileError = aiSourceFileError(file);
   if (fileError) throw new AiSourceCardsError("invalid_source", fileError);
   const { createDocumentFromFile } = await import("./documentModel.ts");
@@ -150,20 +150,20 @@ export async function readAiSource(draft: Pick<AiSourceCreationDraft, "sourceMod
 }
 
 export function splitAiSource(document: Pick<TransientSourceDocument, "fileName" | "text" | "textExtractionStatus" | "metadata">): ReadSource {
-  if (document.textExtractionStatus === "error") throw new AiSourceCardsError("unreadable_source", "Die Datei konnte nicht gelesen werden. Geschützte oder beschädigte Dateien werden nicht unterstützt.");
-  if (document.text.length > MAX_AI_SOURCE_CHARS) throw new AiSourceCardsError("source_too_large", `Die Quelle ist zu umfangreich (höchstens ${MAX_AI_SOURCE_CHARS.toLocaleString("de-DE")} Zeichen). Wähle einen kürzeren Ausschnitt.`);
+  if (document.textExtractionStatus === "error") throw new AiSourceCardsError("unreadable_source", "Die Datei konnte nicht gelesen werden. Vielleicht ist sie beschädigt oder mit einem Passwort geschützt.");
+  if (document.text.length > MAX_AI_SOURCE_CHARS) throw new AiSourceCardsError("source_too_large", `Der Text ist zu lang (höchstens ${MAX_AI_SOURCE_CHARS.toLocaleString("de-DE")} Zeichen). Nimm einen kürzeren Abschnitt.`);
   const notices: string[] = [];
   let units: SourceUnit[] = [];
   const pages = v.safeParse(pdfPagesSchema, document.metadata.pages);
   if (pages.success) {
     const readable = pages.output.filter((page) => page.textItemCount > 0 && page.text.trim());
     const skipped = pages.output.filter((page) => !readable.includes(page)).map((page) => page.pageNumber);
-    if (skipped.length && readable.length) notices.push(`${skipped.length === 1 ? "Seite" : "Seiten"} ${skipped.join(", ")} ohne Textlayer ${skipped.length === 1 ? "wurde" : "wurden"} nicht ausgewertet.`);
+    if (skipped.length && readable.length) notices.push(`Auf ${skipped.length === 1 ? "Seite" : "den Seiten"} ${skipped.join(", ")} fand CoRe keinen Text. Vielleicht ${skipped.length === 1 ? "ist" : "sind"} sie eingescannt.`);
     for (const page of readable) pushUnits(units, `Seite ${page.pageNumber}`, page.text);
   } else if (document.textExtractionStatus === "success") {
     units = /\.(csv|tsv)$/i.test(document.fileName) ? tableUnits(document.text) : textUnits(document.text);
   }
-  if (!units.length) throw new AiSourceCardsError("unreadable_source", "Die Quelle enthält keinen lesbaren Text. Gescannten PDFs fehlt möglicherweise ein Textlayer.");
+  if (!units.length) throw new AiSourceCardsError("unreadable_source", "CoRe findet keinen Text. Nimm eine andere Quelle.");
   return { units, notices };
 }
 
@@ -280,7 +280,7 @@ export async function runAiSourceCards({ units, settings, request, signal, onPro
       return await request(input, signal, jobId);
     } catch (error) {
       if (signal.aborted) { result.stopped ??= { reason: "cancelled" }; return null; }
-      const message = error instanceof Error ? error.message : "Die KI hat nicht geantwortet.";
+      const message = error instanceof Error ? error.message : "Die KI ist gerade nicht erreichbar. Versuche es später erneut.";
       if (failure === null || (error instanceof AiSourceCardsError && STOPPING_ERROR_CODES.has(error.code))) result.stopped ??= { reason: "error", message };
       else result.failed.push({ range: failure, message });
       return null;
@@ -372,16 +372,16 @@ export async function runAiSourceCards({ units, settings, request, signal, onPro
 export function describeAiSourceCardsRun(result: AiSourceCardsRunResult): string[] {
   const messages: string[] = [];
   const stopped = result.stopped;
-  const unwritten = result.unwritten ? `Zu ${result.unwritten === 1 ? "1 ausgewähltem Lerninhalt wurde" : `${result.unwritten.toLocaleString("de-DE")} ausgewählten Lerninhalten wurden`} keine Karten formuliert.` : "";
+  const unwritten = result.unwritten ? `Die KI hat zu ${result.unwritten.toLocaleString("de-DE")} ${result.unwritten === 1 ? "Lerninhalt" : "Lerninhalten"} keine Karte erstellt.` : "";
   const unevaluated = result.unevaluated.length ? `${result.unevaluated.join("; ")} ${result.unevaluated.length === 1 ? "wurde" : "wurden"} nicht ausgewertet.` : "";
   if (stopped?.reason === "cancelled") messages.push(`Abgebrochen. ${unevaluated} ${unwritten}`.replace(/ +/g, " ").trim());
   if (stopped?.reason === "error") messages.push(`Gestoppt: ${stopped.message} ${unevaluated} ${unwritten}`.replace(/ +/g, " ").trim());
   for (const failure of result.failed) messages.push(`${failure.range} konnte nicht ausgewertet werden: ${failure.message}`);
   if (!stopped && unwritten) messages.push(unwritten);
-  if (result.discarded) messages.push(`${result.discarded === 1 ? "1 Vorschlag wurde" : `${result.discarded.toLocaleString("de-DE")} Vorschläge wurden`} verworfen: ungültig oder doppelt.`);
+  if (result.discarded) messages.push(`${result.discarded === 1 ? "1 doppelten oder ungültigen Vorschlag" : `${result.discarded.toLocaleString("de-DE")} doppelte oder ungültige Vorschläge`} entfernt.`);
   if (!stopped && !result.failed.length) {
-    if (!result.proposals.length) messages.push("Die Quelle ergab keine Kartenvorschläge.");
-    else if (result.proposals.length < result.target) messages.push(`${result.proposals.length.toLocaleString("de-DE")} statt ${result.target.toLocaleString("de-DE")} Karten: ${result.proposals.length >= result.limit ? `Eine Quelle dieser Länge ergibt höchstens ${result.limit.toLocaleString("de-DE")} Karten.` : result.discarded ? "Ungültige oder doppelte Vorschläge wurden verworfen." : "Die Quelle trägt nicht mehr eigenständige Lerninhalte."}`);
+    if (!result.proposals.length) messages.push("Aus diesem Text sind keine Karten entstanden. Versuche einen anderen Abschnitt.");
+    else if (result.proposals.length < result.target) messages.push(`${result.proposals.length.toLocaleString("de-DE")} statt ${result.target.toLocaleString("de-DE")} Karten: ${result.proposals.length >= result.limit ? "Für mehr ist der Text zu kurz." : result.discarded ? "Doppelte oder ungültige Vorschläge entfernt." : "Mehr gibt der Text nicht her."}`);
   }
   return messages;
 }
@@ -391,9 +391,9 @@ export async function requestAiSourceCards<R extends AiSourceCardsRequest>(reque
     fetchImpl, signal, timeoutMs: AI_SOURCE_CARDS_DEADLINE_MS + 5_000,
     fail: (code, message) => new AiSourceCardsError(code, message),
     messages: {
-      timeout: "Die KI hat nicht rechtzeitig geantwortet.",
-      network: "Die Karten konnten nicht angefordert werden. Prüfe deine Verbindung.",
-      failed: "Die Karten konnten nicht erstellt werden.",
+      timeout: "Das hat zu lange gedauert. Versuche es erneut.",
+      network: "Die KI ist gerade nicht erreichbar. Versuche es später erneut.",
+      failed: "Die KI hat keine brauchbaren Karten geliefert. Versuche es erneut.",
     },
   });
   return parseAiSourceCardsSuccess(body, request);

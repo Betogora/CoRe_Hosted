@@ -29,9 +29,9 @@ const REFERENCE_TOPICS: ReadonlyArray<{ topic: HelpTopic; icon: LucideIcon }> = 
 ];
 
 const LEARNING_STEPS: ReadonlyArray<{ label: string; text: string; topic?: HelpTopic }> = [
-  { label: "Aktiv abrufen", text: "Hol die Antwort aus dem Gedächtnis, bevor du sie aufdeckst.", topic: "active-recall" },
-  { label: "Ehrlich bewerten", text: "Deine Antwort bestimmt das nächste Intervall: Je sicherer der Abruf, desto später wird die Karte erneut fällig." },
-  { label: "Rechtzeitig wiederholen", text: "FSRS plant jede Karte so, dass du sie wiederholst, kurz bevor du sie vergessen würdest. Nach ausreichender Reife fragt CoRe denselben Inhalt mit neuen Varianten\u00a0ab.", topic: "spaced-repetition" },
+  { label: "Aktiv abrufen", text: "Überlege dir die Antwort, bevor du sie ansiehst.", topic: "active-recall" },
+  { label: "Ehrlich bewerten", text: "Je sicherer du dich erinnerst, desto länger wartet CoRe, bis es dir die Karte wieder zeigt." },
+  { label: "Rechtzeitig wiederholen", text: "CoRe zeigt dir jede Karte, kurz bevor du sie vergessen würdest. Sitzt sie gut, kommt dieselbe Frage in neuen Worten.", topic: "spaced-repetition" },
 ];
 
 /** A real link to the topic, so it can be shared or opened in a new tab; a plain click stays in the app. */
@@ -69,7 +69,7 @@ function HelpHome({ onSelectTopic }: Pick<HelpScreenProps, "onSelectTopic">) {
         <div className="max-w-2xl">
           <h3 id="help-intro-heading" className="core-heading-2 text-core-text">So lernst du mit CoRe</h3>
           <p className="mt-4 text-pretty core-body-large leading-relaxed text-core-secondary">
-            CoRe hilft dir, Wissen nicht nur für den nächsten Test, sondern langfristig abrufbar zu machen. Dafür verbinden wir zwei etablierte Methoden und entwickeln sie weiter.
+            Mit CoRe behältst du Wissen über die nächste Prüfung hinaus. Dafür verbinden wir zwei bewährte Methoden und entwickeln sie weiter.
           </p>
           <ol className="mt-6 border-t border-core-border">
             {LEARNING_STEPS.map((step, index) => (

@@ -60,7 +60,7 @@ export function useImportSession(commands: ImportCommands | null, accountId: str
     void commands.retranslate()
       .then((count) => {
         if (!active || count === 0) return;
-        showToast(`${count.toLocaleString("de-DE")} ${count === 1 ? "Inhalt" : "Inhalte"} mit verbesserter Darstellung aktualisiert.`, { tone: "info" });
+        showToast(`CoRe zeigt ${count.toLocaleString("de-DE")} ${count === 1 ? "Inhalt" : "Inhalte"} jetzt besser an.`, { tone: "info" });
       })
       .catch(() => undefined);
     return () => { active = false; };

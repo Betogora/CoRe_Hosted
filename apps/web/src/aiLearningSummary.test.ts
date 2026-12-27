@@ -26,7 +26,7 @@ test("Auswahl bestimmt den Stapelbaum; gleiche Inhalte und Lernmetadaten werden 
   assert.equal(input.request.units.length, 2);
   assert.doesNotMatch(JSON.stringify(input.request), /123456|secret-tag|reviewState|access_token/);
   assert.match(input.references[0].href!, /kartenstapel\?deck=root&card=/);
-  assert.throws(() => prepareSummaryMaterial([root], [], "root", "Titel", defaults), /vollständig geladen/);
+  assert.throws(() => prepareSummaryMaterial([root], [], "root", "Titel", defaults), { code: "incomplete_material", message: /noch nicht alle Karten geladen/ });
 });
 
 test("Lückentexte, Auswahlantworten und lesbare Quellenseiten erhalten ihre fachlichen Inhalte", () => {
@@ -37,14 +37,14 @@ test("Lückentexte, Auswahlantworten und lesbare Quellenseiten erhalten ihre fac
   assert.doesNotMatch(JSON.stringify(input.request), /\{\{c1/);
   assert.match(JSON.stringify(input.request), /Richtig: Berlin/); assert.match(JSON.stringify(input.request), /Falsch: Bonn/);
   assert.equal(input.request.units.filter((unit) => unit.kind === "source").length, 1);
-  assert.match(input.notices.join(), /Textlayer/);
+  assert.match(input.notices.join(), /Eingescannte Seiten/);
   assert.equal(prepareSummaryMaterial([root], notes, "root", "Titel", { ...defaults, material: "source" }, source).request.units.length, 1);
 });
 
 test("Ungültige Einstellungen, fehlende Quellen und zu große Inhalte werden vor der KI abgelehnt", () => {
   assert.throws(() => parseAiLearningSummaryRequest({ ...prepared.request, settings: { ...defaults, length: "unlimited" } }), /ungültig/);
   assert.throws(() => parseAiLearningSummaryRequest({ ...prepared.request, extra: "untrusted" }), /ungültig/);
-  assert.throws(() => prepareSummaryMaterial([root], notes, "root", "Titel", { ...defaults, material: "source" }), /lesbarem Text/);
+  assert.throws(() => prepareSummaryMaterial([root], notes, "root", "Titel", { ...defaults, material: "source" }), { code: "missing_source", message: /findet keinen Text/ });
   assert.throws(() => parseAiLearningSummaryRequest({ ...prepared.request, units: [{ ...prepared.request.units[0], text: "x".repeat(400_001) }] }), /umfangreich/);
   assert.throws(() => parseAiLearningSummaryRequest({ ...prepared.request, units: [prepared.request.units[0], prepared.request.units[0]] }), /doppelte/);
 });
@@ -80,7 +80,7 @@ test("Browserrequest verlangt Anmeldung, sendet Auswahl und validiert Antwort un
     return new Response(JSON.stringify(generated));
   });
   assert.equal(result.model, generated.model);
-  await assert.rejects(requestAiLearningSummary(prepared.request, null), /Anmeldung/);
+  await assert.rejects(requestAiLearningSummary(prepared.request, null), /lädt noch/);
   await assert.rejects(requestAiLearningSummary(prepared.request, supabase, async () => new Response("<html>Fehler</html>")), /gültige Zusammenfassung/);
   await assert.rejects(requestAiLearningSummary(prepared.request, supabase, async () => new Response(JSON.stringify({ error: { code: "rate_limited", message: "Später erneut versuchen." } }), { status: 429 })), /Später/);
   const controller = new AbortController(); controller.abort();
@@ -95,8 +95,8 @@ test("Erstellung lädt den vollständigen Bereich vor dem Anbieteraufruf und ber
 test("Lesbarer Quellenanhang wird validiert; leere und nicht unterstützte Dateien werden abgewiesen", async () => {
   const document = await readSummarySourceFile(new File(["ATP ist ein Energieträger."], "skript.txt", { type: "text/plain" }));
   assert.match(document.text, /Energieträger/);
-  await assert.rejects(readSummarySourceFile(new File([""], "leer.txt", { type: "text/plain" })), /lesbaren Text/);
-  await assert.rejects(readSummarySourceFile(new File(["bytes"], "quelle.bin", { type: "application/octet-stream" })), /lesbaren Text/);
+  await assert.rejects(readSummarySourceFile(new File([""], "leer.txt", { type: "text/plain" })), { code: "unreadable_source", message: /findet keinen Text/ });
+  await assert.rejects(readSummarySourceFile(new File(["bytes"], "quelle.bin", { type: "application/octet-stream" })), { code: "unreadable_source", message: /findet keinen Text/ });
 });
 
 test("Ausgeblendete Belege bleiben intern validiert und erscheinen nicht im Editor-HTML", () => {

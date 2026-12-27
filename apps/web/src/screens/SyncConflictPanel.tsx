@@ -88,7 +88,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
       const nextConflicts = await onListConflicts();
       if (mountedRef.current) setConflicts(nextConflicts);
     } catch (loadError) {
-      if (mountedRef.current) setError(loadError instanceof Error ? loadError.message : "Konflikte konnten nicht geladen werden.");
+      if (mountedRef.current) setError(loadError instanceof Error ? loadError.message : "Die Konflikte konnten nicht geladen werden.");
     } finally {
       if (mountedRef.current) setLoading(false);
     }
@@ -128,10 +128,10 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
       setConflicts((await onResolveConflicts([conflict.id], decision)).conflicts);
       setMergeConflictId(null);
       setFieldChoices((current) => ({ ...current, [conflict.id]: {} }));
-      showToast(decision.action === "ignore" ? "Konflikt zurückgestellt." : decision.action === "reopen" ? "Konflikt wieder aufgenommen." : "Konfliktentscheidung synchronisiert.");
+      showToast(decision.action === "ignore" ? "Auf später verschoben." : decision.action === "reopen" ? "Konflikt wieder aufgenommen." : "Konfliktentscheidung synchronisiert.");
       focusAfterDecision(place.groupKey, place.index);
     } catch (decisionError) {
-      setError(decisionError instanceof Error ? decisionError.message : "Konfliktentscheidung konnte nicht gespeichert werden.");
+      setError(decisionError instanceof Error ? decisionError.message : "Deine Entscheidung konnte nicht gespeichert werden. Versuche es erneut.");
     } finally {
       setBusyId(null);
     }
@@ -164,14 +164,14 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
       const freshSubset = groupKey ? groupConflicts(fresh).find((group) => group.key === groupKey)?.conflicts ?? [] : fresh.filter((conflict) => conflict.status === "open");
       if (conflictVersion(freshSubset) !== conflictVersion(subset)) {
         setConflicts(fresh);
-        throw new Error("Die Texte haben sich inzwischen geändert. Die Liste ist jetzt aktuell; es wurde nichts angewendet.");
+        throw new Error("Die Texte haben sich inzwischen geändert. Schau sie dir noch einmal an und entscheide neu.");
       }
       setConflicts((await onResolveConflicts(subset.map((conflict) => conflict.id), { action: direction === "local" ? "keep-local" : "keep-remote" })).conflicts);
-      showToast(direction === "local" ? "Andere Fassung übernommen." : "Geltende Fassung behalten.");
+      showToast(direction === "local" ? "Andere Fassung gilt jetzt." : "Geltende Fassung behalten.");
       if (groupKey) focusAfterDecision(groupKey, 0);
       else window.requestAnimationFrame(() => refreshButtonRef.current?.focus());
     } catch (decisionError) {
-      setError(decisionError instanceof Error ? decisionError.message : "Konfliktentscheidung konnte nicht gespeichert werden.");
+      setError(decisionError instanceof Error ? decisionError.message : "Deine Entscheidung konnte nicht gespeichert werden. Versuche es erneut.");
       const current = await onListConflicts().catch(() => null);
       if (current && mountedRef.current) setConflicts(current);
     } finally {
@@ -187,14 +187,14 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
         <h3 id={id ? `${id}-heading` : undefined} tabIndex={id ? -1 : undefined} className="core-heading-3 text-core-text outline-none">Änderungskonflikte lösen</h3>
         <ActionButton ref={refreshButtonRef} type="button" variant="secondary" icon={RefreshCw} onClick={loadConflicts} disabled={loading || busy}>Neu laden</ActionButton>
       </div>
-      {openConflicts.length > 0 ? <p className="core-settings-row-hint" data-testid="sync-conflict-count">{openConflicts.length === 1 ? "1 offener Konflikt" : `${openConflicts.length} offene Konflikte`}: Derselbe Text wurde auf zwei Geräten unterschiedlich geändert. Wähle, welche Fassung gilt.</p> : null}
+      {openConflicts.length > 0 ? <p className="core-settings-row-hint" data-testid="sync-conflict-hint">Du hast denselben Text auf zwei Geräten verschieden geändert. Wähle, welche Fassung bleiben soll.</p> : null}
 
-      {loading ? <p className="core-body text-core-muted" role="status">Konflikte werden geladen.</p> : null}
+      {loading ? <p className="core-body text-core-muted" role="status">Konflikte werden geladen …</p> : null}
       {reviewing ? null : errorMessage}
       {!loading && conflicts.length === 0 ? (
         <p className="flex min-h-control items-center gap-2 core-body text-core-secondary">
           <CheckCircle2 className="shrink-0 text-core-success" size={16} aria-hidden="true" />
-          Keine offenen Synchronisierungskonflikte.
+          Keine Konflikte.
         </p>
       ) : null}
 
@@ -218,7 +218,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
           {conflicts.length === 0 ? (
             <p tabIndex={-1} data-conflicts-empty className="flex min-h-control items-center gap-2 core-body text-core-secondary outline-none">
               <CheckCircle2 className="shrink-0 text-core-success" size={16} aria-hidden="true" />
-              Keine offenen Synchronisierungskonflikte.
+              Keine Konflikte.
             </p>
           ) : null}
           {groups.map((group) => {
@@ -302,7 +302,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
           {ignoredConflicts.length > 0 ? (
             <section className="core-settings-group" aria-labelledby="ignored-sync-conflicts-heading" data-conflict-group="ignored">
               <h3 id="ignored-sync-conflicts-heading" tabIndex={-1} className="core-heading-3 text-core-text outline-none">Für später zurückgestellt ({ignoredConflicts.length})</h3>
-              <p className="core-settings-row-hint">Bis zu deiner Entscheidung bleibt der geltende Text.</p>
+              <p className="core-settings-row-hint">Bis du entscheidest, gilt der bisherige Text.</p>
               <div className="core-settings-list">
                 {ignoredConflicts.slice(0, SHOWN_PER_GROUP).map((conflict, index) => (
                   <article key={conflict.id} className="core-settings-row" data-layout="inline">

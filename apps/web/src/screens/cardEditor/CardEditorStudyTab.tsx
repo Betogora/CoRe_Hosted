@@ -152,10 +152,10 @@ export function CardEditorStudyTab({ graph, card, now, dayStartHour, timeZone, s
         </Section>
       </div>
       <Section title="Bewertungen" testId="card-review-history" aside={reviewed ? <span className="core-body text-core-muted">{countLabel(study.reps, "Wiederholung", "Wiederholungen")}, {countLabel(study.lapses, "Fehler", "Fehler")}</span> : undefined}>
-        {cloudState === "loading" ? <p className="core-body text-core-muted" role="status">Cloud wird geladen …</p>
+        {cloudState === "loading" ? <p className="core-body text-core-muted" role="status">Verlauf wird geladen …</p>
           : cloudState === "failed" ? <p className="core-body text-core-muted" role="status">Nur lokale Bewertungen</p>
             : !online ? <p className="core-body text-core-muted">Offline: nur lokale Bewertungen</p> : null}
-        {events === null ? <p className="core-body text-core-muted" role="status">Wird geladen …</p> : events.length === 0 ? <p className="core-body text-core-muted">{hasStudyState ? "Kein Bewertungsverlauf vorhanden." : "Noch keine Bewertungen."}</p> : (
+        {events === null ? <p className="core-body text-core-muted" role="status">Wird geladen …</p> : events.length === 0 ? <p className="core-body text-core-muted">Noch keine Bewertungen.</p> : (
           <table className="w-full table-fixed border-collapse core-body" data-testid="card-review-list">
             <thead>
               <tr className="border-b border-core-border text-left text-core-muted">

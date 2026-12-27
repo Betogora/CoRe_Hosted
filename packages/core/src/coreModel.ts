@@ -52,6 +52,7 @@ export {
 } from "./coreModel/notes.ts";
 export {
   deriveNotePromptKeys,
+  INVALID_NOTE_CONTENT_MESSAGE,
   noteContentMediaRefs,
   notePromptLabel,
   parseNoteContent,

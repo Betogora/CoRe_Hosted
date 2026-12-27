@@ -51,14 +51,14 @@ export function collectDeckTreeIds(decks: Deck[] = [], rootDeckId: string): Set<
 export function createDeckPlacementValidator(decks: Deck[], deckId: string): (parentDeckId: string | null) => string | null {
   const deckById = new Map(decks.map((deck) => [deck.id, deck]));
   const deck = deckById.get(deckId) ?? null;
-  if (!deck) return () => "Stapel nicht gefunden.";
+  if (!deck) return () => "Diesen Stapel gibt es nicht mehr.";
 
   const movedTreeIds = collectDeckTreeIds(decks, deckId);
 
   return (parentDeckId) => {
     const requestedParentId = parentDeckId || null;
     const parent = requestedParentId ? deckById.get(requestedParentId) ?? null : null;
-    if (requestedParentId && !parent) return "Zielstapel nicht gefunden.";
+    if (requestedParentId && !parent) return "Diesen Stapel gibt es nicht mehr.";
     if (requestedParentId && movedTreeIds.has(requestedParentId)) {
       return "Ein Stapel kann nicht in sich selbst oder einen eigenen Unterstapel verschoben werden.";
     }
@@ -117,7 +117,7 @@ function createDeckMutationError(error: string): DeckMutationResult {
 export function updateDeckTreePlacement(state: Pick<WorkspaceState, "decks">, { deckId, name = null, parentDeckId = undefined }: DeckPlacementInput): DeckMutationResult {
   const decks = state.decks ?? [];
   const deck = decks.find((item) => item.id === deckId);
-  if (!deck) return createDeckMutationError("Stapel nicht gefunden.");
+  if (!deck) return createDeckMutationError("Diesen Stapel gibt es nicht mehr.");
 
   const movedTreeIds = collectDeckTreeIds(decks, deckId);
   const wantsParentChange = parentDeckId !== undefined;

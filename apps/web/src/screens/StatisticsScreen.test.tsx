@@ -97,7 +97,7 @@ test("statistics refresh keeps previous results and shows the requested filter w
   assert.doesNotMatch(ready, /role="progressbar"|opacity-60|aria-busy="true"/);
   const failed = render(false, true);
   assert.match(failed, /role="alert"/);
-  assert.match(failed, /letzten erfolgreichen Auswahl/);
+  assert.match(failed, /Du siehst noch den alten Stand\./);
   assert.match(failed, /Erneut versuchen/);
   assert.match(failed, />42<\/b><\/dd>/);
   assert.doesNotMatch(failed, /role="progressbar"|Statistik wird geladen/);

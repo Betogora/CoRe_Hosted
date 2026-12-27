@@ -32,7 +32,7 @@ export function AccountDeletionDialog({ email, accountData, onClose }: { email: 
 
   React.useEffect(() => {
     let active = true;
-    loadSize().then((loaded) => { if (active) setSize(loaded); }, (failure: unknown) => { if (active) setError(formatCloudAuthError(failure, "Zum Löschen braucht CoRe eine Verbindung.")); });
+    loadSize().then((loaded) => { if (active) setSize(loaded); }, (failure: unknown) => { if (active) setError(formatCloudAuthError(failure, "Zum Löschen brauchst du Internet.")); });
     return () => { active = false; };
   }, []);
   React.useEffect(() => { (step === "password" ? passwordRef : step === "confirm" ? cancelRef : null)?.current?.focus(); }, [step]);
@@ -51,8 +51,8 @@ export function AccountDeletionDialog({ email, accountData, onClose }: { email: 
   const checkPassword = () => run(async () => {
     if (await accountData.checkPassword(password)) setStep("confirm");
     else setError("Das Passwort stimmt nicht.");
-  }, "Das Passwort konnte nicht geprüft werden.");
-  const deleteAccount = () => run(() => accountData.deleteAccount(password), "Das Konto konnte nicht gelöscht werden. Versuche es noch einmal.");
+  }, "Das Passwort konnte nicht geprüft werden. Versuche es erneut.");
+  const deleteAccount = () => run(() => accountData.deleteAccount(password), "Dein Konto konnte nicht gelöscht werden. Versuche es erneut.");
   const close = () => { if (!busy) onClose(); };
 
   const cancel = <ActionButton ref={cancelRef} type="button" variant="secondary" disabled={busy} onClick={onClose}>Abbrechen</ActionButton>;
@@ -67,7 +67,7 @@ export function AccountDeletionDialog({ email, accountData, onClose }: { email: 
       <div className="grid gap-4 core-body text-core-text">
         {step === "scope" ? (
           <>
-            <p>Konto und Inhalte verschwinden sofort, auf allen Geräten. Das lässt sich nicht rückgängig machen.</p>
+            <p>Dein Konto und alle Inhalte werden sofort und endgültig gelöscht, auf allen Geräten.</p>
             {size ? (
               <ul className="list-disc pl-6">
                 <li>{amount(size.decks, "Stapel", "Stapel")} mit {amount(size.cards, "Karte", "Karten")}</li>
@@ -75,7 +75,7 @@ export function AccountDeletionDialog({ email, accountData, onClose }: { email: 
                 <li>{amount(size.media, "Mediendatei", "Mediendateien")}</li>
                 <li>Zusammenfassungen, Mindmaps, Quizze und Prüfungspläne</li>
               </ul>
-            ) : error ? null : <p role="status" className="text-core-muted">Umfang wird ermittelt …</p>}
+            ) : error ? null : <p role="status" className="text-core-muted">Deine Inhalte werden gezählt …</p>}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span>Vorher sichern?</span>
               <AccountDownloadButton accountData={accountData} />

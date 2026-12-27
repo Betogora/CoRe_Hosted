@@ -71,7 +71,7 @@ function VariantRow({ variant, next, kind, cardAnswer, index, busy, reactivation
               <Popover.Content align="end" sideOffset={6} collisionPadding={12} aria-label={`Aktionen für Variante ${number}`} className="core-overlay z-[90] grid w-max max-w-[min(18rem,calc(100vw-1.5rem))] gap-1 rounded-panel p-1.5 outline-none">
                 <MenuRow icon={RefreshCw} disabled={!canReplace} onClick={onReplace}>Ersetzen</MenuRow>
                 {active ? <MenuRow icon={PowerOff} onClick={() => onUpdate("deactivate")}>Ausschließen</MenuRow>
-                  : reactivatable ? <MenuRow icon={RotateCcw} disabled={reactivationBlocked} onClick={() => onUpdate("reactivate")}>{reactivationBlocked ? "Höchstzahl aktiver Varianten erreicht" : "Wieder aufnehmen"}</MenuRow> : null}
+                  : reactivatable ? <MenuRow icon={RotateCcw} disabled={reactivationBlocked} onClick={() => onUpdate("reactivate")}>{reactivationBlocked ? "Keine weitere aktive Variante möglich" : "Wieder aufnehmen"}</MenuRow> : null}
                 <MenuRow icon={Trash2} destructive onClick={onDelete}>Löschen</MenuRow>
               </Popover.Content>
             </Popover.Portal>
@@ -146,7 +146,7 @@ export function CardEditorVariantsTab({ now, deck, note, card, services, onGener
   const canRetry = eligibility.eligible && failure !== null && (refused || !actionError || actionError.id === "generate");
   const generateButton = (label: string, icon: LucideIcon) => (
     <ActionButton variant="secondary" icon={icon} loading={generating} disabled={!eligibility.eligible || busyId !== null}
-      onClick={() => void act("generate", () => onGenerateVariant(card.id), hasOutdated ? "Veraltete Variante ersetzt." : "Variante generiert.", "Die Variante konnte nicht generiert werden.")}>
+      onClick={() => void act("generate", () => onGenerateVariant(card.id), hasOutdated ? "Variante ersetzt." : "Variante erstellt.", "Die KI konnte keine Variante erstellen.")}>
       {label}
     </ActionButton>
   );
@@ -193,12 +193,12 @@ export function CardEditorVariantsTab({ now, deck, note, card, services, onGener
             ))}
           </ul>
         ) : null}
-        {variantsPossible ? null : <p className="core-body text-core-muted">{eligibility.reasons[0] ?? "Varianten sind für diese Karte nicht verfügbar."}</p>}
+        {variantsPossible ? null : <p className="core-body text-core-muted">{eligibility.reasons[0] ?? "Für diese Karte gibt es keine Varianten."}</p>}
         {failure && !generating ? (
           <div className={`grid justify-items-start gap-3 rounded-panel ${refused ? "bg-core-subtle" : "bg-core-warning-soft"} p-4`} role="status" data-testid={refused ? "variant-refusal" : "variant-failure"}>
             <div className="grid gap-0.5">
               <p className="core-body font-semibold text-core-text">{failure}</p>
-              <p className="core-body text-core-secondary">{refused ? `${readiness.activeCount ? "Mehr Formulierungen braucht diese Karte nicht." : "Diese Frage lässt sich kaum besser stellen."} Du lernst sie ganz normal weiter.` : actionError?.message ?? "Dein Lernstand bleibt erhalten."}</p>
+              <p className="core-body text-core-secondary">{refused ? `${readiness.activeCount ? "Die bisherigen Varianten reichen aus." : "Die Frage ist schon klar formuliert."} Du lernst sie ganz normal weiter.` : actionError?.message ?? "Dein Lernstand bleibt erhalten."}</p>
             </div>
             {canRetry && !quotaNotice ? generateButton("Erneut versuchen", RefreshCw) : null}
           </div>
@@ -206,14 +206,14 @@ export function CardEditorVariantsTab({ now, deck, note, card, services, onGener
         {!eligibility.eligible ? null : quotaNotice ? quotaNotice : canRetry && !generating ? null : (
           <div>{generateButton(hasOutdated ? "Veraltete Variante ersetzen" : variants.length ? "Weitere Variante generieren" : "Variante generieren", Sparkles)}</div>
         )}
-        <Disclosure summary="Einsatz der Varianten">
-          <p className="pt-1 core-body text-core-muted" data-testid="variant-readiness">{`${readiness.durabilityDays.toLocaleString("de-DE")} ${readiness.durabilityDays === 1 ? "Tag" : "Tage"} Haltbarkeit, Varianten ab ${readiness.thresholdDays} Tagen.${readiness.reason ? ` ${readiness.reason}` : ""}`}</p>
+        <Disclosure summary="Wann Varianten kommen">
+          <p className="pt-1 core-body text-core-muted" data-testid="variant-readiness">{`Haltbarkeit: ${readiness.durabilityDays.toLocaleString("de-DE")} ${readiness.durabilityDays === 1 ? "Tag" : "Tage"}. Ab ${readiness.thresholdDays} Tagen gibt es Varianten.${readiness.reason ? ` ${readiness.reason}` : ""}`}</p>
         </Disclosure>
       </Section>
       <ActionDialog
         open={Boolean(pendingDeletion)}
         title="Variante löschen?"
-        description="Die Variante wird auf allen Geräten entfernt. Grundkarte und Lernstand bleiben unverändert."
+        description="Auf allen Geräten wird nur die Variante gelöscht. Original und Lernstand bleiben."
         confirmLabel="Variante löschen"
         cancelLabel="Abbrechen"
         destructive

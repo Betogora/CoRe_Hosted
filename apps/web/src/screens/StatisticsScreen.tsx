@@ -216,7 +216,7 @@ function stackedCategoryBars(data: Array<Record<CategoryKey, number>>, names: Re
 
 function ActivityChart({ points, duration = false }: { points: StatisticsProjection["activity"]; duration?: boolean }) {
   if (!points.some((point) => duration ? point.durationMs > 0 : point.total > 0)) {
-    return <NoChartData>{duration ? "Für diesen Zeitraum wurden noch keine Antwortzeiten gemessen." : "Im gewählten Zeitraum wurden keine Wiederholungen erfasst."}</NoChartData>;
+    return <NoChartData>{duration ? "Keine Antwortzeiten für diesen Zeitraum." : "Keine Wiederholungen für diese Zeit aufgezeichnet."}</NoChartData>;
   }
   const barUnit = durationUnit(Math.max(...points.map((point) => point.durationMs)));
   const cumulativeUnit = durationUnit(points.reduce((sum, point) => sum + point.durationMs, 0));
@@ -247,7 +247,7 @@ function ActivityChart({ points, duration = false }: { points: StatisticsProject
 }
 
 function AddedCardsChart({ points }: { points: StatisticsProjection["addedCards"] }) {
-  if (!points.some((point) => point.count > 0)) return <NoChartData>Im gewählten Zeitraum wurden keine Karten hinzugefügt.</NoChartData>;
+  if (!points.some((point) => point.count > 0)) return <NoChartData>In diesem Zeitraum kamen keine Karten dazu.</NoChartData>;
   return (
     <CartesianStatisticsChart
       data={points}
@@ -261,7 +261,7 @@ function AddedCardsChart({ points }: { points: StatisticsProjection["addedCards"
 }
 
 function PlanningChart({ planning }: { planning: StatisticsProjection["planning"] }) {
-  if (!planning.points.some((point) => point.total > 0)) return <NoChartData>Für den gewählten Horizont sind keine Wiederholungen eingeplant.</NoChartData>;
+  if (!planning.points.some((point) => point.total > 0)) return <NoChartData>In dieser Zeit steht keine Wiederholung an.</NoChartData>;
   return (
     <>
       <MetricRow
@@ -287,7 +287,7 @@ function PlanningChart({ planning }: { planning: StatisticsProjection["planning"
 }
 
 function StatusChart({ status }: { status: StatisticsProjection["status"] }) {
-  if (status.activeVariants === 0) return <NoChartData>Die ausgewählten Stapel enthalten keine aktiven, planbaren Karten.</NoChartData>;
+  if (status.activeVariants === 0) return <NoChartData>Aus diesen Stapeln kann CoRe gerade keine Karten einplanen.</NoChartData>;
   return (
     <div className="grid items-center gap-4 lg:grid-cols-[minmax(220px,0.8fr)_1fr]">
       <DonutChart
@@ -318,7 +318,7 @@ function DistributionChart({
   points: StatisticsProjection["intervals"]["points"];
   countLabel: string;
   }) {
-  if (!points.some((point) => point.count > 0)) return <NoChartData>Für diese Verteilung liegen noch keine geeigneten Werte vor.</NoChartData>;
+  if (!points.some((point) => point.count > 0)) return <NoChartData>Noch keine Werte für diese Verteilung.</NoChartData>;
   return (
     <CartesianStatisticsChart
       data={points}
@@ -332,7 +332,7 @@ function DistributionChart({
 }
 
 function HourlyChart({ points }: { points: StatisticsProjection["hourly"] }) {
-  if (!points.some((point) => point.reviews > 0)) return <NoChartData>Im gewählten Zeitraum liegen keine Wiederholungen vor.</NoChartData>;
+  if (!points.some((point) => point.reviews > 0)) return <NoChartData>In dieser Zeit wurde nichts wiederholt.</NoChartData>;
   return (
     <CartesianStatisticsChart
       data={points}
@@ -360,7 +360,7 @@ function RatingBarOutline({ points: [start, end], datum }: { points: [{ x: numbe
 }
 
 function RatingChart({ points }: { points: StatisticsProjection["ratings"] }) {
-  if (!points.some((point) => point.total > 0)) return <NoChartData>Im gewählten Zeitraum wurden keine Antwortknöpfe verwendet.</NoChartData>;
+  if (!points.some((point) => point.total > 0)) return <NoChartData>In dieser Zeit wurde kein Antwortknopf gedrückt.</NoChartData>;
   const rows = points.map((point) => ({
     label: RATING_CATEGORY_LABELS[point.category],
     rangeLabel: point.label,
@@ -428,7 +428,7 @@ export const StatisticsScreenContent = React.memo(function StatisticsScreenConte
     return (
       <div className="space-y-8">
         <PageHeader title="Statistik" />
-        <EmptyState icon={BarChart3} title="Noch keine Statistik verfügbar" body="Erstelle oder importiere zuerst einen Stapel. Sobald Karten vorhanden sind, zeigt CoRe Planung, FSRS-Zustand und Lernverlauf." action={<ActionButton variant="primary" onClick={() => onNavigate("neue-karten")}>Stapel erstellen</ActionButton>} />
+        <EmptyState icon={BarChart3} title="Deine Statistik ist noch leer" body="Erstelle oder importiere einen Stapel mit Karten. Hier siehst du dann deinen Lernplan, Lernstand und Lernverlauf." action={<ActionButton variant="primary" onClick={() => onNavigate("neue-karten")}>Stapel erstellen</ActionButton>} />
       </div>
     );
   }
@@ -464,7 +464,7 @@ export const StatisticsScreenContent = React.memo(function StatisticsScreenConte
       </div>
 
       {error ? <StatusMessage tone="error" announce="assertive" className="rounded-control p-4">
-        <p className="core-body">Die Statistik konnte nicht aktualisiert werden. Die angezeigten Daten entsprechen der letzten erfolgreichen Auswahl.</p>
+        <p className="core-body">Die Statistik konnte nicht aktualisiert werden. Du siehst noch den alten Stand.</p>
         <ActionButton variant="secondary" className="mt-3" onClick={() => {
           periodRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
           onRetry?.();
@@ -586,7 +586,7 @@ export function StatisticsScreen({ decks, queryStatistics, timeZone, dayStartHou
         <EmptyState
           icon={BarChart3}
           title="Statistik konnte nicht geladen werden"
-          body="Die lokalen Statistikdaten sind derzeit nicht verfügbar. Versuche es erneut."
+          body="Deine Statistik ist gerade nicht erreichbar. Versuche es erneut."
           action={<ActionButton variant="primary" onClick={() => setAttempt((value) => value + 1)}>Erneut versuchen</ActionButton>}
         />
       </div>
