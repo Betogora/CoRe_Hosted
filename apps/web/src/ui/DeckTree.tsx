@@ -1,5 +1,5 @@
-import React, { type CSSProperties, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Grid2x2, List, PanelsTopLeft, Play, X } from "lucide-react";
+import React, { type CSSProperties } from "react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Grid2x2, List, Play } from "lucide-react";
 import { createPortal } from "react-dom";
 import { createDeckPlacementValidator, type DeckMutationResult } from "#core/coreWorkspace.ts";
 import type { CoreMode, Deck } from "#core/coreTypes.ts";
@@ -7,21 +7,15 @@ import { DECK_DEPTH_INDENT_PX, getVisibleDeckDepth } from "#core/deckHierarchy.t
 import { reuseEqualRows, sortDeckTreeRows, type DeckLibraryRow, type DeckTreeSort, type DeckTreeSortField } from "#core/libraryModel.ts";
 import { DeckOptionsMenu, type DeckOptionsMenuProps, type DeckVariantActions } from "./DeckOptionsMenu.tsx";
 import { useContextMenu, type MenuPoint } from "./useContextMenu.ts";
-import { ActionButton, IconButton } from "./actionUi.tsx";
-import { CoreTooltip } from "./tooltipUi.tsx";
-import { DeckAppearanceIcon, getDeckAppearance } from "./deckAppearance.tsx";
-import { LEARNING_STATUS_UI } from "./learningStatusUi.ts";
+import { ActionButton } from "./actionUi.tsx";
+import { DeckAppearanceIcon } from "./deckAppearance.tsx";
+import { buildDeckSheetNodes, DeckSheetAnchor, type DeckSheetNode, type DeckSheetRow } from "./DeckSheet.tsx";
+import { DECK_COUNT_DEFINITIONS, DeckDone, DeckPlayButton, DeckStatus, DeckStatusBar, hasDeckWork } from "./deckStatus.tsx";
 import { useStableCallback } from "./useStableCallback.ts";
 import { useBrowserLayoutEffect } from "./useBrowserLayoutEffect.ts";
 import { revealShellHeader } from "./shellBack.ts";
 import { useDragChip } from "./useDragChip.tsx";
 import type { DeckTreeView } from "./deckTreeView.ts";
-
-const DECK_COUNT_DEFINITIONS = [
-  { ...LEARNING_STATUS_UI.new, valueKey: "newCards", metric: "new" },
-  { ...LEARNING_STATUS_UI.inProgress, valueKey: "inProgressCards", metric: "in-progress" },
-  { ...LEARNING_STATUS_UI.due, valueKey: "dueCards", metric: "due" },
-] as const;
 
 function AdaptiveDeckName({ name, className }: { name: string; className: string }) {
   const containerRef = React.useRef<HTMLSpanElement>(null);
@@ -103,64 +97,6 @@ function DeckSummaryHeader({ sort, onSortChange }: { sort?: DeckTreeSort; onSort
   );
 }
 
-function DeckSummaryRow({ row, leadingControl, actions, studyAction, presentation }: {
-  row: Pick<DeckLibraryRow, "deck" | "name" | "path" | "depth" | "summary">;
-  leadingControl: ReactNode;
-  actions: ReactNode;
-  studyAction?: ReactNode;
-  presentation: "row" | "folder" | "subfolder";
-}) {
-  const folder = presentation !== "row";
-  const subfolder = presentation === "subfolder";
-  const mainDeck = folder ? !subfolder : row.depth === 0;
-  const gridClass = folder
-    ? `core-deck-folder-summary${subfolder ? " core-deck-subfolder-summary" : ""}`
-    : "core-deck-summary-responsive grid-cols-[minmax(0,1fr)_auto_auto] gap-1 px-1";
-
-  return (
-    <div className="core-deck-summary-container min-w-0">
-      <div
-        className={`pointer-events-none relative z-[1] grid min-h-control min-w-0 items-center ${gridClass}`}
-        style={{ "--core-deck-depth": folder ? 0 : getVisibleDeckDepth(row.depth), "--core-deck-icon-background": "transparent" } as CSSProperties}
-        data-deck-study-row={studyAction ? "true" : undefined}
-        data-deck-summary-row-content="responsive"
-      >
-        <div className="core-deck-summary-leading flex min-w-0 items-center gap-1.5" style={{ paddingInlineStart: `calc(var(--core-deck-depth) * var(--core-deck-depth-indent, ${DECK_DEPTH_INDENT_PX}px))` }}>
-          {leadingControl}
-          <DeckAppearanceIcon
-            data-deck-icon="true"
-            deck={row.deck}
-            className={folder ? subfolder ? "size-5" : "size-6" : "size-8 core-deck-summary-icon [&>svg]:size-[15px]"}
-            iconSize={folder ? subfolder ? 18 : 24 : 18}
-          />
-          <span className="flex min-w-0 flex-1 items-center gap-1">
-            <AdaptiveDeckName name={row.name} className={`${mainDeck ? "font-semibold" : "font-medium"} text-core-text ${folder ? "core-body-large" : "core-body"}`} />
-          </span>
-        </div>
-
-        <dl className="core-deck-summary-counts core-deck-summary-metrics grid grid-cols-3 items-center gap-1" aria-label={`Lernstand für ${row.path}`}>
-          {DECK_COUNT_DEFINITIONS.map((count) => {
-            const value = row.summary[count.valueKey];
-            return (
-              <div key={count.metric} className="core-deck-summary-count min-w-4 text-center" data-deck-count={count.metric}>
-                <dt className={folder ? "core-caption text-core-muted" : "sr-only"}>{count.label}</dt>
-                <dd className="core-deck-summary-count-value" data-count-empty={value === 0 ? "true" : undefined} style={{ "--core-deck-count-color": count.color } as CSSProperties}>{value}</dd>
-              </div>
-            );
-          })}
-        </dl>
-
-        <div className="core-deck-summary-actions flex items-center justify-end gap-0.5">
-          <span className="inline-flex items-center gap-1">
-            {studyAction}
-            {actions}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export const DECK_TREE_VIEW_OPTIONS = [
   { value: "tiles", label: "Als Kacheln anzeigen", icon: Grid2x2 },
   { value: "list", label: "Als Liste anzeigen", icon: List },
@@ -183,8 +119,9 @@ export interface DeckTreeProps {
   onSetDeckCoreMode: (deckId: string, coreMode: CoreMode) => unknown;
   onMoveDeck: (deckId: string, parentDeckId: string | null) => DeckMutationResult | null;
   onDeleteDeck: DeckOptionsMenuProps["onDeleteDeck"];
-  collapsedDeckIds: string[];
-  onDeckExpansionChange: (deckId: string, expanded: boolean) => unknown;
+  /** Collapsed branches of the list view. */
+  collapsedDeckIds?: string[];
+  onDeckExpansionChange?: (deckId: string, expanded: boolean) => unknown;
   /** Opens the way to this deck once per id and page load, and scrolls to it only when it is out of view. */
   revealDeckId?: string | null;
   /** Orders the list view; tiles stay alphabetical. Without `onSortChange` the column header is plain text. */
@@ -224,6 +161,7 @@ interface TopLevelTarget {
 const POINTER_DRAG_THRESHOLD = 6;
 // Once per page load: coming back through the history keeps a collapsed parent and the restored scroll.
 const revealedDeckIds = new Set<string>();
+const NO_DECK_IDS: string[] = [];
 
 function viewportRect(element: Element | null, inset = 0, insetY = inset): ViewportRect | null {
   if (!element) return null;
@@ -262,15 +200,25 @@ function getVisibleRows(rows: DeckLibraryRow[], collapsedDeckIds: Set<string>) {
 interface DeckTreeRowProps {
   row: DeckLibraryRow;
   mode: DeckTreeProps["mode"];
-  presentation: "row" | "folder" | "subfolder";
+  presentation: "row" | "tile" | "sheet";
+  /** Depth the row is shown with; in a sheet it counts from the sheet's deck. */
+  depth: number;
   decks: Deck[];
-  isCollapsed: boolean;
-  isSelected: boolean;
+  /** Opens the branch of a sheet row. */
+  toggle?: React.ReactNode;
+  /** Branch state of a list row. */
+  isCollapsed?: boolean;
   isDragged: boolean;
   dropState: "valid" | "invalid" | undefined;
-  onToggle: (deckId: string) => void;
+  /** Subdecks of a tile and how its sheet shows them. */
+  node?: DeckSheetNode;
+  renderSheetRow?: (row: DeckSheetRow) => React.ReactNode;
+  onToggle?: (deckId: string) => void;
   onActivate: (row: DeckLibraryRow) => void;
   onPointerDown: (event: React.PointerEvent<HTMLButtonElement>, row: DeckLibraryRow) => void;
+  onPointerMove: (event: React.PointerEvent<HTMLButtonElement>) => void;
+  onPointerUp: (event: React.PointerEvent<HTMLButtonElement>) => void;
+  onPointerCancel: (event: React.PointerEvent<HTMLButtonElement>) => void;
   onKeyDown: () => void;
   onStudy: (row: DeckLibraryRow) => void;
   onPractice: DeckTreeProps["onPractice"];
@@ -282,73 +230,133 @@ interface DeckTreeRowProps {
 }
 
 /** Memoized so sync status, drag hover on other rows or parent renders do not repaint the whole tree. */
-const DeckTreeRow = React.memo(function DeckTreeRow({ row, mode, presentation, decks, isCollapsed, isSelected, isDragged, dropState, onToggle, onActivate, onPointerDown, onKeyDown, onStudy, onPractice, variants, onOpenSettings, onSetCoreMode, onMoveDeck, onDeleteDeck }: DeckTreeRowProps) {
-  const tile = presentation !== "row";
-  const activationLabel = tile ? row.hasChildren ? `Unterstapel von ${row.path} öffnen` : `Stapel ${row.path} öffnen` : `Inhalte von ${row.path} öffnen`;
-  const collapseControl = row.hasChildren ? (
-    <button
-      type="button"
-      onClick={() => onToggle(row.id)}
-      className="pointer-events-auto relative -me-2 grid size-control shrink-0 place-items-center rounded-inset text-core-muted transition-colors before:pointer-events-none before:absolute before:inset-x-1.5 before:inset-y-1 before:rounded-inset before:transition-colors before:content-[''] hover:text-core-text hover:before:bg-core-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-core-focus [&>svg]:relative [&>svg]:z-[1]"
-      aria-label={isCollapsed ? `Unterstapel von ${row.path} anzeigen` : `Unterstapel von ${row.path} ausblenden`}
-      aria-expanded={!isCollapsed}
-    >
-      {isCollapsed ? <ChevronRight size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
-    </button>
-  ) : <span className="-me-2 size-control shrink-0" aria-hidden="true" />;
-  const hasWork = row.summary.newCards + row.summary.inProgressCards + row.summary.dueCards > 0;
-  const studyAction = tile ? (
-    <CoreTooltip label={`${row.name} lernen`} deckAppearance={getDeckAppearance(row.deck)}>
-      <IconButton label={`${row.path} lernen`} icon={Play} variant="ghost" className="core-deck-icon-action core-deck-study-action pointer-events-auto" data-deck-has-work={hasWork ? "true" : "false"} onClick={() => onStudy(row)} />
-    </CoreTooltip>
-  ) : hasWork ? (
-    <ActionButton type="button" variant="primary" icon={Play} aria-label={`${row.path} lernen`} className="core-deck-study-button pointer-events-auto" onClick={() => onStudy(row)}>
-      Karten lernen
-    </ActionButton>
-  ) : <span className="core-deck-study-button" aria-hidden="true" />;
+const DeckTreeRow = React.memo(function DeckTreeRow({ row, mode, presentation, depth, decks, toggle, isCollapsed, isDragged, dropState, node, renderSheetRow, onToggle, onActivate, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyDown, onStudy, onPractice, variants, onOpenSettings, onSetCoreMode, onMoveDeck, onDeleteDeck }: DeckTreeRowProps) {
   const study = React.useCallback(() => onStudy(row), [onStudy, row]);
   const practice = React.useMemo(() => onPractice && ((returnFocus: HTMLElement | null) => onPractice(row, returnFocus)), [onPractice, row]);
   const [menuPoint, setMenuPoint] = React.useState<MenuPoint | null>(null);
   const menuTrigger = useContextMenu(setMenuPoint);
   const closeMenu = React.useCallback(() => setMenuPoint(null), []);
+  const hasWork = hasDeckWork(row.summary);
+  const activate = (
+    <button
+      type="button"
+      onClick={() => onActivate(row)}
+      onPointerDown={(event) => onPointerDown(event, row)}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      onKeyDown={onKeyDown}
+      aria-label={`Inhalte von ${row.path} öffnen`}
+      data-deck-drag-source="true"
+      data-deck-row-activation="true"
+      className={`${presentation === "row" ? "absolute inset-0 z-0 text-left transition-colors hover:bg-core-subtle" : "core-row-hit"} ${isDragged ? "cursor-grabbing" : "cursor-grab"}`}
+    />
+  );
   const optionsMenu = <DeckOptionsMenu row={row} decks={decks} onStudy={study} onPractice={practice} variants={variants} onSetCoreMode={onSetCoreMode} onOpenSettings={onOpenSettings} onMoveDeck={onMoveDeck} onDeleteDeck={onDeleteDeck} menuPoint={menuPoint} onMenuPointClose={closeMenu} />;
+  const frame = {
+    "data-testid": `${mode}-deck-row-${row.id}`,
+    "data-deck-row": "true",
+    "data-deck-id": row.id,
+    "data-deck-depth": getVisibleDeckDepth(depth),
+    "data-drop-state": dropState,
+    "data-drag-state": isDragged ? "active" : undefined,
+    ...menuTrigger,
+  };
+
+  if (presentation === "row") {
+    return (
+      <div {...frame} className="core-deck-summary-row relative min-w-0 select-none">
+        {activate}
+        <div className="core-deck-summary-container min-w-0">
+          <div
+            className="core-deck-summary-responsive pointer-events-none relative z-[1] grid min-h-control min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1 px-1"
+            style={{ "--core-deck-depth": getVisibleDeckDepth(depth), "--core-deck-icon-background": "transparent" } as CSSProperties}
+            data-deck-summary-row-content="responsive"
+          >
+            <div className="core-deck-summary-leading flex min-w-0 items-center gap-1.5" style={{ paddingInlineStart: `calc(var(--core-deck-depth) * var(--core-deck-depth-indent, ${DECK_DEPTH_INDENT_PX}px))` }}>
+              {row.hasChildren ? (
+                <button
+                  type="button"
+                  onClick={() => onToggle?.(row.id)}
+                  className="pointer-events-auto relative -me-2 grid size-control shrink-0 place-items-center rounded-inset text-core-muted transition-colors before:pointer-events-none before:absolute before:inset-x-1.5 before:inset-y-1 before:rounded-inset before:transition-colors before:content-[''] hover:text-core-text hover:before:bg-core-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-core-focus [&>svg]:relative [&>svg]:z-[1]"
+                  aria-label={isCollapsed ? `Unterstapel von ${row.path} anzeigen` : `Unterstapel von ${row.path} ausblenden`}
+                  aria-expanded={!isCollapsed}
+                >
+                  {isCollapsed ? <ChevronRight size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                </button>
+              ) : <span className="-me-2 size-control shrink-0" aria-hidden="true" />}
+              <DeckAppearanceIcon data-deck-icon="true" deck={row.deck} className="size-8 core-deck-summary-icon [&>svg]:size-[15px]" iconSize={18} />
+              <span className="flex min-w-0 flex-1 items-center gap-1">
+                <AdaptiveDeckName name={row.name} className={`${depth === 0 ? "font-semibold" : "font-medium"} text-core-text core-body`} />
+              </span>
+            </div>
+            <dl className="core-deck-summary-counts core-deck-summary-metrics grid grid-cols-3 items-center gap-1" aria-label={`Lernstand für ${row.path}`}>
+              {DECK_COUNT_DEFINITIONS.map((count) => {
+                const value = row.summary[count.valueKey];
+                return (
+                  <div key={count.metric} className="core-deck-summary-count min-w-4 text-center" data-deck-count={count.metric}>
+                    <dt className="sr-only">{count.label}</dt>
+                    <dd className="core-deck-summary-count-value" data-count-empty={value === 0 ? "true" : undefined} style={{ "--core-deck-count-color": count.color } as CSSProperties}>{value}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+            <div className="core-deck-summary-actions flex items-center justify-end gap-0.5">
+              {hasWork ? (
+                <ActionButton type="button" variant="primary" icon={Play} aria-label={`${row.path} lernen`} className="core-deck-study-button pointer-events-auto" onClick={study}>
+                  Karten lernen
+                </ActionButton>
+              ) : row.summary.totalCards ? <DeckDone className="core-deck-study-button" /> : <span className="core-deck-study-button" aria-hidden="true" />}
+              {optionsMenu}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const play = hasWork ? <DeckPlayButton path={row.path} onStudy={study} /> : null;
+  if (presentation === "tile" && node && renderSheetRow) {
+    return (
+      <DeckSheetAnchor
+        {...frame}
+        className="core-deck-tile"
+        node={node}
+        renderRow={renderSheetRow}
+        bottomHeader={<>
+          <button type="button" className="core-row-hit" aria-label={`Inhalte von ${row.path} öffnen`} onClick={() => onActivate(row)} />
+          {play}
+        </>}
+      >
+        {(sheetToggle) => <>
+          {activate}
+          <div className="core-deck-tile-header">
+            <DeckAppearanceIcon data-deck-icon="true" deck={row.deck} className="size-6" iconSize={22} />
+            <span className="core-deck-tile-name">{row.name}</span>
+          </div>
+          <div className="core-deck-tile-state">
+            <DeckStatus summary={row.summary} path={row.path} large />
+            {hasWork ? <DeckStatusBar summary={row.summary} /> : null}
+          </div>
+          <div className="core-deck-tile-actions">{play}{optionsMenu}</div>
+          {sheetToggle ? <div className="core-deck-tile-foot">{sheetToggle}</div>
+            : row.summary.totalCards ? <p className="core-deck-tile-foot">{row.summary.totalCards} {row.summary.totalCards === 1 ? "Karte" : "Karten"}</p> : null}
+        </>}
+      </DeckSheetAnchor>
+    );
+  }
 
   return (
-    <div
-      data-testid={`${mode}-deck-row-${row.id}`}
-      data-deck-row="true"
-      data-deck-id={row.id}
-      data-deck-depth={getVisibleDeckDepth(row.depth)}
-      data-drop-state={dropState}
-      data-drag-state={isDragged ? "active" : undefined}
-      data-selected={isSelected ? "true" : undefined}
-      {...menuTrigger}
-      className={`core-deck-summary-row relative min-w-0 select-none${tile ? presentation === "subfolder" ? " core-deck-subfolder-card" : " core-deck-folder-card" : ""}`}
-    >
-      <button
-        type="button"
-        onClick={() => onActivate(row)}
-        onPointerDown={(event) => onPointerDown(event, row)}
-        onKeyDown={onKeyDown}
-        aria-label={activationLabel}
-        data-deck-drag-source="true"
-        data-deck-row-activation="true"
-        className={`absolute inset-0 z-0 text-left transition-colors hover:bg-core-subtle ${isDragged ? "cursor-grabbing" : "cursor-grab"}`}
-      >
-        <span className="sr-only">{activationLabel}</span>
-      </button>
-
-      <DeckSummaryRow
-        row={row}
-        studyAction={tile ? undefined : studyAction}
-        leadingControl={collapseControl}
-        actions={tile ? <>
-          {studyAction}
-          {optionsMenu}
-        </> : optionsMenu}
-        presentation={presentation}
-      />
-    </div>
+    <li {...frame} className="core-deck-row" style={{ "--core-deck-depth": getVisibleDeckDepth(depth) } as CSSProperties}>
+      {activate}
+      <DeckAppearanceIcon data-deck-icon="true" deck={row.deck} className="size-6" iconSize={18} />
+      <div className="core-deck-row-main">
+        <span className="core-deck-row-name">{row.name}</span>
+        <DeckStatus summary={row.summary} path={row.path} />
+        {toggle}
+      </div>
+      <div className="core-deck-row-actions">{play}{optionsMenu}</div>
+    </li>
   );
 });
 
@@ -358,7 +366,7 @@ function useStableRows(rows: DeckLibraryRow[]) {
   return React.useMemo(() => previous.current = reuseEqualRows(previous.current, rows), [rows]);
 }
 
-export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", contentAfterRows, onActivate, onStudy, onPractice, variants, onOpenSettings, onSetDeckCoreMode, onMoveDeck, onDeleteDeck, collapsedDeckIds, onDeckExpansionChange, revealDeckId = null, sort, onSortChange }: DeckTreeProps) {
+export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", contentAfterRows, onActivate, onStudy, onPractice, variants, onOpenSettings, onSetDeckCoreMode, onMoveDeck, onDeleteDeck, collapsedDeckIds = NO_DECK_IDS, onDeckExpansionChange, revealDeckId = null, sort, onSortChange }: DeckTreeProps) {
   const [draggedDeckId, setDraggedDeckId] = React.useState<string | null>(null);
   const [dropIntent, setDropIntent] = React.useState<DropIntent | null>(null);
   const [topLevelTarget, setTopLevelTarget] = React.useState<TopLevelTarget | null>(null);
@@ -395,38 +403,8 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
     return groups;
   }, [visibleRows]);
 
-  const [folderDeckId, setFolderDeckId] = React.useState<string | null>(null);
-  const folderGridRef = React.useRef<HTMLDivElement | null>(null);
-  const folderPanelRef = React.useRef<HTMLElement | null>(null);
-  const [folderColumns, setFolderColumns] = React.useState(1);
   const rowById = React.useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
-  const folderRow = folderDeckId ? rowById.get(folderDeckId) ?? null : null;
-  const folderRows = React.useMemo(() => folderRow ? rows.filter((row) => row.parentDeckId === folderRow.id) : [], [folderRow, rows]);
-  const folderTrail = React.useMemo(() => {
-    const trail: DeckLibraryRow[] = [];
-    for (let current = folderRow; current; current = rowById.get(current.parentDeckId ?? "") ?? null) trail.unshift(current);
-    return trail;
-  }, [folderRow, rowById]);
-  const rootRows = React.useMemo(() => shownRows.filter((row) => row.depth === 0), [shownRows]);
-  const selectedRootId = folderTrail[0]?.id;
-  const selectedRootIndex = rootRows.findIndex((row) => row.id === selectedRootId);
-  const panelAfterIndex = Math.min(rootRows.length - 1, (Math.floor(selectedRootIndex / folderColumns) + 1) * folderColumns - 1);
-
-  React.useEffect(() => {
-    const grid = folderGridRef.current;
-    if (view !== "tiles" || !grid || typeof ResizeObserver === "undefined") return undefined;
-    const measureColumns = () => setFolderColumns(Math.max(1, window.getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length));
-    measureColumns();
-    const observer = new ResizeObserver(measureColumns);
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, [view, rootRows.length]);
-
-  React.useEffect(() => {
-    if (view !== "tiles" || !folderDeckId) return undefined;
-    const frame = window.requestAnimationFrame(() => folderPanelRef.current?.scrollIntoView({ block: "nearest" }));
-    return () => window.cancelAnimationFrame(frame);
-  }, [folderDeckId, view]);
+  const tileNodes = React.useMemo(() => view === "tiles" ? buildDeckSheetNodes(shownRows) : [], [shownRows, view]);
 
   React.useEffect(() => {
     setCollapsedDeckIdSet((current) => (
@@ -440,12 +418,13 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
     const row = revealDeckId && !revealedDeckIds.has(revealDeckId) ? rowById.get(revealDeckId) : undefined;
     if (!row) return;
     revealedDeckIds.add(row.id);
-    if (view === "tiles" && row.parentDeckId) setFolderDeckId(row.parentDeckId);
-    if (view === "list") for (let ancestor = rowById.get(row.parentDeckId ?? ""); ancestor; ancestor = rowById.get(ancestor.parentDeckId ?? "")) {
-      if (collapsedDeckIdSet.has(ancestor.id)) setDeckExpanded(ancestor.id, true);
+    let shownId = row.id;
+    for (let ancestor = rowById.get(row.parentDeckId ?? ""); ancestor; ancestor = rowById.get(ancestor.parentDeckId ?? "")) {
+      if (view === "tiles") shownId = ancestor.id;
+      else if (collapsedDeckIdSet.has(ancestor.id)) setDeckExpanded(ancestor.id, true);
     }
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-      const element = document.querySelector(`[data-testid="${mode}-deck-row-${CSS.escape(row.id)}"]`);
+      const element = document.querySelector(`[data-testid="${mode}-deck-row-${CSS.escape(shownId)}"]`);
       const box = element?.getBoundingClientRect();
       if (element && box && (box.top < 0 || box.bottom > window.innerHeight)) element.scrollIntoView({ block: "center" });
     }));
@@ -457,18 +436,7 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
   }, []);
 
   function toggleCollapsed(deckId: string) {
-    if (view === "tiles") {
-      const row = rowById.get(deckId);
-      if (row?.depth === 0 && selectedRootId === deckId) closeFolder();
-      else setFolderDeckId(deckId);
-      return;
-    }
     setDeckExpanded(deckId, collapsedDeckIdSet.has(deckId));
-  }
-
-  function closeFolder() {
-    folderGridRef.current?.querySelector<HTMLButtonElement>('[data-selected="true"] [data-deck-row-activation="true"]')?.focus();
-    setFolderDeckId(null);
   }
 
   function setDeckExpanded(deckId: string, expanded: boolean) {
@@ -479,7 +447,7 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
       else next.add(deckId);
       return next;
     });
-    onDeckExpansionChange(deckId, expanded);
+    onDeckExpansionChange?.(deckId, expanded);
   }
 
   /** `landing` is where the chip glides on release; without it the chip returns to the drag start. */
@@ -516,16 +484,26 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
         measureTopLevelTarget();
       });
     };
+    // Before a sheet hears it: closing would take the dragged row, and with it the end of the drag, off the page.
+    const cancelOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      suppressedClickDeckIdRef.current = draggedDeckId;
+      clearDragState();
+    };
     document.addEventListener("scroll", scheduleMeasurement, true);
     // A head hidden by scrolling slides back in at the drag start; its end position is the drop zone.
     document.addEventListener("transitionend", scheduleMeasurement, true);
     window.addEventListener("resize", scheduleMeasurement);
+    window.addEventListener("keydown", cancelOnEscape, true);
     revealShellHeader();
     scheduleMeasurement();
     return () => {
       document.removeEventListener("scroll", scheduleMeasurement, true);
       document.removeEventListener("transitionend", scheduleMeasurement, true);
       window.removeEventListener("resize", scheduleMeasurement);
+      window.removeEventListener("keydown", cancelOnEscape, true);
       if (frame) window.cancelAnimationFrame(frame);
     };
   }, [draggedDeckId, measureTopLevelTarget]);
@@ -555,8 +533,7 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
         ? "Stapel als Unterstapel verschoben."
         : "Stapel auf die Hauptebene verschoben.");
       const targetDeckId = intent.targetDeckId;
-      if (targetDeckId && collapsedDeckIdSet.has(targetDeckId)) setDeckExpanded(targetDeckId, true);
-      if (targetDeckId && view === "tiles") setFolderDeckId(targetDeckId);
+      if (targetDeckId && view === "list" && collapsedDeckIdSet.has(targetDeckId)) setDeckExpanded(targetDeckId, true);
     }
     clearDragState(moved ? landing : null);
   }
@@ -593,7 +570,7 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
     };
   }
 
-  function movePointer(event: React.PointerEvent<HTMLDivElement>) {
+  function movePointer(event: React.PointerEvent<HTMLButtonElement>) {
     const drag = pointerDragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     if (!drag.dragging) {
@@ -623,7 +600,7 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
     setDropIntent(intent);
   }
 
-  function endPointer(event: React.PointerEvent<HTMLDivElement>) {
+  function endPointer(event: React.PointerEvent<HTMLButtonElement>) {
     const drag = pointerDragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     if (!drag.dragging) {
@@ -638,7 +615,7 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
     else clearDragState();
   }
 
-  function cancelPointer(event: React.PointerEvent<HTMLDivElement>) {
+  function cancelPointer(event: React.PointerEvent<HTMLButtonElement>) {
     if (pointerDragRef.current?.pointerId === event.pointerId) clearDragState();
   }
 
@@ -647,13 +624,15 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
       suppressedClickDeckIdRef.current = null;
       return;
     }
-    if (view === "tiles" && row.hasChildren) setFolderDeckId(row.id);
-    else onActivate(row);
+    onActivate(row);
   }
 
   const stableToggle = useStableCallback(toggleCollapsed);
   const stableActivate = useStableCallback(activate);
   const stablePointerDown = useStableCallback(startPointer);
+  const stablePointerMove = useStableCallback(movePointer);
+  const stablePointerUp = useStableCallback(endPointer);
+  const stablePointerCancel = useStableCallback(cancelPointer);
   const stableKeyDown = useStableCallback(() => { suppressedClickDeckIdRef.current = null; });
   const stableStudy = useStableCallback(onStudy);
   const stablePractice = useStableCallback((row: DeckLibraryRow, returnFocus: HTMLElement | null) => onPractice?.(row, returnFocus));
@@ -684,58 +663,37 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
     document.body,
   ) : null;
 
-  function renderRow(row: DeckLibraryRow, presentation: DeckTreeRowProps["presentation"] = "row") {
-    const tile = presentation !== "row";
-    return (
-      <DeckTreeRow
-        key={row.id}
-        row={row}
-        mode={mode}
-        presentation={presentation}
-        decks={decks}
-        isCollapsed={tile ? presentation !== "folder" || selectedRootId !== row.id : collapsedDeckIdSet.has(row.id)}
-        isSelected={presentation === "folder" && selectedRootId === row.id}
-        isDragged={draggedDeckId === row.id}
-        dropState={dropIntent?.targetDeckId === row.id ? (dropIntent.error ? "invalid" : "valid") : undefined}
-        onToggle={stableToggle}
-        onActivate={stableActivate}
-        onPointerDown={stablePointerDown}
-        onKeyDown={stableKeyDown}
-        onStudy={stableStudy}
-        onPractice={onPractice ? stablePractice : undefined}
-        variants={variants}
-        onOpenSettings={stableOpenSettings}
-        onSetCoreMode={stableSetCoreMode}
-        onMoveDeck={stableMoveDeck}
-        onDeleteDeck={stableDeleteDeck}
-      />
-    );
+  function rowProps(row: DeckLibraryRow) {
+    return {
+      row,
+      mode,
+      decks,
+      isDragged: draggedDeckId === row.id,
+      dropState: dropIntent?.targetDeckId === row.id ? (dropIntent.error ? "invalid" : "valid") : undefined,
+      onActivate: stableActivate,
+      onPointerDown: stablePointerDown,
+      onPointerMove: stablePointerMove,
+      onPointerUp: stablePointerUp,
+      onPointerCancel: stablePointerCancel,
+      onKeyDown: stableKeyDown,
+      onStudy: stableStudy,
+      onPractice: onPractice ? stablePractice : undefined,
+      variants,
+      onOpenSettings: stableOpenSettings,
+      onSetCoreMode: stableSetCoreMode,
+      onMoveDeck: stableMoveDeck,
+      onDeleteDeck: stableDeleteDeck,
+    } satisfies Partial<DeckTreeRowProps>;
   }
 
-  // Lernen has no list title, so the folder heading moves up one level there.
-  const FolderHeading = mode === "learn" ? "h3" : "h4";
-  const folderPanel = folderRow ? (
-    <section ref={folderPanelRef} className="core-deck-folder-expansion core-surface-raised rounded-panel grid min-w-0 gap-6 border border-core-border p-4 sm:p-6" aria-label={`Unterstapel von ${folderRow.path}`} data-testid={`${mode}-deck-folder-panel`}>
-      <nav aria-label="Stapelpfad" className="core-deck-folder-breadcrumb">
-        <button type="button" onClick={closeFolder}>Alle Stapel</button>
-        {folderTrail.map((entry) => <React.Fragment key={entry.id}>
-          <ChevronRight size={16} aria-hidden="true" />
-          {entry.id === folderRow.id ? <span aria-current="page">{entry.name}</span> : <button type="button" onClick={() => setFolderDeckId(entry.id)}>{entry.name}</button>}
-        </React.Fragment>)}
-      </nav>
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-        <FolderHeading className="min-w-0 flex-1 basis-44 break-words core-heading-3 text-core-text">{folderRow.name}</FolderHeading>
-        <div className="flex shrink-0 gap-2">
-          <CoreTooltip label="Stapel öffnen">
-            <IconButton label={`Inhalte von ${folderRow.path} öffnen`} icon={PanelsTopLeft} onClick={() => onActivate(folderRow)} />
-          </CoreTooltip>
-          <IconButton label="Eine Ebene zurück" icon={ChevronLeft} onClick={() => folderRow.parentDeckId ? setFolderDeckId(folderRow.parentDeckId) : closeFolder()} />
-          <IconButton label="Unterstapelübersicht schließen" icon={X} onClick={closeFolder} />
-        </div>
-      </div>
-      {folderRows.length ? <div className="core-deck-subfolder-grid">{folderRows.map((child) => renderRow(child, "subfolder"))}</div> : <p className="core-body text-core-muted">Keine Unterstapel.</p>}
-    </section>
-  ) : null;
+  const canPractice = Boolean(onPractice);
+  // New whenever a sheet row may look different, so the memoized tile renders its open sheet again.
+  const renderSheetRow = React.useCallback(({ node, depth, toggle, close }: DeckSheetRow) => {
+    const row = rowById.get(node.id);
+    if (!row) return null;
+    const props = rowProps(row);
+    return <DeckTreeRow {...props} presentation="sheet" depth={depth} toggle={toggle} onOpenSettings={(deckId) => { props.onOpenSettings(deckId); close?.(); }} />;
+  }, [canPractice, decks, draggedDeckId, dropIntent, mode, rowById, variants]);
 
   return (
     <>
@@ -744,22 +702,17 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
         data-testid={`${mode}-deck-list`}
         data-deck-view={view}
         data-deck-sortable={onSortChange ? "true" : undefined}
-        onPointerMove={movePointer}
-        onPointerUp={endPointer}
-        onPointerCancel={cancelPointer}
       >
         <span className="sr-only" role="status" aria-live="polite">{dragStatus}</span>
         <div className="core-deck-tree-layout grid">
-          {view === "tiles" && rows.length > 0 ? (
-            <div className="core-deck-folder-grid" ref={folderGridRef} data-testid={`${mode}-deck-tiles`}>
-              {rootRows.map((row, index) => (
-                <React.Fragment key={row.id}>
-                  {renderRow(row, "folder")}
-                  {folderPanel && index === panelAfterIndex ? folderPanel : null}
-                </React.Fragment>
-              ))}
+          {view === "tiles" && tileNodes.length > 0 ? (
+            <div className="core-deck-tiles" data-testid={`${mode}-deck-tiles`}>
+              {tileNodes.map((node) => {
+                const row = rowById.get(node.id)!;
+                return <DeckTreeRow key={row.id} {...rowProps(row)} presentation="tile" depth={0} node={node} renderSheetRow={renderSheetRow} />;
+              })}
             </div>
-          ) : visibleRows.length > 0 ? (
+          ) : view === "list" && visibleRows.length > 0 ? (
             <div className="core-deck-tree-rows min-w-0 max-w-full">
               <DeckSummaryHeader sort={sort} onSortChange={onSortChange} />
               <div className="core-deck-tree-groups">
@@ -770,7 +723,7 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
                     aria-label={`Stapelgruppe ${group.root.name}`}
                     data-deck-group={group.root.id}
                   >
-                    {group.rows.map((row) => renderRow(row))}
+                    {group.rows.map((row) => <DeckTreeRow key={row.id} {...rowProps(row)} presentation="row" depth={row.depth} isCollapsed={collapsedDeckIdSet.has(row.id)} onToggle={stableToggle} />)}
                   </section>
                 ))}
               </div>
