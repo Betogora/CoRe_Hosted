@@ -435,15 +435,27 @@ function queryItems(query: string): QueryItem[] {
 
 const sameTerm = (left: string, right: string) => left.toLocaleLowerCase("und") === right.toLocaleLowerCase("und");
 
-/** Tri-state of one term in the query: `in` as written or within a menu group, `out` negated, `""` absent. */
-export function cardSearchTermState(query: string, term: string): "" | "in" | "out" {
+type CardSearchTermState = "" | "in" | "out";
+
+/** Reads the query once for the states of many terms: `in` as written or within a menu group, `out` negated, `""` absent. */
+export function cardSearchTermStates(query: string): (term: string) => CardSearchTermState {
+  const states = new Map<string, CardSearchTermState>();
+  // The first mention of a term decides.
+  const mention = (term: string, state: CardSearchTermState) => {
+    const key = term.toLowerCase();
+    if (!states.has(key)) states.set(key, state);
+  };
   for (const item of queryItems(String(query ?? ""))) {
-    if (item.kind === "term" && sameTerm(item.source, term)) return "in";
-    if (item.kind === "term" && sameTerm(item.source, `-${term}`)) return "out";
-    if (item.kind === "group" && !item.negated && item.members?.some((member) => sameTerm(member, term))) return "in";
+    if (item.kind === "term") {
+      mention(item.source, "in");
+      if (item.source.startsWith("-")) mention(item.source.slice(1), "out");
+    }
+    if (item.kind === "group" && !item.negated) item.members?.forEach((member) => mention(member, "in"));
   }
-  return "";
+  return (term) => states.get(term.toLowerCase()) ?? "";
 }
+
+export const cardSearchTermState = (query: string, term: string) => cardSearchTermStates(query)(term);
 
 /**
  * Sets one term to `in`, `out` or absent and keeps the text and every other term in place. With `siblings` (the terms

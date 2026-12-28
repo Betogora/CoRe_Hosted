@@ -4,6 +4,7 @@ import {
   cardSearchContextTerms,
   cardSearchGroupMembers,
   cardSearchTermState,
+  cardSearchTermStates,
   cardSearchTerms,
   cardSearchText,
   deckPatternMatches,
@@ -272,6 +273,32 @@ test("Abfrage hin und zurück: Filter und Text ergeben zusammen dieselbe Suche, 
     same([...cardSearchTerms(query), cardSearchText(query)].join(" "), query, query);
     for (const term of cardSearchTerms(query).filter((source) => cardSearchTermState(query, source) === "in")) {
       same(withCardSearchTermState(withCardSearchTermState(query, term, ""), term, "in"), query, `${query} ohne und mit ${term}`);
+    }
+  }
+});
+
+test("der Zustand vieler Begriffe stimmt mit dem einzeln gesuchten überein", () => {
+  const same = (left: string, right: string) => left.toLocaleLowerCase("und") === right.toLocaleLowerCase("und");
+  /** Durchläuft die Suche für jeden Begriff neu; die erste passende Stelle entscheidet. */
+  const single = (query: string, term: string) => {
+    for (const source of cardSearchTerms(query)) {
+      const group = cardSearchGroupMembers(source);
+      if (!group && same(source, term)) return "in";
+      if (!group && same(source, `-${term}`)) return "out";
+      if (group && !group.negated && group.members.some((member) => same(member, term))) return "in";
+    }
+    return "";
+  };
+  const terms = ["tag:Herz", "tag:herz::klappen", "-tag:herz", "tag:\"a(b)\"", "tag:a(b)", "flag:1", "flag:2", "is:due", "did:Deck-1", "tag:ΑΣ", "herz"];
+  const queries = [
+    "", "herz", "TAG:HERZ", "-tag:herz", "tag:herz -tag:herz", "-tag:herz tag:herz", "(tag:Herz or flag:1)", "-(tag:Herz or flag:1)", "(tag:herz or flag:1) -flag:1 -flag:2",
+    "(tag:herz flag:1)", "(tag:herz or (flag:1 or flag:2))", "(tag:herz or flag:1", "tag:\"a(b)\" is:due", "-tag:\"A(B)\"", "tag:ας or is:due", "did:deck-1 --tag:herz", "tag:herz) flag:2",
+  ];
+  for (const query of queries) {
+    const stateOf = cardSearchTermStates(query);
+    for (const term of terms) {
+      assert.equal(stateOf(term), single(query, term), `${term} in ${query}`);
+      assert.equal(cardSearchTermState(query, term), single(query, term));
     }
   }
 });

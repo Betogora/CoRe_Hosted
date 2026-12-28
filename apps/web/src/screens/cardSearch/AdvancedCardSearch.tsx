@@ -1,7 +1,7 @@
 import React from "react";
 import { focusOnMount } from "../../ui/focusOnMount.ts";
 import { Ban, CalendarRange, Check, ChevronLeft, ChevronRight, Copy, Gauge, Pencil, Plus, Save, TextCursorInput, Trash2, X, type LucideIcon } from "lucide-react";
-import { cardSearchTermState, cardSearchTerms, cardSearchTermsOfKind, cardSearchText, withCardSearchTermState } from "#core/cardSearchQuery.ts";
+import { cardSearchTermState, cardSearchTermStates, cardSearchTerms, cardSearchTermsOfKind, cardSearchText, withCardSearchTermState } from "#core/cardSearchQuery.ts";
 import { fieldSearchKey } from "#core/coreModel.ts";
 import type { SavedCardSearch } from "#core/coreTypes.ts";
 import { SAVED_SEARCH_LIMIT, SAVED_SEARCH_NAME_LENGTH } from "#core/uiPreferences.ts";
@@ -74,7 +74,8 @@ function TermRow({ item, query, onQueryChange, siblings }: { item: CardSearchMen
 function TermTree({ items, label, query, onQueryChange, action }: { items: readonly CardSearchMenuItem[]; label: string; query: string; onQueryChange: (query: string) => void; action?: React.ReactNode }) {
   const terms = React.useMemo(() => items.map((item) => item.term), [items]);
   const treeItems = React.useMemo(() => items.filter((item) => item.tree).map((item) => ({ id: item.term, label: item.label, path: item.tree!.path, depth: item.tree!.depth, item })), [items]);
-  const tree = useTreeRows(treeItems, () => new Set(terms.filter((term) => cardSearchTermState(query, term))));
+  const stateOf = cardSearchTermStates(query);
+  const tree = useTreeRows(treeItems, () => new Set(terms.filter(stateOf)));
   return (
     <div className="grid min-w-0 gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
@@ -86,7 +87,7 @@ function TermTree({ items, label, query, onQueryChange, action }: { items: reado
         {tree.rows.length ? (
           <ul className="grid min-w-0" aria-label={label.replace(/ durchsuchen$/, "")}>
             {tree.rows.map(({ item: { id, depth, item }, open }) => {
-              const state = cardSearchTermState(query, item.term);
+              const state = stateOf(item.term);
               const { deck, noteCount } = item.tree!;
               return (
                 <li key={id} className="core-card-search-term core-tree-row grid min-h-10 min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3" style={treeIndent(depth)}>
@@ -356,9 +357,8 @@ export function AdvancedCardSearch({ id, query, onQueryChange, categories, resul
   const active = categories.find((category) => category.id === activeId) ?? categories[0];
   const activeTerms = active.items.map((item) => item.term);
   const written = writtenTerms(query, categories);
-  const lowerQuery = query.toLocaleLowerCase("und");
-  // An account can hold thousands of tags, and reading a term's state parses the whole query.
-  const activeCount = (category: CardSearchMenuCategory) => category.items.filter((item) => lowerQuery.includes(item.term.toLocaleLowerCase("und")) && cardSearchTermState(query, item.term)).length
+  const stateOf = cardSearchTermStates(query);
+  const activeCount = (category: CardSearchMenuCategory) => category.items.filter((item) => stateOf(item.term)).length
     + (category.id === "bedingungen" ? written.since.length + written.prop.length + written.field.length : 0);
   const expressionRef = React.useRef<HTMLDivElement>(null);
   const expression = query.trim();
