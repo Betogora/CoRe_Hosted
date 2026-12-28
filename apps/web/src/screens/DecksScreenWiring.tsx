@@ -27,6 +27,7 @@ export function DecksScreenWiring() {
         contentDeckId={deckContent ? focusedDeckId : null}
         contentTab={deckContentTab}
         cardQuery={cardQuery}
+        onSearchAllCards={(query) => navigateToView("kartenstapel", { cardQuery: query })}
         onOpenDeckContent={(deckId, tab = "children") => navigateToViewNow("kartenstapel", { focusedDeckId: deckId, deckContent: true, deckContentTab: tab })}
         learningContentAccount={learningContentAccount}
         onGenerateSummary={learningContent.generateSummary}

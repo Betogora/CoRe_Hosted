@@ -1,4 +1,4 @@
-import { cardSearchConflicts, cardSearchGroupMembers } from "#core/cardSearchQuery.ts";
+import { cardSearchConflicts, cardSearchGroupMembers, withCardSearchTermState } from "#core/cardSearchQuery.ts";
 import { Activity, CalendarClock, Flag, Layers, SlidersHorizontal, Sparkles, Tag, CircleHelp, type LucideIcon } from "lucide-react";
 import { flagName } from "../../ui/flagUi.tsx";
 import type { Deck } from "#core/coreTypes.ts";
@@ -33,6 +33,12 @@ const CONTENT_FORMS = [
 
 /** Quotes hold a tag with parentheses together. */
 export const tagSearchTerm = (tag: string) => /[()]/.test(tag) ? `tag:"${tag}"` : `tag:${tag}`;
+
+/** Finds the cards that carry at least one of the tags. */
+export function anyTagQuery(tags: readonly string[]): string {
+  const terms = tags.map(tagSearchTerm);
+  return terms.reduce((query, term) => withCardSearchTermState(query, term, "in", terms), "");
+}
 
 /** `term(n)` covers today and the n - 1 days before. */
 export const CARD_SEARCH_SINCE_OPTIONS = [

@@ -42,7 +42,7 @@
 - Offline wirken Massenaktionen nur, wenn die betroffenen Karten auf dem Gerät liegen; sonst ändern sie nichts und sagen das.
 - **Suchen und Ersetzen** ersetzt wörtlichen Text in Feldern oder Tags der Auswahl, nie Formatierung oder Links, mit Vorschau. Inhalte, deren Karten sich dadurch ändern würden, bleiben und werden gezählt. Ersetzen ist eine lokale Bearbeitung: Kein Reimport überschreibt sie, Varianten veralten, der Lernstand bleibt.
 - **Duplikate** filtert Inhalte gleicher Vorderseite (Schreibung, Abstände egal), gruppiert; überzählig sind je Gruppe alle außer dem meistgelernten, sonst ältesten. Braucht alle Karten lokal.
-- **Tags verwalten** wirkt kontoweit auf einen oder mehrere gewählte Tags samt Untertags: umbenennen (ein vorhandener Name führt zusammen), mehrere zusammenführen, löschen oder ihre Karten anzeigen. Jede Änderung ist eine Massenaktion und lässt sich zurücknehmen. Tags existieren nur an Inhalten; ungenutzte gibt es nicht.
+- **Tags verwalten** wirkt kontoweit auf einen oder mehrere gewählte Tags samt Untertags: umbenennen (ein vorhandener Name führt zusammen), mehrere zusammenführen, löschen oder ihre Karten im ganzen Konto anzeigen. Jede Änderung ist eine Massenaktion und lässt sich zurücknehmen. Tags existieren nur an Inhalten; ungenutzte gibt es nicht.
 
 ### Gezielt lernen und üben
 

@@ -14,10 +14,10 @@ import { useWorkspaceValue } from "../../useWorkspaceStore.ts";
 import { ActionDialog, EmptyState } from "../../ui/coreUi.tsx";
 import { DialogFrame } from "../../ui/DialogFrame.tsx";
 import { useToast } from "../../ui/feedbackUi.tsx";
-import { cardSearchTerms, findsOnlyDuplicates, parseCardSearchQuery, unsupportedCardSearchTerms, withCardSearchDeck, withCardSearchTermState } from "#core/cardSearchQuery.ts";
+import { cardSearchTerms, findsOnlyDuplicates, parseCardSearchQuery, unsupportedCardSearchTerms, withCardSearchDeck } from "#core/cardSearchQuery.ts";
 import { AdvancedCardSearch } from "../cardSearch/AdvancedCardSearch.tsx";
 import { cardFilterShellAction, CardSearchBar } from "../cardSearch/CardSearchBar.tsx";
-import { createCardSearchMenu, tagSearchTerm } from "../cardSearch/cardSearchMenu.ts";
+import { anyTagQuery, createCardSearchMenu, tagSearchTerm } from "../cardSearch/cardSearchMenu.ts";
 import { HIT_LIST_KEY, useCardSearch } from "./useCardSearch.ts";
 import { CardHitTable, MatchingDecks } from "./CardHitTable.tsx";
 import { CardSelectionBar } from "./CardSelectionBar.tsx";
@@ -38,6 +38,7 @@ type CardLibraryProps = Omit<DecksScreenProps,
   /** Decks in scope: every deck, or the tree of the open deck content. */
   libraryDecks: Deck[];
   requestLeave: (run: () => void) => void;
+  onSearchAllCards: (query: string) => unknown;
   /** False while another content tab is open; only a card dialog may show then. */
   shown: boolean;
 };
@@ -46,7 +47,7 @@ export function CardLibrary({
   decks,
   libraryDecks,
   shown,
-  contentDeckId = null, contentPanelId,
+  contentDeckId = null, contentPanelId, onSearchAllCards,
   cardQuery = "",
   now,
   dayStartHour,
@@ -465,8 +466,7 @@ export function CardLibrary({
               return ran;
             }}
             onShowCards={(tags) => {
-              const terms = tags.map(tagSearchTerm);
-              changeQuery(terms.reduce((next, term) => withCardSearchTermState(next, term, "in", terms), ""));
+              (contentDeckId ? onSearchAllCards : changeQuery)(anyTagQuery(tags));
               setTagManagerOpen(false); setAdvancedSearchOpen(false);
             }}
             onClose={() => setTagManagerOpen(false)}

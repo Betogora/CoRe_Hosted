@@ -355,3 +355,18 @@ test("Tags verwalten: suchen, umbenennen, mehrere zusammenführen, löschen und 
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId("card-search-chips").last()).toContainText("Unsicher");
 });
+
+test("Tags verwalten in einem Stapel: „Karten anzeigen“ sucht im ganzen Konto", async ({ page }) => {
+  await page.goto("/docs/ui-elements.html?preview=deck-content");
+  await page.getByRole("tab", { name: "Karten", exact: true }).click();
+  await page.getByRole("button", { name: /^Erweiterte Suche/ }).last().click();
+  await page.getByRole("navigation", { name: "Filterkategorien" }).getByRole("button", { name: /^Tags/ }).click();
+  await page.getByRole("button", { name: "Tags verwalten", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Tags verwalten" });
+  await dialog.locator('[data-tag="Unsicher"] label').click();
+  await dialog.getByRole("button", { name: "Karten anzeigen", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Karten", exact: true })).toHaveCount(0);
+  await expect(page.getByPlaceholder("In Stapeln, Karten und Tags suchen")).toBeVisible();
+  await expect(page.getByTestId("card-search-chips").last()).toContainText("Unsicher");
+});
