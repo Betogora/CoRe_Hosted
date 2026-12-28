@@ -446,10 +446,10 @@ test("auf dem Telefon schließt Zurück zuerst das Unterstapel-Blatt und führt 
   await toggle.click();
   await sheet.getByRole("button", { name: "Stapeloptionen für Welt-Hauptstädte / Europa", exact: true }).click();
   await page.getByTestId(`deck-options-menu-${DECK_IDS.europe}`).getByRole("button", { name: "Einstellungen" }).click();
-  await expect(page.getByTestId(`deck-settings-${DECK_IDS.europe}`)).toBeVisible();
+  await expect(deckSettingsDialog(page).getByTestId("deck-settings-title-name")).toHaveText("Europa");
   await expect(sheet).toHaveCount(0);
   await page.goBack();
-  await expect(page.getByTestId(`deck-settings-${DECK_IDS.europe}`)).toHaveCount(0);
+  await expect(deckSettingsDialog(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/lernen/);
 
   await toggle.click();
