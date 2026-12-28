@@ -1,11 +1,12 @@
 import React from "react";
-import { Check, Pin, PinOff, Play, Plus } from "lucide-react";
+import { Check, Pin, PinOff, Plus } from "lucide-react";
 import type { DeckLibraryRow } from "#core/libraryModel.ts";
 import type { Deck } from "#core/coreTypes.ts";
 import { DASHBOARD_PIN_LIMIT, fillDashboardDecks, leastFrequentPin } from "#core/uiPreferences.ts";
 import { CrossLinkButton, IconButton } from "../ui/actionUi.tsx";
 import { ActionDialog, SoftPanel } from "../ui/coreUi.tsx";
 import { DeckAppearanceIcon } from "../ui/deckAppearance.tsx";
+import { DeckPlayButton } from "../ui/deckStatus.tsx";
 import { CoreRadio } from "../ui/formControls.tsx";
 import { LEARNING_STATUS_UI } from "../ui/learningStatusUi.ts";
 import { SectionHeader } from "../ui/SectionHeader.tsx";
@@ -88,9 +89,7 @@ export function PinnedDecksWidget({ rows, decks, pinnedDeckIds, frequentDeckIds,
             </div>
           </div>
           <div className="flex items-center gap-1">
-            {startable ? <button type="button" className="core-action-primary core-play-button core-play-button-soft" aria-label={`${row.path} lernen`} onClick={() => onStudy(row)}>
-              <Play size={16} fill="currentColor" aria-hidden="true" />
-            </button> : null}
+            {startable ? <DeckPlayButton path={row.path} onStudy={() => onStudy(row)} /> : null}
             {isPinned
               ? <IconButton icon={PinOff} variant="ghost" label={`${row.path} lösen`} onClick={(event) => { unpinButton.current = event.currentTarget; setUnpinning(row); }} />
               : <IconButton icon={Pin} variant="ghost" label={`${row.path} anpinnen`} onClick={() => pin(id)} />}

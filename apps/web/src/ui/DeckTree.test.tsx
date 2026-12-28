@@ -68,6 +68,16 @@ test("deck tree rows offer `Karten lernen` only for decks with work today", () =
   assert.match(markup, /aria-label="Welt-Hauptstädte lernen"[^>]*class="core-action-primary [^>]*>.*?>Karten lernen<\/span><\/button>/);
 });
 
+test("deck tree rows of a finished deck say `Erledigt` in place of the study button", () => {
+  const doneRows = rows.map((row) => ({ ...row, summary: { ...row.summary, totalCards: 20 } }));
+  const markup = renderToStaticMarkup(
+    <DeckTree rows={doneRows} mode="learn" onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
+  );
+
+  assert.equal((markup.match(/class="core-deck-status core-deck-study-button" data-done="true">.*?Erledigt<\/span>/g) ?? []).length, 2);
+  assert.doesNotMatch(markup, /Karten lernen/);
+});
+
 test("deck tree places caller content below the collection and omits an empty row frame", () => {
   const content = <form data-testid="panel-content"><input aria-label="Stapelname" /></form>;
   const populated = renderToStaticMarkup(
@@ -140,24 +150,23 @@ test("deck tree groups every main deck with its subdecks without a tinted surfac
   assert.doesNotMatch(markup, /Hauptstapel<|Unterstapel<\/span>/);
 });
 
-test("deck tree tiles show main decks as tiles with study and options beside the counts", () => {
+test("deck tree tiles show main decks and keep their subdecks in a closed sheet", () => {
   const tileRows = createDeckLibraryModel([
     ...decks,
     createCoreDeck({ id: "leaf-root", name: "Einzelstapel", hierarchyPath: ["Einzelstapel"], source: "manual", cards: [] }),
   ]).rows;
   const markup = renderToStaticMarkup(
-    <DeckTree rows={tileRows} mode="learn" view="tiles" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
+    <DeckTree rows={tileRows} mode="learn" view="tiles" onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
   );
 
   assert.match(markup, /data-deck-view="tiles"/);
-  assert.match(markup, /data-testid="learn-deck-tiles"/);
   assert.ok(markup.indexOf('data-testid="learn-deck-tiles"') < markup.indexOf('data-testid="learn-deck-row-root"'));
-  assert.match(markup, /aria-label="Unterstapel von Bereich öffnen"/);
-  assert.match(markup, /aria-label="Stapel Einzelstapel öffnen"/);
-  assert.match(markup, /aria-label="Bereich lernen"/);
+  assert.match(markup, /aria-label="Inhalte von Bereich öffnen"/);
+  assert.match(markup, /aria-expanded="false"[^>]*aria-label="1 Unterstapel von Bereich anzeigen"/);
+  assert.match(markup, /aria-label="Inhalte von Einzelstapel öffnen"/);
+  assert.doesNotMatch(markup, /Unterstapel von Einzelstapel/);
   assert.match(markup, /Stapeloptionen für Bereich/);
-  for (const label of ["Neu", "Offen", "Fällig"]) assert.match(markup, new RegExp(`<dt class="(?![^"]*sr-only)[^"]*">${label}</dt>`));
-  assert.doesNotMatch(markup, /learn-deck-row-child|deck-summary-header|learn-deck-folder-panel/);
+  assert.doesNotMatch(markup, /learn-deck-row-child|deck-summary-header/);
 });
 
 test("deck tree content mode shows one branch with its opened deck as group head", () => {

@@ -380,6 +380,13 @@ test("active deck header and rows fit every target width and toggle reliably on 
         collapseSurfaceIconGap: rootParentIconRect.left - collapseSurfaceLeft - collapseSurfaceWidth,
         collapseChevronCenterOffset: collapseChevronRect.left + collapseChevronRect.width / 2 - collapseSurfaceLeft - collapseSurfaceWidth / 2,
         rootIconOffset: rootParentIconRect.x - rootLeafIconRect.x,
+        studyPills: deckRows.flatMap((row) => {
+          const pill = row.querySelector<HTMLElement>("button.core-deck-study-button");
+          if (!pill) return [];
+          const pillRect = pill.getBoundingClientRect();
+          const lastCount = row.querySelector<HTMLElement>("[data-deck-count='due']")!.getBoundingClientRect();
+          return [{ label: pill.innerText.trim(), clear: lastCount.right <= pillRect.left + 1 && pillRect.right <= window.innerWidth }];
+        }),
         nameWrapping,
         statusGapSpread: gapSpread(rowStatusCenters),
         headerStatusGapSpread: gapSpread(headerStatusCenters),
@@ -408,6 +415,8 @@ test("active deck header and rows fit every target width and toggle reliably on 
     expect(layout.collapseSurfaceIconGap).toBeGreaterThanOrEqual(2);
     expect(layout.collapseChevronCenterOffset).toBeCloseTo(0, 0);
     expect(layout.rootIconOffset).toBeCloseTo(0, 0);
+    expect(layout.studyPills.length).toBeGreaterThan(0);
+    for (const pill of layout.studyPills) expect(pill, `${width} px`).toEqual({ label: "Karten lernen", clear: true });
     if (layout.nameWrapping.some(Boolean) && layout.nameWrapping.some((wraps) => !wraps)) mixedNameWrappingSeen = true;
     expect(layout.nameWidth).toBeGreaterThan(0);
     if (width >= 700) expect(layout.nameWidth).toBeGreaterThanOrEqual(layout.iconWidth);
@@ -419,6 +428,37 @@ test("active deck header and rows fit every target width and toggle reliably on 
   await expect(europeRow).toBeHidden();
   await rootRow.getByRole("button", { name: "Unterstapel von Welt-Hauptstädte anzeigen" }).click();
   await expect(europeRow).toBeVisible();
+});
+
+test("auf dem Telefon schließt Zurück zuerst das Unterstapel-Blatt und führt nach einem Stapel wieder nach Lernen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await resetToFreshLocalState(page, { path: "/lernen" });
+  await page.getByRole("button", { name: "Als Kacheln anzeigen", exact: true }).click();
+  const toggle = page.getByRole("button", { name: /Unterstapel von Welt-Hauptstädte anzeigen$/ });
+  const sheet = page.getByRole("dialog", { name: "Unterstapel von Welt-Hauptstädte", exact: true });
+  await toggle.click();
+  await expect(sheet).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/lernen/);
+  await expect(toggle).toBeFocused();
+
+  await toggle.click();
+  await sheet.getByRole("button", { name: "Stapeloptionen für Welt-Hauptstädte / Europa", exact: true }).click();
+  await page.getByTestId(`deck-options-menu-${DECK_IDS.europe}`).getByRole("button", { name: "Einstellungen" }).click();
+  await expect(page.getByTestId(`deck-settings-${DECK_IDS.europe}`)).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByTestId(`deck-settings-${DECK_IDS.europe}`)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/lernen/);
+
+  await toggle.click();
+  await sheet.getByRole("button", { name: "Inhalte von Welt-Hauptstädte / Europa öffnen", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`deck=${DECK_IDS.europe}&content=1`));
+  await expect(sheet).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/lernen/);
+  await expect(toggle).toBeVisible();
 });
 
 test("learning rows activate directly while expand and settings remain independent", async ({ page }) => {
