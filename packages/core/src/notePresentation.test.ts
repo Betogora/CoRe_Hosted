@@ -1319,6 +1319,16 @@ test("Ein nur vorgeladenes Bild bleibt vorn weg, wenn die Vorlage dort auf die R
   assert.match(bodyOf(await renderLayout(drawn, ['<img src="frage.png">'], "question", options)), /frage\.png/);
 });
 
+test("Tabellen bekommen Kopf und Zahlenspalten von CoRe, im Autorenlayout bleiben sie unberührt", async () => {
+  const sheet = '<table><tr><th>Einheit</th><th>Sekunden</th></tr><tr><td>Minute</td><td>60</td></tr><tr><td>Stunde</td><td style="border:1px solid red">3600</td></tr></table>';
+  const core = await render(content({ kind: "cloze" }, [field("Text", "prompt", `{{c1::Zeit}} ${sheet}`)]), "question", "cloze:1");
+  assert.match(core.srcdoc, /<th class="core-table-head core-table-number">Sekunden<\/th>/);
+  assert.match(core.srcdoc, /<td class="core-table-number" style="border:1px solid red">3600<\/td>/);
+  const original = await renderLayout(layoutSource(POKEMON_NAMES, "{{Name}}", "{{FrontSide}}", { css: POKEMON_CSS }), [sheet, "129", ""], "question");
+  assert.equal(original.layout, "original");
+  assert.ok(original.srcdoc.includes("<th>Sekunden</th>") && !original.srcdoc.includes("core-table"));
+});
+
 test("Im Review folgen Fensterhöhen dem Fenster, nicht dem Rahmen, der so hoch wie sein Inhalt ist", async () => {
   const css = '.x{color:red}/* don\'t */img{/* Author\'s */max-height:60vh}@media (min-height:50vh){.y{margin:-1.5vmin 0}}html{height:100vh;min-height:calc(100dvh - 30px)}.z-10vh::after{content:"10vh"}.b{background:url(x/50vh.png)}.i\uE0000\uE000{color:red}';
   const render = async (surface: "review" | "preview") => (await renderLayout(layoutSource(POKEMON_NAMES, '<div class="x" style="height:40vh">{{Nummer}}</div><code>style="height:50vh"</code>', "{{FrontSide}}", { css }), ["", "129", ""], "question", { surface })).srcdoc;

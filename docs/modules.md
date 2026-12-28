@@ -66,7 +66,7 @@ Befehlsmodule laufen ohne React; `workspace.ts` erzeugt sie je Arbeitsbereich au
 | `statisticsModel.ts`, `studyHeatmapModel.ts` | Statistikreihen, Tageszähler, Streak, Kalender |
 | `creationWorkflow.ts`, `creationBatch.ts`, `manualCreationDraft.ts` | manuelle Erstellung mit Bildverdeckung, Medienvorbereitung und Entwurf im Tab |
 | `notePresentation.ts`, `mathJaxFormula.ts`, `presentationFrame.ts`, `originalLayout.ts`, `htmlSafety.ts` | Kartenrenderer, Formelreserve, CSP-Rahmen, Regel des Originallayouts, Sanitizer |
-| `cardTypography.ts`, `cardColors.ts`, `cardControls.ts`, `deckOptions.ts`, `occlusionMarkup.ts` | Anpassung importierter Karten an CoRe: Schrift und Abstände, lesbare Farben, Bedienelemente und Antwortknöpfe der Scripts; Masken der Bildverdeckung |
+| `cardTypography.ts`, `cardTables.ts`, `cardColors.ts`, `cardControls.ts`, `deckOptions.ts`, `occlusionMarkup.ts` | Anpassung importierter Karten an CoRe: Schrift und Abstände, Tabellen, lesbare Farben, Bedienelemente und Antwortknöpfe der Scripts; Masken der Bildverdeckung |
 | `cardScripts.ts`, `cardScriptWorker.ts`, `cardScriptEngine.ts`, `cardScriptProtocol.ts`, `packages/core/engine/` | Scripts importierter Karten: Client, Worker, Interpreter, Vertrag und Quellen des Interpreters |
 | `apkgImport.ts`, `apkgNoteTranslation.ts`, `importRetranslation.ts`, `apkgImportReport.ts` | APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung, Texte des Importberichts |
 | `apkgImportInternal.ts`, `apkgImportGraph.ts`, `apkgTranslation.ts` | Paket öffnen, Blöcke auf Threads verteilen und gepackt halten; privat hinter `apkgImport.ts` |

@@ -4,6 +4,7 @@ import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
 import { authorHeadings, compileSafeTemplate, LEFT_OUT_MARK, rubyText, fieldUses, hiddenByScripts, scriptFieldUses, visibleField, visibleTemplate, withoutRemains, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
 import { cssMediaNames, hasNightSurfaces, hasOwnCloze, hasOwnDesign, needsScript, packagedScriptFiles, pictureBlur, readsTemplate, showsOwnTemplate, showsTemplateTexts } from "./originalLayout.ts";
 import { deckOptionsCss } from "./deckOptions.ts";
+import { CORE_TABLE_CSS, markTables } from "./cardTables.ts";
 import { arrangeScriptedGaps, arrangeTemplateTexts, ASKED_MARK, coreCardCss, coreInlineStyles, CORE_LAYOUT_TYPOGRAPHY, FIELD_MARK, markAsked, markFigures } from "./cardTypography.ts";
 import { OCCLUSION_CSS, occlusionHtml } from "./occlusionMarkup.ts";
 import { mathText, sanitizeLayoutHtml, sanitizeNoteHtml, linkAddresses, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeScriptedHtml, withoutKatexLayout } from "./htmlSafety.ts";
@@ -463,8 +464,6 @@ const NOTE_CARD_CSS = `
   .core-source-link svg{flex-shrink:0;color:var(--core-text-muted)}
   .core-source-link:hover{background:var(--core-surface-muted)}
   ${OCCLUSION_CSS}
-  table{display:block;max-width:100%;margin:.75rem 0;overflow-x:auto;border-collapse:collapse;overflow-wrap:normal}
-  td,th{padding:.375rem .625rem;border:1px solid var(--core-border);text-align:left;vertical-align:top}
   audio{display:block;width:100%;max-width:28rem;margin:.75rem 0}
   .core-template-image{max-height:2.25rem}
   ${CORE_LAYOUT_TYPOGRAPHY}
@@ -1297,9 +1296,11 @@ async function renderCardWith({ note, card, side, surface, theme, mathCss = "", 
   const belowText = side === "question" || replacesFront ? "" : notePlainText(below);
   const body = side === "question" ? question : replacesFront ? own ? answer : question + supplements(supplementFields())
     : `${surface === "review" ? "" : showsContent(below, belowText) ? `<div class="core-asked">${question}</div>` : question}${showsContent(below, belowText) ? `<hr class="core-card-answer-separator"/>${below}` : ""}`;
-  const veiled = veilPictures(markFigures(body), noteBlur(note, noteTypeSource));
+  const figures = markFigures(body);
+  const hasTable = figures.includes("<table");
+  const veiled = veilPictures(hasTable ? markTables(figures) : figures, noteBlur(note, noteTypeSource));
   return {
-    srcdoc: buildSrcdoc(veiled.html, `${veiled.css}${themeVariables(theme)}${NOTE_CARD_CSS}${theme.mode === "dark" ? DARK_LATEX_CSS : ""}${surface === "review" ? REVIEW_ANSWER_CSS : ""}${mathCss}`, theme.mode, surface === "review"),
+    srcdoc: buildSrcdoc(veiled.html, `${veiled.css}${themeVariables(theme)}${NOTE_CARD_CSS}${hasTable ? CORE_TABLE_CSS : ""}${theme.mode === "dark" ? DARK_LATEX_CSS : ""}${surface === "review" ? REVIEW_ANSWER_CSS : ""}${mathCss}`, theme.mode, surface === "review"),
     accessibleText: alone ? belowText : notePlainText(body),
     mediaReferences: noteContentMediaRefs(content),
     interactions: [...interactions],

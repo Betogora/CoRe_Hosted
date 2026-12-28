@@ -267,7 +267,7 @@ const GAP = '<span class="core-gap"> </span>';
 /** Takes the place of a field value while the texts of a template are looked at. */
 export const FIELD_MARK = "\uE003";
 const BLOCK = "address|article|aside|blockquote|center|dd|details|div|dl|dt|fieldset|figure|footer|h[1-6]|header|hr|li|main|ol|p|pre|section|summary|table|tbody|td|tfoot|th|thead|tr|ul";
-const withClass = (attributes: string, name: string) => /\sclass="/i.test(attributes) ? attributes.replace(/(\sclass="[^"]*)"/i, `$1 ${name}"`) : ` class="${name}"${attributes}`;
+export const withClass = (attributes: string, name: string) => /\sclass="/i.test(attributes) ? attributes.replace(/(\sclass="[^"]*)"/i, `$1 ${name}"`) : ` class="${name}"${attributes}`;
 const LINE_START = new RegExp(`(?:^|<br\\b[^<>]*>|<\\/?(?:${BLOCK.replace("|li", "").replace("|summary", "").replace("|td", "").replace("|th|", "|")})\\b[^<>]*>|<span class="core-gap"> <\\/span>)(?:\\s|&nbsp;)*$`, "i");
 const LINE_END = new RegExp(`^(?:\\s|&nbsp;)*(?:$|<br\\b|<\\/?(?:${BLOCK})\\b)`, "i");
 /** The start of the texts or of an element with a look of its own; behind a plain `<div>` text may stand right above. */
