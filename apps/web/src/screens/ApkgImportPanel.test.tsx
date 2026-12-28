@@ -34,7 +34,7 @@ function previewSession(preview: ApkgImportPreview, overrides: Partial<ApkgImpor
   return {
     ...createEmptyApkgImportSession(),
     selectedFile: file,
-    job: { fileName: preview.fileName, fileSize: preview.fileSize, status: "preview", warnings: preview.report.warnings, errors: [] },
+    job: { fileName: preview.fileName, fileSize: preview.fileSize, status: "preview", warnings: [], errors: [] },
     preview,
     ...overrides,
   };
@@ -54,14 +54,18 @@ test("die Übernahme zeigt einen Balken ohne interne Schritte", async () => {
   assert.doesNotMatch(markup, /Importstatus|Cloud|Medien werden synchronisiert/);
 });
 
-test("die Vorschau zeigt Kennzahlen und eine blätterbare Beispielkarte, aber keine Notiztypliste", async () => {
+test("die Vorschau zeigt eine Zahlenzeile, eine blätterbare Beispielkarte mit ihrem Notiztyp und die übrigen zugeklappt", async () => {
   const preview = await fixturePreview("matrix/standard-latest.apkg");
   const markup = renderPanel(previewSession(preview));
 
   assert.match(markup, />Matrix Standard</);
   assert.match(markup, />Import übernehmen</);
-  assert.deepEqual([...markup.matchAll(/core-metric-row-label">(?:<span[^>]*><\/span>)?([^<]+)</g)].map(([, label]) => label), ["Karten", "Stapel", "Medien", "Medien fehlen"]);
-  assert.doesNotMatch(markup, /Notiztypen|Basic \(and reversed card\)|Originalkarte|apkg-fallback-notes/);
+  const { imported, notetypes } = preview.report;
+  assert.match(markup, new RegExp(`data-testid="apkg-metrics">${imported.cards} Karten, ${imported.decks} Stapel, keine Medien<`));
+  const shown = notetypes.find((notetype) => notetype.ankiNotetypeId === preview.samples[0].noteTypeSource!.ankiNotetypeId)!;
+  assert.match(markup, new RegExp(`Notiztyp <span[^>]*>${shown.name}</span>`));
+  assert.match(markup, new RegExp(`<details class="core-disclosure[^"]*"><summary[^>]*>[\\s\\S]*?Alle ${notetypes.length} Notiztypen</summary>`));
+  assert.doesNotMatch(markup, /Originalkarte|apkg-notices|Nur beim Bearbeiten sichtbar/);
   assert.match(markup, /<h3 id="[^"]+" class="core-heading-2 text-core-text">Vorschau<\/h3>/);
   assert.match(markup, /aria-label="Vorige Karte"[^>]*disabled=""|disabled=""[^>]*aria-label="Vorige Karte"/);
   assert.match(markup, />1 von 3</);
@@ -85,13 +89,27 @@ test("die Vorschau zeigt CoRe-Schalter und Umfang immer; ein Reimport beginnt mi
   assert.match(switchOf(renderPanel(previewSession(preview, { coreMode: "on" }), { decks: [existing] })), /checked=""/, "die eigene Wahl geht vor");
 });
 
-test("fehlende Medien stehen als Kennzahl und einmal als Hinweis da, übrige Warnungen zugeklappt", async () => {
+test("fehlende Medien stehen einmal als Hinweis mit ihrem Notiztyp da, übrige Warnungen zugeklappt", async () => {
   const preview = await fixturePreview("matrix/media-latest.apkg");
   const media = renderPanel(previewSession(preview));
   assert.match(media, /Im Paket fehlt 1 Datei\. Auf manchen Karten kann deshalb Bild oder Ton fehlen\./);
-  assert.doesNotMatch(media, /apkg-warnings-heading/);
-  const warned = renderPanel(previewSession({ ...preview, report: { ...preview.report, warnings: ["2 Karten wurden neu abgeleitet."] } }));
-  assert.match(warned, /<details><summary id="apkg-warnings-heading"[^>]*>[\s\S]*?1 Warnung[\s\S]*?<li>2 Karten wurden neu abgeleitet\.<\/li>/);
+  assert.equal((media.match(/Im Paket fehlt/g) ?? []).length, 1);
+  const affected = preview.report.notetypes.find((notetype) => notetype.missingMedia.length)!;
+  assert.ok(media.includes(`Betroffen: „${affected.name}“`));
+  assert.doesNotMatch(media, /1 Warnung/);
+  const warned = renderPanel(previewSession({ ...preview, report: { ...preview.report, warnings: [{ message: "2 Karten wurden neu abgeleitet.", notetypes: [] }] } }));
+  assert.match(warned, /<details(?![^>]* open)[^>]*><summary[^>]*>[\s\S]*?1 Warnung<\/summary>[\s\S]*?<li>2 Karten wurden neu abgeleitet\.<\/li>/);
+  assert.equal((warned.match(/core-status-warning/g) ?? []).length, 1, "ein Kasten für alle Hinweise");
+});
+
+test("viele betroffene Notiztypen stehen vollständig hinter ihrer Zahl", async () => {
+  const preview = await fixturePreview("matrix/media-latest.apkg");
+  const [notetype] = preview.report.notetypes;
+  const names = Array.from({ length: 12 }, (_, index) => `Medizin Examen Block ${index + 1}`);
+  const markup = renderPanel(previewSession({ ...preview, report: { ...preview.report, notetypes: names.map((name, index) => ({ ...notetype, ankiNotetypeId: `${index}`, name, missingMedia: ["fehlt.png"] })) } }));
+  const notice = /data-testid="apkg-notices">([\s\S]*?)<\/details>/.exec(markup)![1];
+  assert.match(notice, /<details(?![^>]* open)[^>]*>[\s\S]*?12 betroffene Notiztypen<\/summary>/);
+  assert.deepEqual([...notice.matchAll(/<li>([^<]+)<\/li>/g)].map(([, name]) => name), names);
 });
 
 test("Feldlisten-Rückfälle stehen als eine Summe über alle Notiztypen da", async () => {

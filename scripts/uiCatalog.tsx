@@ -25,10 +25,10 @@ const CARD_BLOCKS: { id: string; label: string; description: string; creation: s
   { id: "eintippen", label: "Antwort eintippen", description: "Die Antwort wird eingetippt und Zeichen für Zeichen mit der Rückseite verglichen.", creation: "Baustein Antwort eintippen.", demos: [{ case: "typed" }] },
   { id: "feldrollen", label: "Feldrollen", description: "Zusatzfrage, aufklappbarer Hinweis, Zusatz und Quelle nach der Antwort; Notizen erscheinen nur im Editor.", creation: "Bausteine Zusatzfrage, Hinweis, Zusatz und Quelle.", demos: [{ case: "roles" }] },
   { id: "lueckentext", label: "Lückentext", description: "Jede Lückengruppe ist eine eigene Karte; Lücken dürfen mehrere Nummern, Hinweise und Verschachtelung tragen.", creation: "Text markieren und in der Toolbar Lücke wählen.", demos: [{ manual: "cloze", title: "Eine Lücke" }, { case: "cloze" }, { case: "nested" }, { case: "cloze-math" }] },
-  { id: "auswahl", label: "Auswahl", description: "Single Choice, Multiple Choice und Kprim sind Antwortformate eines Inhalts mit genau einer Karte.", creation: "Fragentyp Single Choice oder Multiple Choice; Kprim entsteht aus Anki-Importen.", demos: [{ manual: "single-choice", title: "Single Choice" }, { manual: "multiple-choice", title: "Multiple Choice" }, { case: "kprim" }, { case: "choice-rich" }] },
+  { id: "auswahl", label: "Auswahl", description: "Single Choice, Multiple Choice und Kprim sind Antwortformate eines Inhalts mit genau einer Karte.", creation: "Fragentyp Single Choice oder Multiple Choice; Kprim entsteht aus Anki-Importen.", demos: [{ manual: "single-choice", title: "Single Choice" }, { manual: "multiple-choice", title: "Multiple Choice" }, { case: "kprim" }, { case: "choice-rich" }, { case: "choice-veiled" }] },
   { id: "bildverdeckung", label: "Bildverdeckung", description: "Masken verdecken Bereiche eines Bildes; jede Maskengruppe ist eine eigene Karte.", creation: "Erstellen: Fragentyp Bildverdeckung; Masken zeichnen und gruppieren.", demos: [{ case: "occlusion-all" }, { case: "occlusion-one" }] },
-  { id: "originallayout", label: "Originallayout", description: "Importierte Karten aus eigenen Stapeldesigns zeigen Template und CSS ihres Autors ohne Script; die Bedienung um die Karte bleibt CoRe. Beim Aufdecken wechselt die Karte auf ihre Rückseite.", creation: "Nur über den Anki-Import, automatisch je Vorlage; kein Schalter.", demos: [{ case: "original-layout" }] },
-  { id: "formeln-medien", label: "Formeln, Medien und Vorlesen", description: "Formeln, Tabellen, Audio, Video und System-Vorlesen funktionieren in jedem Baustein.", creation: "Formeln über Auswahl als Formel setzen; Medien über die Toolbar oder Einfügen.", demos: [{ case: "math" }, { case: "rich-media" }, { case: "speech" }] },
+  { id: "originallayout", label: "Originallayout", description: "Importierte Karten aus eigenen Stapeldesigns zeigen Template und CSS ihres Autors; Grundschrift, Abstände und zu schwache Kontraste gleicht CoRe an. Der Katalog führt keine Karten-Scripts aus. Beim Aufdecken wechselt die Karte auf ihre Rückseite.", creation: "Nur über den Anki-Import, automatisch je Vorlage; kein Schalter.", demos: [{ case: "original-layout" }, { case: "original-readable" }] },
+  { id: "formeln-medien", label: "Formeln, Medien und Vorlesen", description: "Formeln, Tabellen, Audio, Video und System-Vorlesen funktionieren in jedem Baustein.", creation: "Formeln über Auswahl als Formel setzen; Medien über die Toolbar oder Einfügen.", demos: [{ case: "math" }, { case: "rich-media" }, { case: "sounds" }, { case: "speech" }] },
 ];
 
 export const CATALOG_SECTIONS: { id: CatalogSectionId; nav: string; title: string }[] = [
@@ -48,7 +48,7 @@ const PALETTE = data.tokens.filter((token) => token.name.startsWith("--core-bran
 const CARD_GROUPS = DEMO_GROUPS.filter((group) => group.section === "karten");
 
 function Usage({ count, files }: { count: number; files: string[] }) {
-  return <Disclosure summary={`${count} Verwendung${count === 1 ? "" : "en"} · ${files.length} Datei${files.length === 1 ? "" : "en"}`}><ul>{files.map((file) => <li key={file}><code>{file}</code></li>)}</ul></Disclosure>;
+  return <Disclosure summary={`${count} Verwendung${count === 1 ? "" : "en"} · ${files.length} Datei${files.length === 1 ? "" : "en"}`}><ul className="list-disc pl-5">{files.map((file) => <li key={file}><code>{file}</code></li>)}</ul></Disclosure>;
 }
 
 function TypeSpecimen({ name }: { name: string }) {

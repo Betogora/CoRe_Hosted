@@ -1,3 +1,4 @@
+import React from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { evaluateNoteChoice } from "#core/notePresentation.ts";
 import { CoreVerdictControl } from "./coreUi.tsx";
@@ -24,7 +25,9 @@ export function ChoiceOptionList({ mode, options, answers, revealed, onAnswersCh
   onAnswersChange?: (answers: Record<string, boolean>) => void;
 }) {
   const results = evaluateNoteChoice({ mode, options }, answers);
-  return <div className="grid gap-2" role="group" aria-label="Antwortoptionen">
+  const id = React.useId();
+  const anyAnswer = results.some((result) => result.selected !== null);
+  return <div className="core-choice-list" role="group" aria-label="Antwortoptionen">
     {options.map((option, index) => {
       const result = results[index];
       const isSelected = answers[option.id] === true;
@@ -33,18 +36,25 @@ export function ChoiceOptionList({ mode, options, answers, revealed, onAnswersCh
         : mode === "kprim" ? (result.selected === null ? "idle" : result.correct ? "correct" : "wrong")
           : option.correct ? (isSelected ? "correct" : "missed") : isSelected ? "wrong" : "muted";
       const StateIcon = tone === "correct" || tone === "missed" ? CheckCircle2 : tone === "wrong" ? XCircle : null;
-      const stateIcon = StateIcon ? <StateIcon className="core-mcq-state-icon" size={20} aria-hidden="true" /> : null;
+      const stateIcon = StateIcon ? <StateIcon className="core-mcq-state-icon" data-chosen={tone !== "missed"} aria-hidden="true" /> : null;
       const badge = <span aria-hidden="true" className="core-mcq-letter">{letter}</span>;
       const text = option.html === undefined
-        ? <div className="min-w-0 flex-1 [overflow-wrap:anywhere] core-body text-inherit">{option.label}</div>
-        : <div className="card-html min-w-0 flex-1 overflow-x-auto core-body text-inherit" dangerouslySetInnerHTML={{ __html: option.html }} />;
+        ? <div className="core-choice-text">{option.label}</div>
+        : <div className="card-html core-choice-text" dangerouslySetInnerHTML={{ __html: option.html }} />;
       const feedback = tone === "correct" ? "core-mcq-option-correct" : tone === "wrong" ? "core-mcq-option-wrong" : "";
-      if (mode === "kprim") return <div key={option.id} data-tone={tone} className={`core-kprim-option grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${feedback}`}>
-        <div className="flex min-w-0 items-center gap-3">{badge}{text}</div>
-        <div className="grid justify-items-start gap-2 sm:justify-items-end">
-          <CoreVerdictControl label={`Aussage ${letter}`} disabled={revealed} value={result.selected} onValueChange={(value) => onAnswersChange?.({ ...answers, [option.id]: value })} />
-          {revealed ? <p className="flex items-center gap-1.5 core-caption font-semibold text-core-text">{stateIcon}Lösung: {option.correct ? "richtig" : "falsch"}</p> : null}
+      if (mode === "kprim") return <div key={option.id} data-tone={tone} className={`core-kprim-option ${feedback}`}>
+        <div className="core-kprim-statement">
+          {badge}
+          <div className="grid min-w-0 flex-1 gap-1">
+            <div id={`${id}-${index}`} className="flex min-w-0">{text}</div>
+            {revealed ? <p className="core-kprim-solution">
+              {stateIcon}
+              {result.selected !== null ? <span className="sr-only">{result.correct ? "Richtig beurteilt" : "Falsch beurteilt"}</span> : anyAnswer ? <span className="text-core-muted">Nicht beantwortet</span> : null}
+              <span>Lösung: {option.correct ? "richtig" : "falsch"}</span>
+            </p> : null}
+          </div>
         </div>
+        <CoreVerdictControl label={`Aussage ${letter}`} describedBy={`${id}-${index}`} disabled={revealed} value={result.selected} onValueChange={(value) => onAnswersChange?.({ ...answers, [option.id]: value })} />
       </div>;
       const indicator = stateIcon ?? <span aria-hidden="true" className="core-mcq-indicator" data-shape={mode === "single" ? "dot" : "box"}>
         {mode === "single" ? null : <svg viewBox="0 0 17 18"><polyline points="1 9 7 14 15 4" /></svg>}

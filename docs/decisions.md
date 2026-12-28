@@ -72,7 +72,9 @@ Tags dürfen weder Inhaltsänderungen vortäuschen noch beim Reimport verloren g
 
 ## ADR-047 — Originallayout importierter Karten
 
-Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Vorlagen mit Scripts folgen ADR-064. Die [Darstellungsregeln](specs/kartenmodell.md#kartendarstellung) gelten geräteübergreifend.
+Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Vorlagen mit Scripts folgen ADR-064.
+
+Unverändert wirken viele Vorlagen fremd und sind klein oder kontrastarm; ganz im CoRe-Design verlieren sie, was ihr Autor damit zeigt. CoRe mischt deshalb automatisch: Alltagsschriften, Größen, Abstände, Bedienelemente und zu schwache Kontraste folgen CoRe. Was der Autor sichtbar gewählt hat (Farbtöne, Kästen, besondere Schriften, Reihenfolge, Hervorhebungen), bleibt, ebenso jede Funktion; im Zweifel ändert CoRe nichts. Text, den der Autor versteckt, bleibt versteckt. Es gibt keinen Umschalter und keine Regel nach Stapelnamen. Die [Darstellungsregeln](specs/kartenmodell.md#kartendarstellung) gelten geräteübergreifend.
 
 ## ADR-048 — Kartensuche lokal über den vollständigen Katalog
 
@@ -198,7 +200,7 @@ Offen bleibt das Vertrauen in die WebAssembly-Sandbox des Browsers. Ein Fehler i
 Entscheidung des Nutzers vom 25.12.2026 zu importierten Karten.
 
 - **Webinhalte werden Links.** Ein eingebetteter Rahmen lädt von selbst und erfährt, wer wann welche Karte lernt; ihn wegzulassen verschweigt Lerninhalt. `embeddedPages.ts` setzt deshalb an seine Stelle einen Link, ohne Vorschaubild und ohne Anfrage. Die Bereinigung wandelt um, damit Import, Editor und Anzeige dasselbe zeigen. Als Text eingefügter Einbettungscode wird nur bei YouTube ein Link: Anderer Code kann das sein, was die Karte lehrt. Ein Karten-Script findet den Rahmen noch vor, denn einen Link an seiner Stelle könnte es still übergehen; ersetzt wird erst danach. Greift es in die Seite hinein, wartet es auf Nachrichten oder ändert es die Adresse, endet der Lauf. Ein Rahmen, den die Karte verbirgt, ergibt keinen Link; auf seine Nachrichten zu warten beendet den Lauf ebenso, denn auch er kann Inhalt liefern.
-- **Warnbilder bleiben bis zum Antippen unscharf**, wenn die Vorlage `.blur` wirklich als Unschärfe eines Bilds definiert. Die Klasse allein genügt nicht, weil sie anderswo etwas anderes heißt. Im Karten-HTML steht nur, dass das Bild verhüllt ist; ob es offen ist, weiß allein `CardPresentationSurface`, für diese eine Anzeige.
+- **Warnbilder bleiben bis zum Antippen unscharf**, wenn die Vorlage `.blur` wirklich als Unschärfe eines Bilds definiert. Die Klasse allein genügt nicht, weil sie anderswo etwas anderes heißt; nur wenn die Vorlage nicht zu lesen ist, bleibt das Bild vorsorglich unscharf. Im Karten-HTML steht nur, dass das Bild verhüllt ist; ob es offen ist, weiß allein der Host (`CardPresentationSurface`, für Antwortoptionen `NoteCardContent`), für diese eine Anzeige.
 - **Überschriften des Autors** ersetzen im CoRe-Design den Feldnamen. Die Vorlage beschriftet Felder für Menschen, der Feldname ist oft ein Kürzel.
 - **Countdowns entfallen** ohne leere Stelle; CoRe hat keine Zeitvorgabe je Karte.
 

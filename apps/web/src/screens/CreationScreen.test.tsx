@@ -50,7 +50,7 @@ test("„Jetzt lernen“ wartet nach dem Import auf die ersten zehn Varianten, �
   assert.equal(render({ total: null, ready: 0, finished: false }).waits, true, "solange die Karten geprüft werden");
   const running = render({ total: 48, ready: 9, finished: false });
   assert.equal(running.waits, true);
-  assert.match(running.markup, /Varianten werden vorbereitet: 9 von 48/);
+  assert.match(running.markup, /Varianten werden vorbereitet: 9\u00a0von\u00a048/);
   assert.equal(render({ total: 48, ready: 10, finished: false }).waits, false);
   assert.equal(render({ total: 3, ready: 2, finished: false }).waits, true);
   assert.equal(render({ total: 3, ready: 3, finished: false }).waits, false);

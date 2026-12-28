@@ -45,6 +45,8 @@ export function HitPractice({ bodies, mediaStore, onClose }: HitPracticeProps) {
 
   React.useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      const dialog = event.target instanceof Element && event.target.closest('[role="dialog"]');
+      if (event.defaultPrevented || (dialog && dialog !== rootRef.current)) return;
       if (event.key === "Escape") {
         event.preventDefault();
         onClose();

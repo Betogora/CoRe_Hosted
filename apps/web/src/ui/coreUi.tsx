@@ -295,7 +295,18 @@ export function CoreTriStateControl({ label, description, value, onValueChange }
     { value: "", label: `${label}: nicht filtern`, icon: Circle, iconSize: 11 },
     { value: "out", label: `${label}: ${description} ausblenden`, icon: Minus },
   ];
-  return <StateRail label={label} options={options} value={value} railValue={value || "any"} onValueChange={onValueChange} />;
+  return (
+    <div role="radiogroup" aria-label={label} className="core-segmented-control core-tri-state-control" data-tri-value={value || "any"} style={{ "--core-tri-index": options.findIndex((option) => option.value === value) } as React.CSSProperties}>
+      <span aria-hidden="true" className="core-tri-state-indicator" />
+      {options.map((option) => (
+        <CoreTooltip key={option.label} label={option.label}>
+          <button type="button" role="radio" aria-checked={value === option.value} aria-label={option.label} className="core-tri-state-option" onClick={() => onValueChange(option.value)}>
+            <option.icon size={option.iconSize ?? 16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+          </button>
+        </CoreTooltip>
+      ))}
+    </div>
+  );
 }
 
 const VERDICT_OPTIONS: ReadonlyArray<{ value: boolean; label: string; icon: LucideIcon }> = [
@@ -303,36 +314,34 @@ const VERDICT_OPTIONS: ReadonlyArray<{ value: boolean; label: string; icon: Luci
   { value: false, label: "Falsch", icon: X },
 ];
 
-export function CoreVerdictControl({ label, value, onValueChange, disabled = false }: {
+export function CoreVerdictControl({ label, describedBy, value, onValueChange, disabled = false }: {
   label: string;
+  /** ID of the statement that is judged. */
+  describedBy?: string;
   value: boolean | null;
   onValueChange: (value: boolean) => void;
   disabled?: boolean;
 }) {
-  const options = VERDICT_OPTIONS.map((option) => ({ ...option, tooltip: `${option.label}: ${label}` }));
-  return <StateRail label={label} options={options} value={value} railValue={value === null ? "none" : value ? "in" : "out"} className="core-verdict-control" onValueChange={onValueChange} disabled={disabled} />;
-}
+  const index = VERDICT_OPTIONS.findIndex((option) => option.value === value);
 
-function StateRail<T>({ label, options, value, railValue, className = "", onValueChange, disabled = false }: {
-  label: string;
-  /** Without `tooltip`, the label shows on hover and focus. */
-  options: ReadonlyArray<{ value: T; label: string; tooltip?: string; icon: LucideIcon; iconSize?: number }>;
-  value: T | null;
-  railValue: string;
-  className?: string;
-  onValueChange: (value: T) => void;
-  disabled?: boolean;
-}) {
-  const index = options.findIndex((option) => option.value === value);
+  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (!["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const radios = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
+    const next = radios.findIndex((radio) => radio !== event.target);
+    event.preventDefault();
+    // The card preview turns its cards with the same keys.
+    event.stopPropagation();
+    radios[next].focus();
+    onValueChange(VERDICT_OPTIONS[next].value);
+  }
+
   return (
-    <div role="radiogroup" aria-label={label} className={`core-segmented-control core-tri-state-control ${className}`.trim()} data-tri-value={railValue} style={{ "--core-tri-index": Math.max(index, 0) } as React.CSSProperties}>
-      <span aria-hidden="true" className="core-tri-state-indicator" />
-      {options.map((option) => (
-        <CoreTooltip key={option.label} label={option.tooltip ?? option.label}>
-          <button type="button" role="radio" aria-checked={value === option.value} aria-label={option.label} disabled={disabled} className="core-tri-state-option" onClick={() => onValueChange(option.value)}>
-            <option.icon size={option.iconSize ?? 16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-          </button>
-        </CoreTooltip>
+    <div role="radiogroup" aria-label={label} aria-describedby={describedBy} className="core-segmented-control core-verdict-control" data-decided={value !== null} style={{ "--core-verdict-index": Math.max(index, 0) } as React.CSSProperties} onKeyDown={handleKeyDown}>
+      <span aria-hidden="true" className="core-verdict-indicator" />
+      {VERDICT_OPTIONS.map((option, position) => (
+        <button key={option.label} type="button" role="radio" aria-checked={value === option.value} tabIndex={position === Math.max(index, 0) ? 0 : -1} disabled={disabled} className="core-verdict-option" onClick={() => onValueChange(option.value)}>
+          <option.icon size={18} aria-hidden="true" />{option.label}
+        </button>
       ))}
     </div>
   );

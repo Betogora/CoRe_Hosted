@@ -771,14 +771,22 @@ video {
     transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 260ms cubic-bezier(0.4, 0, 0.2, 1) 20ms, opacity 200ms ease;
   }
 
-  .core-verdict-control[data-tri-value="none"] .core-tri-state-indicator { opacity: 0; }
   .core-tri-state-control[data-tri-value="any"] .core-tri-state-indicator { background: color-mix(in srgb, var(--core-text-muted) 28%, var(--core-surface)); box-shadow: none; }
   .core-tri-state-control[data-tri-value="any"] .core-tri-state-option[aria-checked="true"] { color: var(--core-text); }
   .core-tri-state-control[data-tri-value="in"] .core-tri-state-indicator { background: var(--core-action-primary); }
   .core-tri-state-control[data-tri-value="in"] .core-tri-state-option[aria-checked="true"] { color: var(--core-text-on-accent); }
   .core-tri-state-control[data-tri-value="out"] .core-tri-state-indicator { background: var(--core-danger); }
   .core-tri-state-control[data-tri-value="out"] .core-tri-state-option[aria-checked="true"] { color: var(--core-text-on-danger); }
-  .core-verdict-control[data-tri-value="in"] .core-tri-state-indicator { background: var(--core-success); }
+
+  /* The choice is blue on both sides: green and red belong to the result alone. */
+  .core-verdict-control { height: auto; min-width: min(15rem, 100%); }
+  .core-verdict-option { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: var(--core-space-sm); min-width: 0; min-height: 2.75rem; padding-inline: var(--core-space-md); border-radius: var(--core-radius-selection); color: var(--core-text-secondary); font: var(--core-weight-emphasis) var(--core-type-body-large)/var(--core-leading-body-large) var(--core-font-sans); transition: color 200ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .core-verdict-option > svg { flex-shrink: 0; }
+  .core-verdict-option:not(:disabled):hover { color: var(--core-text); }
+  .core-verdict-option[aria-checked="true"], .core-verdict-option[aria-checked="true"]:not(:disabled):hover { color: var(--core-text-on-accent); }
+  .core-verdict-option:disabled { cursor: default; }
+  .core-verdict-indicator { position: absolute; inset-block: 3px; left: 3px; width: calc((100% - 6px - 0.25rem) / 2); border-radius: var(--core-radius-selection); background: var(--core-action-primary); pointer-events: none; transform: translateX(calc(var(--core-verdict-index) * (100% + 0.25rem))); transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease; }
+  .core-verdict-control[data-decided="false"] > .core-verdict-indicator { opacity: 0; }
 
   .core-icon-segmented-control .core-segmented-control-option {
     padding-inline: 0;
@@ -1325,6 +1333,13 @@ video {
   .core-slider:has(input:active) .core-slider-thumb { cursor: grabbing; }
   .core-slider:has(input:focus-visible) .core-slider-thumb { z-index: 1; outline: 2px solid var(--core-focus); outline-offset: 3px; }
   .core-slider:hover .core-slider-thumb { background: var(--core-action-primary-hover); }
+  .core-slider[data-size="sm"] { --core-slider-cap: 0.4375rem; }
+  .core-slider[data-size="sm"] .core-slider-track { height: 0.25rem; background: var(--core-border-interactive); }
+  .core-slider[data-size="sm"] .core-slider-thumb { inset-block: -0.3125rem; width: 0.875rem; }
+  .core-slider[data-size="sm"] .core-slider-thumb::after { content: none; }
+  .core-slider[data-size="sm"] input { inset: calc((0.25rem - var(--core-button-height)) / 2) 0; height: var(--core-button-height); }
+  .core-slider[data-size="sm"] input::-webkit-slider-thumb { width: 0.875rem; }
+  .core-slider[data-size="sm"] input::-moz-range-thumb { width: 0.875rem; }
   .core-slider[data-disabled] { opacity: 0.5; }
   .core-slider[data-disabled] input { cursor: not-allowed; }
 
@@ -1942,6 +1957,9 @@ video {
 .contents {
   display: contents;
 }
+.\!hidden {
+  display: none !important;
+}
 .hidden {
   display: none;
 }
@@ -2246,8 +2264,14 @@ video {
 .w-5 {
   width: 1.25rem;
 }
+.w-64 {
+  width: 16rem;
+}
 .w-8 {
   width: 2rem;
+}
+.w-80 {
+  width: 20rem;
 }
 .w-\[5\.5rem\] {
   width: 5.5rem;
@@ -2555,14 +2579,14 @@ video {
 .grid-cols-\[minmax\(0\2c 1fr\)_minmax\(0\2c 11rem\)\] {
   grid-template-columns: minmax(0,1fr) minmax(0,11rem);
 }
-.grid-rows-\[auto_1fr\] {
-  grid-template-rows: auto 1fr;
-}
 .grid-rows-\[auto_minmax\(0\2c 1fr\)\] {
   grid-template-rows: auto minmax(0,1fr);
 }
 .grid-rows-\[minmax\(0\2c 1fr\)\] {
   grid-template-rows: minmax(0,1fr);
+}
+.grid-rows-\[minmax\(max-content\2c 1fr\)\] {
+  grid-template-rows: minmax(max-content,1fr);
 }
 .flex-col {
   flex-direction: column;
@@ -2931,10 +2955,6 @@ video {
 .p-7 {
   padding: 1.75rem;
 }
-.\!py-1 {
-  padding-top: 0.25rem !important;
-  padding-bottom: 0.25rem !important;
-}
 .px-1 {
   padding-left: 0.25rem;
   padding-right: 0.25rem;
@@ -3200,9 +3220,6 @@ video {
 .\!text-core-action {
   color: var(--core-action-primary) !important;
 }
-.text-\[color\:var\(--core-status-tone\)\] {
-  color: var(--core-status-tone);
-}
 .text-core-action {
   color: var(--core-action-primary);
 }
@@ -3229,9 +3246,6 @@ video {
 }
 .text-core-warning {
   color: var(--core-warning);
-}
-.text-inherit {
-  color: inherit;
 }
 .underline {
   text-decoration-line: underline;
@@ -3304,6 +3318,10 @@ video {
   --tw-blur: blur(8px);
   filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);
 }
+.invert {
+  --tw-invert: invert(100%);
+  filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);
+}
 .\!filter {
   filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow) !important;
 }
@@ -3324,6 +3342,9 @@ video {
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 150ms;
+}
+.transition-none {
+  transition-property: none;
 }
 .transition-transform {
   transition-property: transform;
@@ -3354,8 +3375,14 @@ video {
 .\[scrollbar-gutter\:stable\] {
   scrollbar-gutter: stable;
 }
+.\[sound\:fehlt\.wav\] {
+  sound: fehlt.wav;
+}
 .\[sound\:film\.mp4\] {
   sound: film.mp4;
+}
+.\[sound\:lang\.wav\] {
+  sound: lang.wav;
 }
 .\[sound\:ton\.wav\] {
   sound: ton.wav;
@@ -4827,27 +4854,45 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   from { opacity: 0; }
 }
 
-.core-mcq-option, .core-kprim-option { border: var(--core-border-width) solid var(--core-border); border-radius: var(--core-radius-panel); background: var(--core-surface); color: var(--core-text); transition: box-shadow 150ms cubic-bezier(0, 0, 0.2, 1), border-color 150ms cubic-bezier(0, 0, 0.2, 1), background-color 150ms cubic-bezier(0, 0, 0.2, 1), color 150ms ease; }
-.core-mcq-option { display: flex; width: 100%; min-height: 3rem; align-items: center; gap: var(--core-space-md); padding: var(--core-space-md) var(--core-space-lg); text-align: start; }
-.core-kprim-option { padding: var(--core-space-md) var(--core-space-lg); }
+/* Sizes of a card's options; the quiz sets its own below. */
+.core-choice-list { --core-choice-font: var(--core-weight-body) 1.0625rem/1.625rem var(--core-font-sans); --core-choice-mark: 1.25rem; --core-choice-icon: 1.5rem; container: core-choice-list / inline-size; display: grid; gap: var(--core-space-sm); min-width: 0; }
+/* The padding keeps a tall formula inside the area that scrolls sideways. */
+.core-choice-text { flex: 1; min-width: 0; margin-block: calc(-1 * var(--core-space-sm)); padding-block: var(--core-space-sm); overflow-x: auto; overflow-wrap: anywhere; color: inherit; font: var(--core-choice-font); }
+.core-choice-text > :first-child { margin-top: 0; }
+.core-choice-text > :last-child { margin-bottom: 0; }
+.core-mcq-option, .core-kprim-option { min-width: 0; padding: var(--core-space-md) var(--core-space-lg); border: var(--core-border-width) solid var(--core-border); border-radius: var(--core-radius-panel); background: var(--core-surface); color: var(--core-text); transition: border-color 150ms cubic-bezier(0, 0, 0.2, 1), background-color 150ms cubic-bezier(0, 0, 0.2, 1), color 150ms ease; }
+.core-mcq-option { display: flex; width: 100%; min-height: 3rem; align-items: center; gap: var(--core-space-md); text-align: start; }
 .core-mcq-option:not(:disabled):hover { border-color: var(--core-border-interactive); }
-:is(.core-mcq-option, .core-kprim-option):is([data-tone="selected"], [data-tone="correct"], [data-tone="missed"], [data-tone="wrong"]) { border-color: transparent; box-shadow: inset 0 0 0 2px var(--core-mcq-role); }
-:is(.core-mcq-option, .core-kprim-option)[data-tone="selected"] { --core-mcq-role: var(--core-action-primary); background: var(--core-action-soft); }
-:is(.core-mcq-option, .core-kprim-option)[data-tone="correct"] { --core-mcq-role: var(--core-success); background: var(--core-success-surface); }
-:is(.core-mcq-option, .core-kprim-option)[data-tone="missed"] { --core-mcq-role: var(--core-success); box-shadow: none; outline: 2px dashed var(--core-mcq-role); outline-offset: -2px; }
-:is(.core-mcq-option, .core-kprim-option)[data-tone="wrong"] { --core-mcq-role: var(--core-danger); background: var(--core-danger-surface); }
+/* A state is a tint or a frame, never both: tinted options were chosen, the dashed one was missed. */
+:is(.core-mcq-option, .core-kprim-option):is([data-tone="selected"], [data-tone="correct"], [data-tone="wrong"]) { border-color: transparent; }
+:is(.core-mcq-option, .core-kprim-option)[data-tone="selected"] { background: var(--core-action-soft); }
+:is(.core-mcq-option, .core-kprim-option)[data-tone="correct"] { --core-mcq-role: var(--core-success); --core-mcq-on-role: var(--core-text-on-accent); background: var(--core-success-surface); }
+.core-mcq-option[data-tone="missed"] { --core-mcq-role: var(--core-success); border-color: transparent; outline: 2px dashed var(--core-mcq-role); outline-offset: -2px; }
+:is(.core-mcq-option, .core-kprim-option)[data-tone="wrong"] { --core-mcq-role: var(--core-danger); --core-mcq-on-role: var(--core-text-on-danger); background: var(--core-danger-surface); }
 .core-mcq-option[data-tone="muted"] { color: var(--core-text-muted); }
-.core-mcq-indicator { display: grid; width: 1rem; height: 1rem; flex-shrink: 0; place-items: center; border: var(--core-border-width) solid color-mix(in srgb, var(--core-text-muted) 80%, var(--core-surface)); border-radius: var(--core-radius-marker); background: var(--core-surface); color: var(--core-text-on-accent); transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1), border-color 200ms cubic-bezier(0, 0, 0.2, 1); }
+.core-kprim-option { display: grid; gap: var(--core-space-md); }
+.core-kprim-statement { display: flex; min-width: 0; align-items: start; gap: var(--core-space-md); }
+.core-kprim-solution { display: flex; flex-wrap: wrap; align-items: center; gap: var(--core-space-xs) var(--core-space-md); font: var(--core-weight-emphasis) var(--core-type-body)/var(--core-leading-body-large) var(--core-font-sans); }
+.core-kprim-option .core-mcq-letter { line-height: 1.625rem; }
+:is([data-tone="correct"], [data-tone="wrong"]) > .core-verdict-control { background: color-mix(in srgb, var(--core-surface) 60%, transparent); }
+@container core-choice-list (min-width: 36rem) {
+  .core-kprim-option { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--core-space-lg); }
+}
+/* The host's controls line up with the card text, which its frame insets by the same amount. The frames themselves keep the full width. */
+[data-note-card] > :not(:has(iframe)) { margin-inline: clamp(1rem, 3%, 2rem); }
+.core-mcq-indicator { display: grid; width: var(--core-choice-mark); height: var(--core-choice-mark); margin-inline: calc((var(--core-choice-icon) - var(--core-choice-mark)) / 2); flex-shrink: 0; place-items: center; border: var(--core-border-width) solid color-mix(in srgb, var(--core-text-muted) 80%, var(--core-surface)); border-radius: var(--core-radius-marker); background: var(--core-surface); color: var(--core-text-on-accent); transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1), border-color 200ms cubic-bezier(0, 0, 0.2, 1); }
 .core-mcq-indicator[data-shape="dot"] { border-radius: var(--core-radius-round); }
 .core-mcq-indicator[data-shape="dot"]::after { content: ""; width: 42.86%; height: 42.86%; border-radius: inherit; background: currentColor; scale: 0; transition: scale 200ms cubic-bezier(0, 0, 0.2, 1); }
-.core-mcq-indicator > svg { width: 0.625rem; height: 0.625rem; fill: none; stroke: currentColor; stroke-width: 2.5px; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 22; stroke-dashoffset: 66; }
+.core-mcq-indicator > svg { width: 62.5%; height: 62.5%; fill: none; stroke: currentColor; stroke-width: 2.5px; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 22; stroke-dashoffset: 66; }
 .core-mcq-option[data-tone="selected"] .core-mcq-indicator { border-color: transparent; background: var(--core-action-primary); }
 .core-mcq-option[data-tone="selected"] .core-mcq-indicator[data-shape="dot"]::after { scale: 1; }
 .core-mcq-option[data-tone="selected"] .core-mcq-indicator > svg { stroke-dashoffset: 44; transition: stroke-dashoffset 150ms linear 15ms; }
-.core-mcq-state-icon { flex-shrink: 0; color: var(--core-mcq-role); }
+.core-mcq-state-icon { width: var(--core-choice-icon); height: var(--core-choice-icon); flex-shrink: 0; color: var(--core-mcq-role); }
+.core-mcq-state-icon[data-chosen="true"] { stroke: var(--core-mcq-on-role); }
+.core-mcq-state-icon[data-chosen="true"] > circle { fill: var(--core-mcq-role); stroke: var(--core-mcq-role); }
+.core-kprim-solution > .core-mcq-state-icon { width: 1.25rem; height: 1.25rem; }
 .core-mcq-letter { width: 1.25rem; flex-shrink: 0; text-align: center; font-size: 1rem; font-weight: var(--core-weight-heading); line-height: 1.75rem; color: var(--core-text-muted); transition: color 150ms ease; }
-[data-tone="selected"] .core-mcq-letter { color: var(--core-action-primary); }
-:is([data-tone="correct"], [data-tone="missed"], [data-tone="wrong"]) .core-mcq-letter { color: var(--core-mcq-role); }
+:is([data-tone="selected"], [data-tone="correct"], [data-tone="missed"], [data-tone="wrong"]) .core-mcq-letter { color: inherit; }
 
 .core-mcq-option-correct {
   animation: core-answer-pulse 360ms ease-out;
@@ -4855,14 +4900,6 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
 
 .core-mcq-option-wrong {
   animation: core-answer-shake 240ms ease-in-out;
-}
-
-.core-study-card .card-html {
-  overflow: visible;
-}
-
-.core-study-card .core-mcq-option {
-  font: var(--core-weight-emphasis) clamp(1.125rem, 1.4vw, 1.375rem)/1.4 var(--core-font-sans);
 }
 
 .core-study-settings-backdrop {
@@ -6401,13 +6438,16 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   z-index: 30;
   flex-direction: column;
   gap: 0.5rem;
-  width: calc(2.25rem + env(safe-area-inset-right));
+  width: calc(1.75rem + env(safe-area-inset-right));
   height: auto;
   padding: 1.125rem env(safe-area-inset-right) 1.125rem 0;
   border: 0;
   border-radius: var(--core-radius-panel) 0 0 var(--core-radius-panel);
   line-height: 1;
 }
+
+/* The tab stays clear of the card's text column; its touch area reaches further than it shows. */
+.core-study-ai-entry::before { position: absolute; inset-block: 0; right: 100%; width: 0.5rem; content: ""; }
 
 .core-study-ai-entry:not(:disabled) { background: var(--core-action-soft); color: var(--core-action-primary); }
 .core-study-ai-entry:not(:disabled):hover { background: color-mix(in srgb, var(--core-action-soft) 88%, var(--core-action-primary)); }
@@ -6855,7 +6895,8 @@ button.core-statistics-deck-toggle:hover { color: var(--core-text); }
 .core-quiz-question > span { min-width: 1.25rem; color: var(--core-text-muted); font: var(--core-weight-control) var(--core-type-heading-2)/var(--core-leading-heading-2) var(--core-font-sans); font-variant-numeric: tabular-nums; }
 .core-quiz-question > h4 { overflow-wrap: anywhere; }
 .core-quiz-question > [role="group"] { grid-column: 1 / -1; }
-.core-quiz-question .core-mcq-option .core-body { font: var(--core-weight-control) var(--core-type-body-large)/var(--core-leading-body-large) var(--core-font-sans); }
+.core-quiz-question > .core-choice-list { --core-choice-font: var(--core-weight-control) var(--core-type-body-large)/var(--core-leading-body-large) var(--core-font-sans); --core-choice-mark: 1rem; --core-choice-icon: 1rem; }
+.core-quiz-result-detail > .core-choice-list { --core-choice-font: var(--core-weight-body) var(--core-type-body)/var(--core-leading-body) var(--core-font-sans); --core-choice-mark: 1rem; --core-choice-icon: 1.25rem; }
 .core-quiz-bar { position: sticky; bottom: max(0.75rem, env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; gap: var(--core-space-md); min-width: 0; padding: var(--core-space-sm) var(--core-space-sm) var(--core-space-sm) var(--core-space-md); border-radius: var(--core-radius-panel); }
 /* Below 48rem the bottom navigation of the app lies over the content. */
 @media (max-width: 47.9375rem) {
@@ -7279,6 +7320,38 @@ button.core-statistics-deck-toggle:hover { color: var(--core-text); }
 .core-play-button-soft:not(:disabled) { background: var(--core-brand-secondary); color: var(--core-text); }
 .core-play-button-soft:not(:disabled):hover { background: color-mix(in srgb, var(--core-brand-secondary) 88%, var(--core-text)); }
 .core-play-button .lucide-play { margin-inline-start: 0.125rem; }
+
+/* It lies over the card, whose own colours it cannot know, so it brings its ground. */
+.core-sound-player { position: absolute; pointer-events: auto; display: flex; align-items: center; overflow: hidden; border-radius: var(--core-radius-round); padding-inline: 0.375rem; background: var(--core-surface-hover); color: var(--core-text); container-type: inline-size; }
+.core-sound-player .lucide-pause { fill: currentColor; }
+.core-sound-button.core-action-ghost { flex: none; border-radius: var(--core-radius-round); }
+.core-sound-button.core-action-ghost svg { width: 1.125rem; height: 1.125rem; }
+.core-sound-button.core-action-ghost:is(:not(:disabled):hover, [data-state="open"]) { background: var(--core-border-interactive); }
+/* The times stand below the line, so it stays long enough to seek in a narrow card. */
+.core-sound-progress { display: grid; flex: 1; gap: 0.5rem; min-width: 0; padding: 0.375rem var(--core-space-sm) 0; }
+.core-sound-times { display: flex; height: 1rem; flex-wrap: wrap; justify-content: space-between; overflow: hidden; -moz-column-gap: 0.25rem; column-gap: 0.25rem; white-space: nowrap; font: 500 var(--core-type-caption)/1rem var(--core-font-sans); font-variant-numeric: tabular-nums; }
+.core-sound-times > span { overflow: hidden; text-overflow: ellipsis; }
+.core-sound-failed { flex: 1; min-width: 0; overflow: hidden; padding-inline: var(--core-space-sm); font: 500 var(--core-type-caption)/var(--core-leading-caption) var(--core-font-sans); }
+/* The card shows before its files are read, so this waits a moment. */
+.core-sound-missing { animation: core-sound-missing 1ms 600ms both; }
+@keyframes core-sound-missing { from { visibility: hidden; } }
+/* In a table cell two times of more than an hour fit side by side; where they do not, the total wraps out of sight. */
+@container (max-width: 16rem) {
+  .core-sound-progress { padding-inline: var(--core-space-xs); }
+  .core-sound-button.core-action-ghost { width: var(--core-button-height); min-width: 0; padding-inline: 0; }
+}
+@media (pointer: fine) { @container (max-width: 12.5rem) { .core-sound-button.core-action-ghost { width: 2rem; } } }
+/* A column too narrow to seek in keeps the buttons. */
+@container (max-width: 10rem) { .core-sound-progress { display: none; } .core-sound-button { margin-inline: auto; } }
+.core-sound-volume { padding: 0.375rem 0.625rem 0.25rem; }
+/* Room for the slider's touch height, so it takes no tap meant for the row below. */
+.core-sound-volume .core-slider-track { margin-block: 0.75rem; }
+.core-sound-row { display: flex; min-height: var(--core-menu-row-height); align-items: center; gap: 0.625rem; padding-inline: 0.625rem; color: var(--core-text); font: var(--core-weight-control) var(--core-type-body)/var(--core-leading-body) var(--core-font-sans); }
+.core-sound-row > svg { flex: none; color: var(--core-text-muted); }
+.core-sound-row > :last-child { margin-inline-start: auto; }
+.core-sound-rates { width: 100%; }
+.core-sound-rates .core-segmented-control-option { padding-inline: 0; }
+@media (max-width: 30rem), (pointer: coarse) { .core-sound-rates { height: auto; grid-auto-flow: row; grid-auto-rows: 2.75rem; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .dashboard-pin-replace { display: grid; gap: var(--core-space-sm); }
 .dashboard-widget .core-section-header { min-height: 1.5rem; }
 .dashboard-widget .core-section-header .core-action-ghost { margin-block: -0.375rem; margin-inline-end: -0.5rem; }
@@ -8632,6 +8705,11 @@ thead[data-stuck] > tr > th {
     grid-row-start: 1;
   }
 
+  .sm\:-mx-6 {
+    margin-left: -1.5rem;
+    margin-right: -1.5rem;
+  }
+
   .sm\:mx-6 {
     margin-left: 1.5rem;
     margin-right: 1.5rem;
@@ -8643,6 +8721,10 @@ thead[data-stuck] > tr > th {
 
   .sm\:-mt-\[calc\(1\.5rem\+var\(--core-border-width\)-var\(--core-dialog-corner-inset\)\)\] {
     margin-top: calc(calc(1.5rem + var(--core-border-width) - var(--core-dialog-corner-inset)) * -1);
+  }
+
+  .sm\:mb-2 {
+    margin-bottom: 0.5rem;
   }
 
   .sm\:block {
@@ -8773,10 +8855,6 @@ thead[data-stuck] > tr > th {
     justify-content: center;
   }
 
-  .sm\:justify-items-end {
-    justify-items: end;
-  }
-
   .sm\:gap-2 {
     gap: 0.5rem;
   }
@@ -8823,6 +8901,11 @@ thead[data-stuck] > tr > th {
 
   .sm\:p-8 {
     padding: 2rem;
+  }
+
+  .sm\:px-2 {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
   }
 
   .sm\:px-2\.5 {
@@ -9349,6 +9432,15 @@ thead[data-stuck] > tr > th {
   }
 }
 
+.\[\&\>summary\:hover\]\:bg-transparent>summary:hover {
+  background-color: transparent;
+}
+
+.\[\&\>summary\]\:-my-1>summary {
+  margin-top: -0.25rem;
+  margin-bottom: -0.25rem;
+}
+
 .\[\&\>svg\]\:relative>svg {
   position: relative;
 }
@@ -9401,6 +9493,13 @@ thead[data-stuck] > tr > th {
 
 .\[\&_svg\]\:animate-spin svg {
   animation: spin 1s linear infinite;
+}
+
+@media(pointer:coarse) {
+
+  .\[\@media\(pointer\:coarse\)\]\:has-\[details\]\:mb-3:has(details) {
+    margin-bottom: 0.75rem;
+  }
 }
 
 @media(pointer:fine) {
@@ -10037,7 +10136,6 @@ body:has([aria-modal="true"]) .catalog-product-flow > section { height: 100dvh; 
 .catalog-inventory td:first-child { min-width: 120px; }
 .catalog-inventory td:nth-child(2) { min-width: 150px; }
 .catalog-inventory a { color: var(--core-action-primary); }
-.catalog details ul { padding-left: 18px; list-style: disc; }
 .catalog-shell-preview { position: fixed; inset: 0; z-index: 70; background: var(--core-canvas); overflow: auto; }
 .catalog-shell-content { padding: 100px 24px; min-width: 0; }
 .catalog-shell-content h2 { margin-bottom: 24px; }
@@ -10183,11 +10281,11 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Generisch übersetzte Importe zeigen auch im CoRe-Design Text, Reihenfolge, Abschnitte und Bilder ihrer Vorlage, nur nicht deren Gestaltung. Was die Vorlage versteckt oder erst ein Script oder Bedienelement zeigt, steht vorn nicht und folgt nach der Antwort als Zusatz. <code>Zusatz</code>, <code>Quelle</code> und <code>Notiz</code> bleiben vorn auch dann aus, wenn die Vorlage sie dort zeigt. Baut erst ein Script die Vorderseite auf, stehen die Fragefelder unter dem Text, den die Vorlage selbst zeigt; eingeklappte Abschnitte sind dann Hinweise und folgen darunter. Eine Lücke, die Anki eintippen lässt, bleibt eine gezeigte Lücke; Eintippen gibt es nur bei Frage und Antwort. Dasselbe gilt für importierte Bildverdeckungen und Auswahlfragen: Das Bild mit seinen Masken steht an seinem Platz in der Vorlage; Optionen und Lösung zeigt CoRe selbst, deren Beschriftung in der Vorlage entfällt.</li>
 <li>Im Editor ergänzte Felder eines Imports kennt dessen Vorlage nicht. Sie folgen ihrer Rolle nach unter der Karte, auch im Originallayout und neben einem Script.</li>
 <li>Single Choice deckt mit der Auswahl auf, Multiple Choice und Kprim erst nach ausdrücklicher Prüfung.</li>
-<li><strong>Ausnahme Originallayout</strong> (<a href="reference.html#decisions--adr-047--originallayout-importierter-karten">ADR-047</a>): Generisch übersetzte Importe, deren Notiztyp ohne Script eigene Bausteine gestaltet, erscheinen ohne Schalter im Layout ihres Autors, mit CoRe-Bedienung. Passt das CSS nur Ankis Standardkarte an (etwa Schrift, Farben, Bildgröße, Lücken), gilt das CoRe-Design. Auch hier bleibt die Frage beim Aufdecken stehen: Zeigt die Rückseite einer Frage–Antwort-Karte nichts von der Frage, setzt CoRe sie davor; wiederholt sie einen Teil, gilt das Layout des Autors. Bei leerer Vorderseite gilt das CoRe-Design mit Hinweis.</li>
+<li><strong>Ausnahme Originallayout</strong> (<a href="reference.html#decisions--adr-047--originallayout-importierter-karten">ADR-047</a>): Generisch übersetzte Importe, deren Notiztyp ohne Script eigene Bausteine gestaltet, erscheinen ohne Schalter im Layout ihres Autors, mit CoRe-Bedienung und in CoRes Grundschrift; schlecht lesbare Farben gleicht CoRe an, auch im dunklen Design. Was der Autor sichtbar gestaltet hat, bleibt. Passt das CSS nur Ankis Standardkarte an (etwa Schrift, Farben, Bildgröße, Lücken), gilt das CoRe-Design. Auch hier bleibt die Frage beim Aufdecken stehen: Zeigt die Rückseite einer Frage–Antwort-Karte nichts von der Frage, setzt CoRe sie davor; wiederholt sie einen Teil, gilt das Layout des Autors. Bei leerer Vorderseite gilt das CoRe-Design mit Hinweis.</li>
 <li>Formeln werden gesetzt, ein <code>[latex]</code>-Block als Text mit seinen Formeln (<a href="reference.html#decisions--adr-067--mathjax-als-reserve-hinter-katex">ADR-067</a>). Enthält ein solcher Block, was nur LaTeX selbst kann (etwa Tabellen oder Zeichnungen), kommt beim Import Ankis fertiges Bild aus dem Paket an seine Stelle. Ein unbekannter Befehl steht wie in Anki rot in der Formel; lässt sie sich gar nicht setzen, bleibt der Quelltext sichtbar. MathML zeigt der Browser, außer wenn eine Lücke mitten darin liegt: Dann bleiben ihre Zeichen als Text.</li>
 <li>Beschriftet eine importierte Vorlage ein Feld selbst, steht im CoRe-Design diese Überschrift statt des Feldnamens; über leeren Feldern und vor Inhalten, die schon damit beginnen, steht keine.</li>
 <li>Webinhalte (<a href="reference.html#decisions--adr-065--webinhalte-als-link-warnbilder-unscharf-%C3%BCberschriften-des-autors">ADR-065</a>): Eine eingebettete Webseite erscheint an ihrer Stelle als beschrifteter Link, ein YouTube-Video auch dann, wenn sein Einbettungscode als Text im Feld steht; er führt zur Videoseite und behält die Startzeit. Vor dem Klick geht keine Anfrage hinaus. Nur <code>http</code> und <code>https</code>.</li>
-<li>Warnbilder: Definiert die Vorlage <code>.blur</code> als Unschärfe für Bilder, bleiben diese Bilder in jeder Darstellung unscharf, bis jemand sie antippt oder per Tastatur auslöst. Das gilt nur für die aktuelle Anzeige, wird nicht gespeichert und erst danach lässt sich das Bild vergrößern. Der Editor und Bildverdeckungen sind ausgenommen.</li>
+<li>Warnbilder: Definiert die Vorlage <code>.blur</code> als Unschärfe für Bilder, bleiben diese Bilder in jeder Darstellung unscharf, bis jemand sie antippt oder per Tastatur auslöst; lässt sich die Vorlage nicht laden, vorsorglich ebenso. In Antwortoptionen, wo ein Antippen wählt, zeigt eine eigene Aktion alle zugleich. Das gilt nur für die aktuelle Anzeige, wird nicht gespeichert und erst danach lässt sich das Bild vergrößern. Der Editor und Bildverdeckungen sind ausgenommen.</li>
 <li><strong>Scripts aus Vorlagen</strong> (<a href="reference.html#decisions--adr-064--karten-scripts-in-einem-interpreter-ohne-au%C3%9Fenwelt">ADR-064</a>) laufen nur in einer abgeschlossenen Umgebung, aus der allein der Text der fertigen Karte herauskommt. Für sie gilt:<ul>
 <li>Kein Netz, kein Speicher, kein Zugriff auf App, Lernstand oder andere Karten. Bilder, Töne und Schriften kommen nur aus dem Paket; Links bleiben nur, wenn der Autor sie so geschrieben hat. Setzt die Vorlage Kartentext in die Adresse ein, fragt CoRe vor dem Öffnen nach und zeigt die vollständige Adresse.</li>
 <li>Jeder Lauf endet nach einer festen Zahl von Rechenschritten, und dieselbe Karte sieht auf jedem Gerät gleich aus. Gemischte Optionen stehen auf Vorder- und Rückseite gleich und bei der nächsten Wiederholung neu.</li>
@@ -10384,7 +10482,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <ul>
 <li>Pakete über 2 GiB weist CoRe ab.</li>
 <li>Die Analyse ist abbrechbar, nicht die Übernahme.</li>
-<li>Der Bericht nennt Umfang und Probleme (nur generisch oder nicht Übernommenes, fehlende Medien), nicht jeden Notiztyp; die Vorschau zeigt Beispielkarten wie im Review, ohne technische Kennungen.</li>
+<li>Der Bericht nennt Umfang und Probleme (nur generisch oder nicht Übernommenes, fehlende Medien) mit den betroffenen Notiztypen, vor und direkt nach der Übernahme gleich. Vorher lassen sich alle Notiztypen nachschlagen, auch welche ihrer Felder nur beim Bearbeiten sichtbar sind. Die Vorschau zeigt Beispielkarten wie im Review, ohne technische Kennungen.</li>
 <li>Jede Anki-Notiz wird ein Inhalt, jede Anki-Karte eine CoRe-Karte; die Stapelhierarchie bleibt vollständig.</li>
 <li>Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg führt zum importierten Stapel. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.</li>
 <li>Medien werden erst bei der Übernahme gelesen und gegen ihre Prüfsumme geprüft.</li>
@@ -11090,7 +11188,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ol>
 <p>Offene Gates und Nachweise stehen ausschließlich in <a href="index.html#todo--document"><code>todo.md</code></a>.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.763</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">61.598</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">441</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>3,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.385</td><td>30,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.206</td><td>28,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>431</td><td>5,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>652</td><td>8,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>978</td><td>12,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>805</td><td>10,4 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>"use strict";
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.715</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">63.478</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">453</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.385</td><td>30,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.158</td><td>28 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>431</td><td>5,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>652</td><td>8,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>978</td><td>12,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>805</td><td>10,4 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>"use strict";
 function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {

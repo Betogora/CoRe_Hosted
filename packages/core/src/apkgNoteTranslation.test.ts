@@ -234,6 +234,23 @@ test("Geänderte Basic-Vorlagen und Zusatzfelder werden generisch übersetzt; nu
   assert.equal(graph.notes[0].importedContentRevision, graph.notes[0].contentRevision);
 });
 
+test("Nur beim Bearbeiten sichtbar sind Felder, die keine Vorlage nennt, auch nicht als Schalter oder im Script", async () => {
+  const editorOnly = async (fields: string[], front: string, back: string, options = {}) => {
+    const graph = await translateAnkiPackage(ankiPackage({
+      models: { 1: model("1", fields, [[front, back]], options) }, notes: [note("100", "1", fields.map((_, index) => index ? "Wert" : "{{c1::A}} Frage"))], cards: [card("200", "100")],
+    }), { importedAt: IMPORTED_AT });
+    const [report] = graph.report.notetypes;
+    return [report.unmappedFields, report.editorOnlyFields];
+  };
+  const back = "{{FrontSide}}<hr id=answer>{{Back}}";
+  assert.deepEqual(await editorOnly(["Front", "Back", "Notiz"], "{{Front}}", back), [["Notiz"], ["Notiz"]]);
+  assert.deepEqual(await editorOnly(["Front", "Back", "Umkehren"], "{{#Umkehren}}{{Front}}{{/Umkehren}}", back), [["Umkehren"], []], "Bedingung");
+  assert.deepEqual(await editorOnly(["Front", "Back", "Ohne"], "{{^ Ohne }}{{Front}}{{/ Ohne }}{{Front}}", back), [["Ohne"], []], "verneinte Bedingung mit Leerzeichen");
+  assert.deepEqual(await editorOnly(["Front", "Back", "Farbe"], '<p class="{{Farbe}}">{{Front}}</p>', back), [["Farbe"], []], "Attribut");
+  assert.deepEqual(await editorOnly(["Text", "Extra", "One by one", "Datum"], "{{cloze:Text}}", "{{cloze:Text}}<br>{{Extra}}<script>var einzeln = '{{One by one}}'</script>", { kind: 1, stock: 5 }).then(([, only]) => only), ["Datum"], "Script");
+  assert.deepEqual(await editorOnly(["Front", "Back", "Note ID"], "{{Front}}", `${back}<p>{{Note ID}}</p>`), [["Note ID"], []], "steht auf der Karte");
+});
+
 test("Ankizin-artige Vorlagen: Kopfzeilen-Metadaten, Rückseiten-Buttons, Link-Ziele und Anweisung aus der Fragezeile", async () => {
   const header = '<div class="header"><strong>{{Source}}</strong> | {{#Note ID}}<button onclick="f()">ID</button>{{/Note ID}}<div style="display:none">{{Note ID}}</div>'
     + '<a href="https://forms.example/errata?entry={{Note ID}}"><button>Errata</button></a></div><hr>';
@@ -489,6 +506,11 @@ test("Fehlende Karten werden aus dem Inhalt abgeleitet, überzählige Anki-Karte
 
   assert.deepEqual(graph.cards.map((item) => [item.promptKey, item.ankiCardId]), [["cloze:1", "200"], ["cloze:2", null]]);
   assert.deepEqual([graph.report.addedCards, graph.report.droppedCards], [1, 1]);
+  assert.deepEqual([graph.report.notetypes[0].addedCards, graph.report.notetypes[0].droppedCards], [1, 1]);
+  assert.deepEqual(graph.report.warnings, [
+    { message: "1 Karte ohne Frage wurde nicht übernommen.", notetypes: [graph.report.notetypes[0].name] },
+    { message: "1 fehlende Karte wurde ergänzt.", notetypes: [graph.report.notetypes[0].name] },
+  ]);
   assert.equal(graph.report.notetypes[0].translator.id, "anki-cloze");
 });
 

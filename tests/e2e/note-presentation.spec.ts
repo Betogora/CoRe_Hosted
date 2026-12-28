@@ -45,6 +45,128 @@ test("Kartenbausteine: Single, Multiple und Kprim prüfen unterschiedliche Antwo
   await expect(kprim.getByText("Lösung: falsch", { exact: true })).toHaveCount(2);
 });
 
+test("Kartenbausteine: Kprim-Aussagen lassen sich mit Tab und Pfeiltasten beurteilen", async ({ page }) => {
+  const kprim = page.locator('[data-note-demo="kprim"]');
+  const verdict = (statement: string, name: string) => kprim.getByRole("radiogroup", { name: `Aussage ${statement}`, exact: true }).getByRole("radio", { name, exact: true });
+  await verdict("A", "Richtig").focus();
+  await page.keyboard.press("Space");
+  await expect(verdict("A", "Richtig")).toBeChecked();
+  await page.keyboard.press("ArrowRight");
+  await expect(verdict("A", "Falsch")).toBeFocused();
+  await expect(verdict("A", "Falsch")).toBeChecked();
+  await expect(verdict("A", "Richtig")).not.toBeChecked();
+  await page.keyboard.press("Tab");
+  await expect(verdict("B", "Richtig")).toBeFocused();
+  await expect(verdict("B", "Richtig")).not.toBeChecked();
+});
+
+test("Nur üben: Tasten im Tonmenü decken keine Karte auf, bewerten und beenden die Übung nicht", { tag: "@chromium" }, async ({ page }) => {
+  const src = await page.locator('[data-note-demo="rich-media"] audio').evaluate((audio: HTMLAudioElement) => audio.src || audio.querySelector("source")!.src);
+  await page.goto("/");
+  await page.evaluate(async ({ host, src }) => (await import(host)).mountSoundPractice(src), {
+    host: `/@fs/${path.resolve("tests/e2e/support/cardPreviewHost.tsx").replaceAll("\\", "/")}`, src,
+  });
+  const practice = page.getByTestId("hit-practice");
+  const card = page.getByTestId("hit-practice-card");
+  const menu = page.getByRole("dialog", { name: "Weitere Tonoptionen", exact: true });
+  for (const side of ["Frage", "Antwort"]) {
+    await practice.getByRole("button", { name: "Weitere Tonoptionen" }).click();
+    await expect(menu).toBeFocused();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("3");
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(card).toHaveAccessibleName(side);
+    await practice.focus();
+    await page.keyboard.press(side === "Frage" ? "Space" : "Escape");
+  }
+  await expect(practice).toHaveCount(0);
+});
+
+test("Lernmodus: angeklickte Tonmenüs bleiben offen und bedienbar, andere Tonknöpfe geben den Fokus an die Karte zurück", { tag: "@chromium" }, async ({ page }) => {
+  const src = await page.locator('[data-note-demo="rich-media"] audio').evaluate((audio: HTMLAudioElement) => audio.src || audio.querySelector("source")!.src);
+  // The app's own start: it sets when effects run after a click, and with it whether the menu sees the focus move.
+  await page.goto("/");
+  await page.evaluate(async ({ host, src }) => (await import(host)).mountSoundReview(src), {
+    host: `/@fs/${path.resolve("tests/e2e/support/cardPreviewHost.tsx").replaceAll("\\", "/")}`, src,
+  });
+  const card = page.getByTestId("study-card-content");
+  const audio = card.locator("audio").first();
+  const volume = page.getByRole("dialog", { name: /^Lautstärke(, stumm)?$/ });
+  const options = page.getByRole("dialog", { name: "Weitere Tonoptionen", exact: true });
+  for (const side of ["Frage", "Antwort"]) {
+    await expect(card).toHaveAccessibleName(side);
+    await card.getByRole("button", { name: "Lautstärke", exact: true }).click();
+    await expect(volume).toBeFocused();
+    const mute = volume.getByRole("switch", { name: "Stumm", exact: true });
+    await mute.click();
+    await expect(mute).toBeChecked();
+    await mute.click();
+    await page.keyboard.press("Escape");
+    await expect(volume).toHaveCount(0);
+
+    await card.getByRole("button", { name: "Weitere Tonoptionen", exact: true }).click();
+    await expect(options).toBeFocused();
+    await options.getByRole("button", { name: "1,5×", exact: true }).click();
+    expect(await audio.evaluate((element: HTMLMediaElement) => element.playbackRate)).toBe(1.5);
+    await page.keyboard.press("Escape");
+    await expect(options).toHaveCount(0);
+    await expect(card).toHaveAccessibleName(side);
+
+    await card.getByRole("button", { name: "Ton abspielen", exact: true }).click();
+    await expect(card).toBeFocused();
+    if (side === "Frage") await page.keyboard.press("Space");
+  }
+});
+
+test("Kartenvorschau: Kprim fluchtet mit dem Kartentext und behält seine Pfeiltasten", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.evaluate(async (host) => (await import(host)).mountKprimPreview(), `/@fs/${path.resolve("tests/e2e/support/cardPreviewHost.tsx").replaceAll("\\", "/")}`);
+  const dialog = page.getByRole("dialog", { name: "Kartenvorschau", exact: true });
+  const statement = dialog.getByRole("radiogroup", { name: "Aussage A", exact: true });
+  await expect(dialog.frameLocator('iframe[title="Frage"]').locator("body")).toContainText("Welche Aussagen stimmen?");
+  const text = await dialog.frameLocator('iframe[title="Frage"]').locator("body").evaluate((body) => parseFloat(getComputedStyle(body).paddingLeft));
+  const [frame, option] = await Promise.all([dialog.locator('iframe[title="Frage"]').boundingBox(), dialog.locator(".core-kprim-option").first().boundingBox()]);
+  expect(text).toBeGreaterThan(0);
+  expect(option!.x - frame!.x).toBeCloseTo(text, 0);
+  expect(frame!.x + frame!.width - option!.x - option!.width).toBeCloseTo(text, 0);
+  await statement.getByRole("radio", { name: "Richtig", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(statement.getByRole("radio", { name: "Falsch", exact: true })).toBeChecked();
+  await expect(dialog.getByTestId("card-preview-position")).toContainText("Karte 1 von 2");
+  await dialog.getByTestId("card-preview-stage").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByTestId("card-preview-position")).toContainText("Karte 2 von 2");
+});
+
+test("Kartenvorschau: Eine zu lange Karte ist vom Anfang der Frage bis zur letzten Option erreichbar", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(async ({ host, options }) => (await import(host)).mountKprimPreview(options), {
+    host: `/@fs/${path.resolve("tests/e2e/support/cardPreviewHost.tsx").replaceAll("\\", "/")}`,
+    options: Array.from({ length: 8 }, (_, index) => `Aussage ${index + 1}: Natrium ist das häufigste Kation im Extrazellularraum.`),
+  });
+  const dialog = page.getByRole("dialog", { name: "Kartenvorschau", exact: true });
+  const stage = dialog.getByTestId("card-preview-stage");
+  for (const [side, title] of [["Vorderseite", "Frage"], ["Rückseite", "Aufgedeckte Karte"]]) {
+    await dialog.getByRole("button", { name: side, exact: true }).click();
+    await expect(dialog.frameLocator(`iframe[title="${title}"]`).locator("body")).toContainText("Welche Aussagen stimmen?");
+    // 720 × 450 is 1440 × 900 at 200 percent zoom.
+    for (const [width, height] of [[320, 720], [360, 800], [390, 844], [1280, 720], [720, 450]]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => stage.evaluate((element) => {
+        const scroller = element.parentElement!;
+        const view = scroller.getBoundingClientRect();
+        scroller.scrollTop = 0;
+        const start = element.querySelector("iframe")!.getBoundingClientRect().top - view.top;
+        scroller.scrollTop = scroller.scrollHeight;
+        const end = view.bottom - [...element.querySelectorAll(".core-kprim-option")].at(-1)!.getBoundingClientRect().bottom;
+        return { scrolls: scroller.scrollHeight > scroller.clientHeight, start: start >= 0, end: end >= 0 };
+      }), `${side} bei ${width} × ${height}`).toEqual({ scrolls: true, start: true, end: true });
+    }
+  }
+});
+
 test("Kartenbausteine: Hinweise, einmalige Antwort, Script-Sperre und Textauswahl ohne Einblendung", async ({ page }) => {
   const demo = page.locator('[data-note-demo="roles"]');
   const frame = demo.frameLocator('iframe[title="Frage"]');
@@ -58,7 +180,7 @@ test("Kartenbausteine: Hinweise, einmalige Antwort, Script-Sperre und Textauswah
   await expect(answer.locator("body")).toContainText("Insulin");
   await expect(answer.locator("body")).not.toContainText("Welches Hormon");
   await expect(answer.locator("hr")).toHaveCount(1);
-  await expect(answer.locator("hr")).toHaveCSS("height", "1px");
+  await expect(answer.locator("hr")).toHaveCSS("height", "2px");
   const separatorWidth = await answer.locator("hr").evaluate((element) => {
     const bodyStyle = getComputedStyle(element.ownerDocument.body);
     return { actual: element.getBoundingClientRect().width, expected: element.ownerDocument.body.clientWidth - parseFloat(bodyStyle.paddingLeft) - parseFloat(bodyStyle.paddingRight) };
@@ -104,15 +226,25 @@ test("Kartenbausteine: KaTeX lädt eingebettete Schriften, Diagnosen erst auf ih
   await expect(occlusion.frameLocator('iframe[title="Aufgedeckte Karte"]').locator("polygon.mask-outline")).toHaveCount(1);
 });
 
-test("Kartenbausteine: Audio und MP4 spielen im scriptfreien Frame, Vorlesen bleibt im Host", { tag: "@chromium" }, async ({ page }) => {
-  const frame = page.locator('[data-note-demo="rich-media"]').frameLocator('iframe[title="Frage"]');
-  for (const kind of ["audio", "video"]) {
-    const media = frame.locator(kind);
-    await media.evaluate(async (element: HTMLMediaElement) => { element.load(); await element.play(); });
-    await expect.poll(() => media.evaluate((element: HTMLMediaElement) => element.currentTime)).toBeGreaterThan(0);
-    expect(await media.evaluate((element: HTMLMediaElement) => element.error)).toBeNull();
-    await media.evaluate((element: HTMLMediaElement) => element.pause());
-  }
+test("Kartenbausteine: MP4 spielt im scriptfreien Frame, Ton und Vorlesen bleiben im Host", { tag: "@chromium" }, async ({ page }) => {
+  const demo = page.locator('[data-note-demo="rich-media"]');
+  const frame = demo.frameLocator('iframe[title="Frage"]');
+  await expect(frame.locator("audio")).toHaveCount(0);
+  const player = demo.getByRole("group", { name: "Ton", exact: true });
+  await player.getByRole("button", { name: "Ton abspielen", exact: true }).click();
+  await expect.poll(() => player.locator("audio").evaluate((element: HTMLMediaElement) => element.currentTime)).toBeGreaterThan(0);
+  expect(await player.locator("audio").evaluate((element: HTMLMediaElement) => element.error)).toBeNull();
+  await player.getByRole("button", { name: "Weitere Tonoptionen", exact: true }).click();
+  const menu = page.getByRole("dialog", { name: "Weitere Tonoptionen", exact: true });
+  await menu.getByRole("button", { name: "1,5×", exact: true }).click();
+  expect(await player.locator("audio").evaluate((element: HTMLMediaElement) => element.playbackRate)).toBe(1.5);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  const media = frame.locator("video");
+  await media.evaluate(async (element: HTMLMediaElement) => { element.load(); await element.play(); });
+  await expect.poll(() => media.evaluate((element: HTMLMediaElement) => element.currentTime)).toBeGreaterThan(0);
+  expect(await media.evaluate((element: HTMLMediaElement) => element.error)).toBeNull();
+  await media.evaluate((element: HTMLMediaElement) => element.pause());
   const spoken: Array<{ text: string; language: string }> = [];
   await page.exposeFunction("recordNoteSpeech", (text: string, language: string) => spoken.push({ text, language }));
   await page.evaluate(() => {
