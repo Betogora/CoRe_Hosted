@@ -164,9 +164,9 @@ export function cardSearchTermLabel(term: string, categories: readonly CardSearc
     return { label: members.map((member) => member.label).join(" oder "), category: members.find((member) => member.category)?.category ?? null, negated: group.negated };
   }
   const negated = term.startsWith("-");
-  const bare = (negated ? term.slice(1) : term).toLocaleLowerCase("und");
+  const bare = (negated ? term.slice(1) : term).toLowerCase();
   for (const category of categories) {
-    const item = category.items.find((candidate) => candidate.term.toLocaleLowerCase("und") === bare);
+    const item = category.items.find((candidate) => candidate.term.toLowerCase() === bare);
     if (item?.negatedLabel) return { label: negated ? item.negatedLabel : item.label, category: null, negated: false };
     if (item) return { label: category.id === "tags" ? item.tree!.path : item.label, category: category.label, negated };
   }

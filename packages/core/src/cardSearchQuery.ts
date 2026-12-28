@@ -124,10 +124,10 @@ function parseTerm(token: string, context?: CardSearchContext): CardSearchTerm |
   const negated = match[1] === "-";
   const key = match[2].toLowerCase();
   if (key === "did") return { kind: "deck", ids: [...(context?.deckSubtrees?.[match[3]] ?? [match[3]])], negated };
-  if (key === "deck") return { kind: "deck", ids: [...(context?.deckMatches?.[match[3].toLocaleLowerCase("und")] ?? [])], negated };
+  if (key === "deck") return { kind: "deck", ids: [...(context?.deckMatches?.[match[3].toLowerCase()] ?? [])], negated };
   if (key === "mid") return { kind: "notetype", ids: [match[3]], negated };
-  if (key === "note") return { kind: "notetype", ids: [...(context?.noteTypeMatches?.[match[3].toLocaleLowerCase("und")] ?? [])], negated };
-  const value = match[3].toLocaleLowerCase("und");
+  if (key === "note") return { kind: "notetype", ids: [...(context?.noteTypeMatches?.[match[3].toLowerCase()] ?? [])], negated };
+  const value = match[3].toLowerCase();
   if (key === "flag") return /^[0-7]$/.test(value) ? { kind: "flag", value: Number(value), negated } : null;
   if (key === "has") return value === "variant" ? { kind: "variant", negated } : value === "outdated" ? { kind: "outdated", negated } : null;
   if (key === "is") {
@@ -285,7 +285,7 @@ export function cardSearchContextTerms(query: unknown): { deckIds: string[]; dec
     const match = /^(did|deck|note):(.+)$/i.exec(value);
     if (!match) continue;
     const key = match[1].toLowerCase() as keyof typeof found;
-    found[key].add(key === "did" ? match[2] : match[2].toLocaleLowerCase("und"));
+    found[key].add(key === "did" ? match[2] : match[2].toLowerCase());
   }
   return { deckIds: [...found.did], deckNames: [...found.deck], noteTypeNames: [...found.note] };
 }
@@ -433,7 +433,7 @@ function queryItems(query: string): QueryItem[] {
   });
 }
 
-const sameTerm = (left: string, right: string) => left.toLocaleLowerCase("und") === right.toLocaleLowerCase("und");
+const sameTerm = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
 
 type CardSearchTermState = "" | "in" | "out";
 

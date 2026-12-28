@@ -109,8 +109,8 @@ function TermTree({ items, label, query, onQueryChange, action }: { items: reado
 }
 
 function writtenTerms(query: string, categories: readonly CardSearchMenuCategory[]) {
-  const fixed = new Set(categories.flatMap((entry) => entry.items.map((item) => item.term.toLocaleLowerCase("und"))));
-  const terms = (kind: WrittenKind) => cardSearchTermsOfKind(query, kind).filter((term) => !fixed.has(term.replace(/^-/, "").toLocaleLowerCase("und")));
+  const fixed = new Set(categories.flatMap((entry) => entry.items.map((item) => item.term.toLowerCase())));
+  const terms = (kind: WrittenKind) => cardSearchTermsOfKind(query, kind).filter((term) => !fixed.has(term.replace(/^-/, "").toLowerCase()));
   return { since: terms("since"), prop: terms("prop"), field: terms("field") };
 }
 
