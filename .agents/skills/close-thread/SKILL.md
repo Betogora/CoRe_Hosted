@@ -1,6 +1,6 @@
 ---
 name: close-thread
-description: Prüft vor dem Archivieren eines Threads kurz, ob Arbeit, Fragen oder Wissen offen sind, räumt sicher Erledigtes auf und archiviert den Thread, wenn nichts offen ist. Verwenden, wenn der Nutzer einen Thread abschließen, aufräumen oder archivieren will.
+description: Prüft vor dem Abschließen eines Threads kurz, ob Arbeit, Fragen oder Wissen offen sind, räumt sicher Erledigtes auf und settelt den Thread in T3 Code oder archiviert ihn in anderen Apps, wenn nichts offen ist. Verwenden, wenn der Nutzer einen Thread abschließen, aufräumen, setteln oder archivieren will.
 ---
 
 # Close Thread
@@ -23,11 +23,11 @@ Entferne nur, was dieser Thread selbst angelegt hat und was nachweislich erledig
 
 ## 3. Dich selbst fragen
 
-> Ist noch Arbeit zu erledigen? Sind Fragen offen? Gibt es Inhalte, die beim Archivieren verloren gingen?
+> Ist noch Arbeit zu erledigen? Sind Fragen offen? Gibt es Inhalte, die nur in diesem Thread stehen und später fehlen würden?
 
 ## 4. Entscheiden
 
-- **Nein:** Antworte mit einer Zeile wie „Nichts offen, aufgeräumt: …“. Archiviere dann diesen Thread: in T3 Code mit `t3_thread_organize` (`action: "archive"`), sonst in Claude Code mit `mcp__ccd_session_mgmt__archive_session` und in Codex mit `set_thread_archived`.
-- **Ja:** Liste die offenen Punkte knapp auf, höchstens eine Zeile pro Punkt, und frage den Nutzer, ob du sie erledigen, sichern oder verwerfen sollst. Nicht archivieren.
+- **Nein:** Antworte mit einer Zeile wie „Nichts offen, aufgeräumt: …“. Schließe dann diesen Thread ab: In T3 Code settelst du ihn mit `t3_thread_organize` (`action: "settle"`), damit er auffindbar bleibt, und archivierst ihn (`action: "archive"`) nur auf ausdrücklichen Wunsch. Sonst archivierst du ihn, in Claude Code mit `mcp__ccd_session_mgmt__archive_session` und in Codex mit `set_thread_archived`.
+- **Ja:** Liste die offenen Punkte knapp auf, höchstens eine Zeile pro Punkt, und frage den Nutzer, ob du sie erledigen, sichern oder verwerfen sollst. Weder setteln noch archivieren.
 
 Committe und pushe nichts ungefragt. Uncommittete oder ungepushte Arbeit löschst du nie.

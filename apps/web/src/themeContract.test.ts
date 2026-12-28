@@ -41,25 +41,11 @@ function productionFiles(directory: string): string[] {
 }
 
 test("dark theme overrides every semantic role and both themes declare their color scheme", () => {
-  for (const role of ["canvas", "surface", "surface-raised", "surface-muted", "group-depth-0", "group-depth-1", "group-depth-2", "group-depth-3", "group-depth-4", "group-depth-5", "text", "text-secondary", "text-muted", "border", "border-interactive", "focus", "action-primary", "action-primary-hover", "action-primary-active", "info", "success", "warning", "danger", "danger-hover", "info-surface", "success-surface", "warning-surface", "danger-surface"]) {
+  for (const role of ["canvas", "surface", "surface-raised", "surface-muted", "text", "text-secondary", "text-muted", "border", "border-interactive", "focus", "action-primary", "action-primary-hover", "action-primary-active", "info", "success", "warning", "danger", "danger-hover", "info-surface", "success-surface", "warning-surface", "danger-surface"]) {
     assert.match(darkTokens, new RegExp(`--core-${role}:`), `missing dark role ${role}`);
   }
   assert.match(lightTokens, /color-scheme:\s*light/);
   assert.match(darkTokens, /color-scheme:\s*dark/);
-});
-
-test("six group depths darken in light mode, lighten in dark mode and color their deck rows", () => {
-  for (const [tokens, direction] of [[lightTokens, -1], [darkTokens, 1]] as const) {
-    const channels = Array.from({ length: 6 }, (_, depth) => tokenColor(`group-depth-${depth}`, tokens).match(/../g)!.map((channel) => Number.parseInt(channel, 16)));
-    for (let depth = 1; depth < 6; depth += 1) {
-      for (let channel = 0; channel < 3; channel += 1) {
-        assert.ok(Math.sign(channels[depth][channel] - channels[depth - 1][channel]) === direction, `depth ${depth} channel ${channel}`);
-      }
-    }
-  }
-  for (let depth = 0; depth <= 5; depth += 1) {
-    assert.match(styles, new RegExp(`\\.core-deck-summary-row\\[data-deck-depth="${depth}"\\]\\s*\\{\\s*background-color:\\s*var\\(--core-group-depth-${depth}\\)`));
-  }
 });
 
 test("color picker quick colors are the chromatic CoRe brand colors above their 55 % tint", () => {
@@ -115,7 +101,7 @@ test("pointer focus stays frameless while keyboard focus shows one outline", () 
     .join("\n");
   assert.match(styles, /:focus\s*\{[\s\S]*?outline:\s*none\s*!important;[\s\S]*?--tw-ring-shadow:\s*0 0 #0000\s*!important;/);
   assert.match(styles, /\[tabindex\]:not\(\[tabindex="-1"\]\)\):focus-visible\s*\{\s*outline:\s*2px solid var\(--core-focus\)\s*!important;/);
-  assert.doesNotMatch(styles, /core-deck-summary-row:has\([^)]*:focus-visible/);
+  assert.doesNotMatch(styles, /core-deck-(?:summary-)?row:has\([^)]*:focus-visible/);
   assert.doesNotMatch(source, /focus-within:(?:border|outline|ring|shadow)/);
   assert.doesNotMatch(source, /focus(?:-visible)?:(?:border|shadow)/);
 });

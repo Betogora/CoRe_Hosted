@@ -91,6 +91,89 @@ test("Unterstapel zeigen den Zweig wie die Lernen-Liste und öffnen jeden Stapel
   await expect(product.getByTestId("deck-content-study")).toHaveCount(0);
 });
 
+test("Mit gewählten Kacheln zeigen Stapelinhalte direkte Unterstapel als Kacheln und tiefere im Blatt", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("core.deckView.v1", "tiles"));
+  await page.goto("/docs/ui-elements.html?preview=screens");
+  await page.getByRole("searchbox", { name: "Katalog durchsuchen", exact: true }).fill("Produktansichten");
+  await page.getByRole("button", { name: "Stapelinhalte öffnen", exact: true }).click();
+  const product = page.locator(".catalog-product-preview");
+  const tree = product.getByTestId("deck-content-substacks");
+  const heading = product.getByTestId("deck-content-heading");
+  const europe = tree.getByTestId("content-deck-row-catalog-europe");
+  const portugal = page.getByTestId("content-deck-row-catalog-substack-1");
+  const sheet = page.getByRole("dialog", { name: /^Unterstapel von Welt-Hauptstädte \/ Europa/ });
+  await expect(europe).toBeVisible();
+  await expect(tree.getByTestId("content-deck-row-catalog-world")).toHaveCount(0);
+  await expect(portugal).toHaveCount(0);
+  await europe.getByRole("button", { name: /^1 Unterstapel von Welt-Hauptstädte \/ Europa.* anzeigen$/ }).click();
+  await expect(sheet.locator('[data-deck-row="true"]')).toHaveCount(3);
+  await expect(portugal).toHaveAttribute("data-deck-depth", "1");
+  await expect(heading).toContainText("Welt-Hauptstädte");
+  await portugal.getByRole("button", { name: /^Inhalte von .* öffnen$/ }).click();
+  await expect(heading.getByRole("heading", { name: "Portugal", exact: true })).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  const tabs = product.getByRole("tablist", { name: "Stapelinhalte", exact: true });
+  await expect(tabs.getByRole("tab", { name: "Unterstapel", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(portugal).toHaveCount(0);
+});
+
+for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+  test(`Das Unterstapel-Blatt bleibt bei Menüs offen und gibt den Fokus zurück: ${viewport.width} px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/docs/ui-elements.html?preview=screens");
+    await page.getByRole("searchbox", { name: "Katalog durchsuchen", exact: true }).fill("Produktansichten");
+    await page.getByRole("button", { name: "Lernen öffnen", exact: true }).click();
+    const product = page.locator(".catalog-product-preview");
+    await product.getByRole("button", { name: "Als Kacheln anzeigen", exact: true }).click();
+    const tile = product.getByTestId("learn-deck-row-catalog-world");
+    const before = await tile.boundingBox();
+    const toggle = tile.getByRole("button", { name: /^\d+ Unterstapel von Welt-Hauptstädte (anzeigen|ausblenden)$/ });
+    const sheet = page.getByRole("dialog", { name: "Unterstapel von Welt-Hauptstädte", exact: true });
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await expect(sheet).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(await tile.boundingBox()).toEqual(before);
+    if (viewport.width > 768) expect((await sheet.boundingBox())!.width).toBeCloseTo(before!.width, 0);
+    await sheet.getByRole("button", { name: /^Stapeloptionen für Welt-Hauptstädte \/ Europa[^/]*$/ }).click();
+    await expect(page.getByTestId("deck-options-menu-catalog-europe")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("deck-options-menu-catalog-europe")).toHaveCount(0);
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(toggle).toBeFocused();
+  });
+}
+
+test("Escape bricht das Ziehen aus dem Blatt ab, und Drehen schließt das Blatt", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/docs/ui-elements.html?preview=screens");
+  await page.getByRole("searchbox", { name: "Katalog durchsuchen", exact: true }).fill("Produktansichten");
+  await page.getByRole("button", { name: "Lernen öffnen", exact: true }).click();
+  const product = page.locator(".catalog-product-preview");
+  await product.getByRole("button", { name: "Als Kacheln anzeigen", exact: true }).click();
+  const tile = product.getByTestId("learn-deck-row-catalog-world");
+  const sheet = page.getByRole("dialog", { name: "Unterstapel von Welt-Hauptstädte", exact: true });
+  await tile.getByRole("button", { name: /Unterstapel von Welt-Hauptstädte anzeigen$/ }).click();
+  const source = (await sheet.getByTestId("learn-deck-row-catalog-europe").boundingBox())!;
+  await page.mouse.move(source.x + 60, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(source.x + 90, source.y + source.height / 2 + 30, { steps: 4 });
+  await expect(page.getByTestId("drag-chip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("drag-chip")).toHaveCount(0);
+  await page.mouse.up();
+  await expect(sheet).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(sheet).toHaveCount(0);
+  await tile.getByRole("button", { name: /Unterstapel von Welt-Hauptstädte anzeigen$/ }).click();
+  await expect(sheet).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(sheet).toHaveCount(0);
+});
+
 test("Liste und Kacheln bleiben ohne Explorer und teilen die gespeicherte Auswahl mit dem Dashboard", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/docs/ui-elements.html?preview=screens");
@@ -107,8 +190,9 @@ test("Liste und Kacheln bleiben ohne Explorer und teilen die gespeicherte Auswah
   await page.getByRole("searchbox", { name: "Katalog durchsuchen", exact: true }).fill("Produktansichten");
   await page.getByRole("button", { name: "Lernen öffnen", exact: true }).click();
   await expect(product.getByTestId("learn-deck-tiles")).toBeVisible();
-  await product.getByRole("button", { name: "Unterstapel von Welt-Hauptstädte öffnen", exact: true }).click();
-  await expect(product.getByTestId("learn-deck-folder-panel")).toBeVisible();
+  await product.getByRole("button", { name: /Unterstapel von Welt-Hauptstädte anzeigen$/ }).click();
+  await expect(page.getByRole("dialog", { name: "Unterstapel von Welt-Hauptstädte", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   await product.getByRole("button", { name: "Als Liste anzeigen", exact: true }).click();
   await expect(product.getByRole("button", { name: "Inhalte von Biologie öffnen", exact: true })).toBeVisible();
   await expect(product.getByRole("button", { name: /^Inhalte von Welt-Hauptstädte \/ Europa.*öffnen$/ })).toBeVisible();
@@ -234,9 +318,10 @@ for (const theme of matrixThemes) {
       await page.keyboard.press("Escape");
       await product.getByRole("button", { name: "Als Kacheln anzeigen", exact: true }).click();
       await capture("learn-tiles");
-      await product.getByRole("button", { name: "Unterstapel von Welt-Hauptstädte öffnen", exact: true }).click();
-      await expect(product.getByTestId("learn-deck-folder-panel")).toBeVisible();
+      await product.getByRole("button", { name: /Unterstapel von Welt-Hauptstädte anzeigen$/ }).click();
+      await expect(page.getByRole("dialog", { name: "Unterstapel von Welt-Hauptstädte", exact: true })).toBeVisible();
       await capture("learn-branch");
+      await page.keyboard.press("Escape");
       await product.getByRole("button", { name: "Inhalte von Welt-Hauptstädte öffnen", exact: true }).click();
       const tabs = product.getByRole("tablist", { name: "Stapelinhalte", exact: true });
       for (const [label, name] of [
@@ -288,9 +373,10 @@ test("Sammlungsende, Schnellanlage und 200 Prozent Vergrößerung bleiben erreic
     expect(await product.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     if (visualOutput) await page.screenshot({ path: testInfo.outputPath(`${theme}-zoom-200-list.png`) });
     await product.getByRole("button", { name: "Als Kacheln anzeigen", exact: true }).click();
-    await product.getByRole("button", { name: "Unterstapel von Welt-Hauptstädte öffnen", exact: true }).click();
-    await expect(product.getByTestId("learn-deck-folder-panel")).toBeVisible();
+    await product.getByRole("button", { name: /Unterstapel von Welt-Hauptstädte anzeigen$/ }).click();
+    await expect(page.getByRole("dialog", { name: "Unterstapel von Welt-Hauptstädte", exact: true })).toBeVisible();
     if (visualOutput) await page.screenshot({ path: testInfo.outputPath(`${theme}-zoom-200-branch.png`) });
+    await page.keyboard.press("Escape");
     await product.getByRole("button", { name: "Als Liste anzeigen", exact: true }).click();
     await close.click();
     await page.evaluate(() => { document.documentElement.style.zoom = "1"; });
