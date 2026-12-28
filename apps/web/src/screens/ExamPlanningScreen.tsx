@@ -197,8 +197,8 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSetDeckCo
         <section className="dashboard-poster exam-first" data-tone="fog" data-exam-first>
           <h3>{state.decks.length ? "Noch keine Prüfung geplant" : "Noch kein Stapel vorhanden"}</h3>
           {state.decks.length
-            ? <ActionButton variant="primary" icon={Plus} aria-label="Prüfung planen" disabled={addDisabled} onClick={() => requestEditing("new")}><span className="max-sm:hidden">Prüfung planen</span><span className="sm:hidden">Planen</span></ActionButton>
-            : <ActionButton variant="primary" icon={Plus} aria-label="Karten erstellen" onClick={onCreateDeck}><span className="max-sm:hidden">Karten erstellen</span><span className="sm:hidden">Erstellen</span></ActionButton>}
+            ? <ActionButton variant="primary" icon={Plus} aria-label="Prüfung planen" disabled={addDisabled} onClick={() => requestEditing("new")}><span className="max-sm:hidden">Prüfung planen</span><span className="max-[359px]:hidden sm:hidden">Planen</span></ActionButton>
+            : <ActionButton variant="primary" icon={Plus} aria-label="Karten erstellen" onClick={onCreateDeck}><span className="max-sm:hidden">Karten erstellen</span><span className="max-[359px]:hidden sm:hidden">Erstellen</span></ActionButton>}
         </section>
       ) : null}
       <ExamCalendar exams={exams} capacity={capacity} forecast={current ? forecast : null} decks={state.decks} today={civilToday} busy={busy} disabled={saving || Boolean(editing)} onChange={(nextExams, nextCapacity) => setCalendarDraft({ ...preferences.examPlanning, exams: nextExams, capacity: nextCapacity })} />

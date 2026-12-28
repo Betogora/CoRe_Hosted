@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 test.setTimeout(60_000);
 
@@ -85,8 +85,12 @@ test("Zusammenfassung und Mindmap entstehen auch bei geschlossenem Reiter und er
   await openQuizzes(page);
   const tab = (name: string) => page.getByRole("tab", { name, exact: true });
   await tab("Mind Map").click();
-  await page.getByRole("button", { name: "Zusammenfassung und Mindmap erstellen", exact: true }).click();
-  await tab("Unterstapel").click();
+  // Both at once: on a slow machine the demo would be done before the tab closes.
+  const startAndLeave = async (start: Locator) => {
+    const other = await tab("Unterstapel").elementHandle();
+    await start.evaluate((button: HTMLElement, next) => { button.click(); (next as HTMLElement).click(); }, other);
+  };
+  await startAndLeave(page.getByRole("button", { name: "Zusammenfassung und Mindmap erstellen", exact: true }));
   await page.getByText("Die Mindmap zu „Welt-Hauptstädte“ ist fertig.", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Öffnen", exact: true }).click();
   await expect(page.getByTestId("mindmap-node").first()).toBeVisible();
@@ -96,8 +100,7 @@ test("Zusammenfassung und Mindmap entstehen auch bei geschlossenem Reiter und er
   const summaries = page.getByTestId("deck-summaries-panel");
   await expect(summaries.getByTestId("summary-list").getByRole("button", { name: /öffnen$/ })).toHaveCount(1);
   await summaries.getByRole("button", { name: "Zusammenfassung mit KI erstellen", exact: true }).click();
-  await summaries.getByRole("button", { name: "Mit KI erstellen", exact: true }).click();
-  await tab("Unterstapel").click();
+  await startAndLeave(summaries.getByRole("button", { name: "Mit KI erstellen", exact: true }));
   await page.getByText("Die Zusammenfassung zu „Welt-Hauptstädte“ ist fertig.", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Öffnen", exact: true }).click();
   await expect(summaries.getByRole("textbox", { name: "Zusammenfassung bearbeiten", exact: true })).toBeVisible();

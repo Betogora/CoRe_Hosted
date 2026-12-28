@@ -238,6 +238,8 @@ async function dragOntoLearning(page: Page, source: Locator) {
   if ((await learning.boundingBox())!.y > 740) {
     await page.mouse.move(180, 880, { steps: 12 });
     await expect.poll(async () => (await learning.boundingBox())!.y).toBeLessThan(600);
+    // Away from the edge the page stands still again.
+    await page.mouse.move(180, 450);
   }
   const to = (await learning.boundingBox())!;
   await page.mouse.move(to.x + 30, to.y + 60, { steps: 12 });
