@@ -54,6 +54,8 @@ import { bindFieldTimingsAccount } from "#web/fieldTimings.ts";
 import { DeckAppearanceIcon } from "#web/ui/deckAppearance.tsx";
 import { DeckDeleteDialog, DeckOptionsMenu } from "#web/ui/DeckOptionsMenu.tsx";
 import { DECK_TREE_VIEW_OPTIONS, DeckTree } from "#web/ui/DeckTree.tsx";
+import { buildDeckSheetNodes, DeckSheetAnchor, SubdeckToggle } from "#web/ui/DeckSheet.tsx";
+import { DeckDone, DeckPlayButton, DeckStatus, DeckStatusBar } from "#web/ui/deckStatus.tsx";
 import type { SelectionVariantActions } from "#web/screens/cardList/VariantSelectionDialog.tsx";
 import type { DeckVariantActions } from "#web/ui/DeckOptionsMenu.tsx";
 import type { DeckTreeView } from "#web/ui/deckTreeView.ts";
@@ -490,6 +492,7 @@ function DecksDemo({ section }: { section: string }) {
   const [treeView, setTreeView] = useState<DeckTreeView>("list");
   const [treeSort, setTreeSort] = useState<DeckTreeSort>(DEFAULT_DECK_TREE_SORT);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [subdecksOpen, setSubdecksOpen] = useState(false);
   const toast = useToast();
   const rows = createDeckLibraryModel(decks, { now: `${today}T12:00:00Z`, timeZone: "Europe/Berlin" }).rows;
   const row = rows.find((entry) => entry.id === deck.id)!;
@@ -500,7 +503,7 @@ function DecksDemo({ section }: { section: string }) {
     {section === "stapel" && <Demo title="DeckSubstacksPanel" wide><DeckSubstacksPanel rows={rows} current={row} onOpenDeck={(id) => toast(`Stapel: ${rows.find((entry) => entry.id === id)?.path}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetCoreMode={mode} onMoveDeck={move} onDeleteDeck={remove} /></Demo>}
     {section === "stapel" && <Demo title="DeckOptionsMenu"><DeckOptionsMenu row={row} decks={decks} onStudy={() => toast("Lernen gestartet.")} onPractice={() => toast("Alle Karten frei üben geöffnet.")} onSetCoreMode={mode} onMoveDeck={move} onDeleteDeck={remove} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} /></Demo>}
     {section === "stapel" && <Demo title="DeckDeleteDialog"><ActionButton variant="destructive" onClick={() => setDeleteOpen(true)}>Löschdialog öffnen</ActionButton><DeckDeleteDialog open={deleteOpen} deckName={row.deck.name} descendantCount={row.descendantCount} totalCards={row.summary.totalCards} deleting={false} onCancel={() => setDeleteOpen(false)} onConfirm={() => { setDeleteOpen(false); toast("Beispiel bestätigt."); }} /></Demo>}
-    {section === "stapel" && <Demo title="DeckTree · Liste mit sortierbarem Spaltenkopf und Kacheln" wide><div className="catalog-row"><CoreIconSegmentedControl ariaLabel="Stapelansicht" options={DECK_TREE_VIEW_OPTIONS} value={treeView} onValueChange={setTreeView} /></div><DeckTree rows={rows} mode="learn" view={treeView} sort={treeSort} onSortChange={setTreeSort} onActivate={(entry) => toast(`Inhalt: ${entry.name}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onPractice={(entry) => toast(`Frei üben: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetDeckCoreMode={mode} onMoveDeck={move} onDeleteDeck={remove} collapsedDeckIds={collapsed} onDeckExpansionChange={(id, expanded) => setCollapsed((current) => {
+    {section === "stapel" && <Demo title="DeckTree · Liste mit sortierbarem Spaltenkopf und Kacheln mit Blatt" wide><div className="catalog-row"><CoreIconSegmentedControl ariaLabel="Stapelansicht" options={DECK_TREE_VIEW_OPTIONS} value={treeView} onValueChange={setTreeView} /></div><DeckTree rows={rows} mode="learn" view={treeView} sort={treeSort} onSortChange={setTreeSort} onActivate={(entry) => toast(`Inhalt: ${entry.name}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onPractice={(entry) => toast(`Frei üben: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetDeckCoreMode={mode} onMoveDeck={move} onDeleteDeck={remove} collapsedDeckIds={collapsed} onDeckExpansionChange={(id, expanded) => setCollapsed((current) => {
       const ids: readonly string[] = typeof id === "string" ? [id] : id;
       return expanded ? current.filter((value) => !ids.includes(value)) : [...new Set([...current, ...ids])];
     })} /></Demo>}
@@ -508,6 +511,15 @@ function DecksDemo({ section }: { section: string }) {
       const ids: readonly string[] = typeof id === "string" ? [id] : id;
       return expanded ? current.filter((value) => !ids.includes(value)) : [...new Set([...current, ...ids])];
     })} /></div></Demo>}
+    {section === "stapel" && <Demo title="DeckStatus · offen, erledigt und leer"><div className="grid max-w-sm gap-4">
+      <div className="grid gap-2"><DeckStatus large path={row.path} summary={{ ...row.summary, newCards: 12, inProgressCards: 3, dueCards: 38 }} /><DeckStatusBar summary={{ ...row.summary, newCards: 12, inProgressCards: 3, dueCards: 38 }} /></div>
+      <DeckStatus path={row.path} summary={{ ...row.summary, newCards: 0, inProgressCards: 0, dueCards: 0 }} />
+      <DeckStatus path={row.path} summary={{ ...row.summary, totalCards: 0, newCards: 0, inProgressCards: 0, dueCards: 0 }} />
+    </div></Demo>}
+    {section === "stapel" && <Demo title="DeckDone"><DeckDone /></Demo>}
+    {section === "stapel" && <Demo title="DeckPlayButton"><DeckPlayButton path={row.path} onStudy={() => toast(`Lernstart: ${row.name}`)} /></Demo>}
+    {section === "stapel" && <Demo title="SubdeckToggle"><SubdeckToggle count={row.childrenCount} path={row.path} open={subdecksOpen} onClick={() => setSubdecksOpen((open) => !open)} /></Demo>}
+    {section === "stapel" && <Demo title="DeckSheetAnchor"><DeckSheetAnchor className="core-deck-tile" node={buildDeckSheetNodes(rows).find((node) => node.children.length > 0)!} renderRow={({ node, depth, toggle }) => <li className="core-deck-row" data-deck-depth={depth} style={{ "--core-deck-depth": depth } as React.CSSProperties}><DeckAppearanceIcon deck={node.deck} className="size-6" iconSize={18} /><div className="core-deck-row-main"><span className="core-deck-row-name">{node.name}</span>{toggle}</div></li>}>{(toggle) => <><div className="core-deck-tile-header"><span className="core-deck-tile-name">Stapel</span></div><div className="core-deck-tile-foot">{toggle}</div></>}</DeckSheetAnchor></Demo>}
     {section === "charts" && <Demo title="StudyHeatmap" wide><StudyHeatmap heatmap={heatmapDemo} formatDayLabel={(day) => `${day.key}: ${day.count} gelernt, ${day.forecastCount} voraussichtlich fällig`} /></Demo>}
     {section === "charts" && <Demo title="StudyHeatmap · Serie daneben (Statistik)" wide><StudyHeatmap streakAside heatmap={heatmapDemo} formatDayLabel={(day) => `${day.key}: ${day.count} gelernt, ${day.forecastCount} voraussichtlich fällig`} /></Demo>}
   </>;
@@ -1224,7 +1236,7 @@ export const DEMO_GROUPS = [
   { id: "struktur", section: "shared", title: "Abschnittskopf, Schritte und Reiter", description: "Kopf jeder Fläche, nummerierte Schritte und Unterstreichungs-Reiter, im Stapelkopf und im Karteneditor.", components: ["SectionHeader", "Steps", "CoreTabs", "CoreTabPanel"], wide: true, render: () => <StructureDemo section="struktur" /> },
   { id: "headings", section: "shared", title: "Seitenköpfe", description: "Seitentitel sowie Köpfe von Lernen und Kartenverwaltung.", components: ["PageHeader", "LearningAreaHeader"], render: () => <><FoundationsDemo section="headings" /><NavigationDemo section="headings" /></> },
   { id: "navigation", section: "shared", title: "Navigation und Einstellungsdialog", description: "Responsive Hauptnavigation, CoRe-Wortmarke und der gemeinsame Rahmen der Einstellungsdialoge.", components: ["AppNavigation", "IslandLead", "IslandOthers", "CoreWordmark", "SettingsDialog"], render: () => <><NavigationDemo section="navigation" /><ProductViewsDemo kind="settings" /></> },
-  { id: "stapel", section: "shared", title: "Stapelbaum, Menü, Identität und Kartentabelle", description: "Sortierbarer Stapelbaum mit seinen Zeilen, Unterstapel, Optionsmenü mit Löschdialog, Icon und Farbe eines Stapels sowie die Kartentabelle der Kartenverwaltung.", components: ["DeckOptionsMenu", "DeckDeleteDialog", "DeckTree", "DeckAppearanceIcon"], wide: true, render: () => <><DecksDemo section="stapel" /><FoundationsDemo section="symbols" /><ProductViewsDemo kind="decks" /></> },
+  { id: "stapel", section: "shared", title: "Stapelbaum, Menü, Identität und Kartentabelle", description: "Sortierbarer Stapelbaum mit Zeilen, Kacheln und Unterstapel-Blatt, Tagesstand, Optionsmenü mit Löschdialog, Icon und Farbe eines Stapels sowie die Kartentabelle der Kartenverwaltung.", components: ["DeckOptionsMenu", "DeckDeleteDialog", "DeckTree", "DeckStatus", "DeckDone", "DeckStatusBar", "DeckPlayButton", "DeckSheetAnchor", "SubdeckToggle", "DeckAppearanceIcon"], wide: true, render: () => <><DecksDemo section="stapel" /><FoundationsDemo section="symbols" /><ProductViewsDemo kind="decks" /></> },
   { id: "charts", section: "fachmuster", title: "Kennzahlen und Heatmap", description: "Einzelne Kennzahl, Kennzahlkacheln, Kennzahlzeile und Lern-Heatmap.", components: ["StatTile", "StatPosters", "MetricRow", "StudyHeatmap"], wide: true, render: () => <><FoundationsDemo section="charts" /><DecksDemo section="charts" /></> },
   { id: "inhalt", section: "karten", title: "Kartendarstellung", description: "Kartenfläche der Verwaltungsvorschau mit Vorder- und Rückseite, die Auswahlliste von Karte und Quiz und der Tonspieler.", components: ["CardPresentationSurface", "NoteCardContent", "ChoiceOptionList", "CardSoundPlayer"], wide: true, render: () => <><ContentDemo section="inhalt" />{CHOICE_DEMOS.map((demo) => <ChoiceOptionListDemo key={demo.mode} {...demo} />)}<SoundPlayerDemo /></> },
   { id: "importbericht", section: "fachmuster", title: "Importbericht", description: "Hinweise zu einem Anki-Paket vor und nach der Übernahme, seine Notiztypen und übersprungene Zeilen im Textimport.", components: ["ImportNotices", "ImportNotetypes", "ImportStatus"], wide: true, render: ImportReportDemo },
