@@ -47,7 +47,7 @@ export function codeFootprint() {
     { label: "Prüfungen", files: ["ExamPlanningScreen", "ExamPlanEditor"], color: "var(--core-action-primary)" },
     { label: "Statistik", files: ["StatisticsScreen", "StatisticsDeckTable"], color: "var(--core-learning-status-due)" },
     { label: "Konto & Sync", files: ["AuthGateScreen", "SettingsDialog", "SettingsDialogFrame", "SettingsScreen", "SyncConflictPanel"], color: "var(--core-learning-progress-completed)" },
-    { label: "Hilfe", files: ["HelpScreen", "help/helpStories", "help/helpReference"], color: "var(--core-text-secondary)" },
+    { label: "Hilfe", files: ["HelpScreen", "help/TryOut", "help/RecallCurve", "help/Methods", "help/MethodPage", "help/Reference"], color: "var(--core-text-secondary)" },
   ];
   const files = [...SOURCE_ROOTS.flatMap(sourceFiles), ...sourceFiles("api"), "apps/web/src/styles.css"].filter((file) => !file.endsWith(".d.ts") && file !== "packages/data/src/database.types.ts");
   const counts = files.map((file) => ({ file, lines: text(file).split("\n").filter((line) => line.trim()).length }));
@@ -308,7 +308,7 @@ export async function synchronizeDocs(mode: "write" | "check") {
     .map((file) => [`/fonts/${file.replaceAll("\\", "/")}`, `data:font/woff2;base64,${readFileSync(path.join(root, "apps/web/public/fonts", file)).toString("base64")}`]));
   for (const [file, url] of fonts) styles = styles.replaceAll(file, url);
   const images = new Map([["/core-brain.svg", `data:image/svg+xml;base64,${Buffer.from(text("apps/web/public/core-brain.svg")).toString("base64")}`]]);
-  const css = `${styles}\n${text("apps/web/src/ui/brainMascot.css")}\n${text("scripts/docsSite.css")}\n${text("scripts/uiCatalog.css")}`;
+  const css = `${styles}\n${text("apps/web/src/ui/brainMascot.css")}\n${text("apps/web/src/screens/help/help.css")}\n${text("scripts/docsSite.css")}\n${text("scripts/uiCatalog.css")}`;
   const viewer = compiler.transpileModule(text("scripts/docsViewer.ts"), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   const runtime = currentRuntime(inputs) ?? inlineScript(await buildCatalogRuntime(fonts, images));
   const results = new Map<string, string>();

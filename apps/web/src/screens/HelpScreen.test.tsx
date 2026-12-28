@@ -4,46 +4,50 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { appRouteToUrl, createViewRoute, HELP_TOPICS, parseAppRouteFromUrl, type HelpTopic } from "../appNavigation.ts";
 import { projectAppRoute } from "../useAppNavigation.ts";
 import { HelpScreen } from "./HelpScreen.tsx";
-import { memoryChartLayout } from "./help/helpStories.tsx";
+import { cardAfter, EXAMPLE_ANSWERS, GOOD_CONTACTS, YEARS_BY_TARGET } from "./help/exampleSchedule.ts";
 
 const render = (topic: HelpTopic | null) => renderToStaticMarkup(<HelpScreen topic={topic} onSelectTopic={() => undefined} />);
 
-test("the help entry shows the essentials and links every topic as its own page", () => {
+test("the help shows its three parts, the example and a real link to each method", () => {
   const markup = render(null);
 
   assert.match(markup, /<h2[^>]*data-screen-heading[^>]*>Hilfe<\/h2>/);
   assert.doesNotMatch(markup, /Hilfe<\/button>/);
-  assert.match(markup, /<section[^>]*aria-labelledby="help-intro-heading"[\s\S]*?<h3 id="help-intro-heading"[^>]*>So lernst du mit CoRe<\/h3>/);
-  assert.match(markup, /<h3 id="help-rating-heading"[^>]*>So bewertest du<\/h3>/);
-  // The rating guide takes its example from the real scheduler at the default deck settings.
-  assert.match(markup, /Mit 93\u00a0% Zielerinnerung kommt eine neue Karte, immer mit „Gut“ bewertet, nach 10 Minuten und dann nach 4, 16, 44 und 112 Tagen wieder\./);
-  assert.match(markup, /<nav[^>]*aria-labelledby="help-topics-heading"/);
-  for (const topic of HELP_TOPICS) {
-    assert.match(markup, new RegExp(`<a href="/hilfe\\?topic=${topic}"[^>]*data-help-topic-link="${topic}"`));
-  }
-  assert.match(markup, /Aktiv abrufen\.[\s\S]*?data-help-topic-link="active-recall"[^>]*>Active\u00a0Recall wird <span[^>]*>Smarter\u00a0Recall<svg[\s\S]*?Ehrlich bewerten\./);
-  assert.match(markup, /Rechtzeitig wiederholen\.[\s\S]*?data-help-topic-link="spaced-repetition"[^>]*>Spaced\u00a0Repetition wird <span[^>]*>Content\u00a0Repetition<svg[\s\S]*?help-rating-heading/);
-  assert.doesNotMatch(markup, /data-testid="active-recall-visual"|data-testid="spaced-repetition-visual"|help-card-management|help-exam-session|ABC of FSRS/);
+  assert.match(markup, /<nav[^>]*aria-label="Inhalt der Hilfe"[\s\S]*?aria-current="location"[^>]*>Beispielkarte<[\s\S]*?>Methoden<[\s\S]*?>Nachschlagen<[\s\S]*?<\/nav>/);
+  for (const step of ["Aktiv abrufen", "Bewerten", "Wiederholen"]) assert.match(markup, new RegExp(`<h4[^>]*>[\\s\\S]{0,60}${step}</h4>`));
+  assert.match(markup, /aria-pressed="true"[^>]*aria-label="Bewertung Gut: 44\sTage"/);
+  assert.match(markup, /href="\/hilfe\?topic=active-recall"[\s\S]*?Warum ändert sich die Frage\?[\s\S]*?Content Variation[\s\S]*?href="\/hilfe\?topic=spaced-repetition"[\s\S]*?Warum werden die Abstände länger\?[\s\S]*?Spaced Repetition/);
+  assert.equal(markup.match(/aria-expanded="false"/g)?.length, 5);
 });
 
-test("a topic page carries its title, a way back to the entry and the full depth", () => {
-  const pages: ReadonlyArray<[HelpTopic, string, RegExp]> = [
-    ["active-recall", "Active\u00a0Recall wird Smarter\u00a0Recall", /data-testid="active-recall-visual"[\s\S]*CoRe verändert die Frage, nicht das Wissen/],
-    ["spaced-repetition", "Spaced\u00a0Repetition wird Content\u00a0Repetition", /CoRe nutzt dafür den FSRS-Algorithmus[\s\S]*data-testid="spaced-repetition-visual"/],
-    ["planung", "So plant CoRe deine Wiederholungen", /So arbeitet ein Spaced-Repetition-Scheduler[\s\S]*Transparenz zum aktuellen Scheduler[\s\S]*Abrufwahrscheinlichkeit \(R\)[\s\S]*href="https:\/\/github\.com\/open-spaced-repetition\/awesome-fsrs\/wiki\/ABC-of-FSRS"/],
-    ["varianten", "Was bei Varianten geschützt bleibt", /Deine Originalkarte bleibt immer erhalten\./],
-    ["pruefungssitzung", "So läuft eine Prüfungssitzung", /Die Zielkarten eines Tages bleiben fest\./],
-    ["kartenverwaltung", "So arbeitest du in der Kartenverwaltung", /<code>is:due<\/code>[\s\S]*<kbd>Strg<\/kbd>\+<kbd>Z<\/kbd>/],
-  ];
-  for (const [topic, title, content] of pages) {
+test("every address of the help leads to its page or opens its question", () => {
+  const pages: Readonly<Record<HelpTopic, [title: string, content: RegExp]>> = {
+    "active-recall": ["Content Variation", /Deine Originalkarte bleibt immer erhalten\./],
+    varianten: ["Content Variation", /<h3 id="core-help-varianten"[^>]*>Wann bekomme ich eine Variante\?/],
+    "spaced-repetition": ["Spaced Repetition", /Abstände bei einer neuen Karte, jedes Mal „Gut“/],
+    planung: ["Spaced Repetition", /<h3 id="core-help-planung"[\s\S]*href="https:\/\/github\.com\/open-spaced-repetition\/awesome-fsrs\/wiki\/ABC-of-FSRS"/],
+    pruefungssitzung: ["Hilfe", /id="core-help-pruefungssitzung"[^>]*aria-expanded="true"[\s\S]*Deine Aufgaben für heute bleiben bestehen\./],
+    kartenverwaltung: ["Hilfe", /id="core-help-kartenverwaltung"[^>]*aria-expanded="true"[\s\S]*<code>is:due<\/code>/],
+  };
+  for (const topic of HELP_TOPICS) {
+    const [title, content] = pages[topic];
     const markup = render(topic);
     assert.match(markup, new RegExp(`data-help-topic="${topic}"`));
-    assert.match(markup, /<button[^>]*>[\s\S]*?Hilfe<\/button>/, `${topic}: Rücklink fehlt`);
-    assert.match(markup, new RegExp(`<h2[^>]*data-screen-heading[^>]*>${title}</h2>`));
-    assert.match(markup, content);
-    assert.doesNotMatch(markup, /So lernst du mit CoRe|data-help-topic-link/);
-    assert.doesNotMatch(markup, /<h2(?![^>]*data-screen-heading)/);
+    assert.match(markup, new RegExp(`<h2[^>]*data-screen-heading[^>]*>${title}</h2>`), topic);
+    assert.match(markup, content, topic);
+    assert.equal(/<nav[^>]*aria-label="Inhalt der Hilfe"/.test(markup), title === "Hilfe", topic);
   }
+});
+
+test("the examples of the help come from the scheduler at the default deck settings", () => {
+  assert.deepEqual(GOOD_CONTACTS.map(({ span }) => `${span.value} ${span.unit}`), ["10 Min.", "4 Tage", "16 Tage", "44 Tage", "112 Tage"]);
+  assert.deepEqual(GOOD_CONTACTS.slice(0, 4).map(({ variant }) => variant), [0, 1, 2, 3]);
+  const card = cardAfter(EXAMPLE_ANSWERS);
+  assert.equal(card.day, 20);
+  assert.equal(card.outcomes.again.dueDays < 1, true);
+  assert.deepEqual((["hard", "good", "easy"] as const).map((rating) => Math.round(card.outcomes[rating].dueDays)), [16, 44, 84]);
+  assert.equal(Math.round(card.outcomes.good.recallAt(card.outcomes.good.dueDays)), 93);
+  assert.deepEqual(YEARS_BY_TARGET.map(({ percent, days }) => [percent, days.length]), [[90, 3], [93, 4], [95, 6]]);
 });
 
 test("entry, topic and back are browser history entries with shareable URLs", () => {
@@ -58,18 +62,4 @@ test("entry, topic and back are browser history entries with shareable URLs", ()
   assert.equal(appRouteToUrl(createViewRoute("hilfe")), "/hilfe");
   assert.equal(projectAppRoute(parseAppRouteFromUrl("/hilfe?topic=unbekannt")).helpTopic, null);
   assert.equal(projectAppRoute(parseAppRouteFromUrl("/lernen?topic=planung")).helpTopic, null);
-});
-
-test("the memory chart fits its width: curves end at the plot edge and narrow charts keep their labels inside", () => {
-  for (const width of [288, 358, 559, 560, 880, 1100]) {
-    const layout = memoryChartLayout(width);
-    assert.equal(layout.compact, width < 560, `${width}: Kompaktlage`);
-    assert.equal(layout.x(72), layout.axisX, `${width}: Achsbeginn`);
-    assert.equal(layout.x(928), layout.plotRight, `${width}: Kurven enden am Plotrand`);
-    assert.ok(layout.plotRight < width, `${width}: Plot ragt über die Breite`);
-    assert.ok(layout.targetY - layout.fullY >= 110, `${width}: Kurvenbereich zu flach`);
-  }
-  // From the wide layout on, the labels centred under the first review stay clear of the y axis.
-  const wide = memoryChartLayout(560);
-  assert.ok(wide.x(220) - 80 > wide.axisX);
 });

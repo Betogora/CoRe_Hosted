@@ -1,4 +1,8 @@
 import { colorContrast } from "#core/colorMath.ts";
+import { EXAM_RETENTION_LEVELS } from "#core/examPlanSettings.ts";
+
+const GOAL_LABELS = ["Bestehen", "Gute Note", "Sehr gute Note", "Bestmöglich abschneiden"];
+export const EXAM_GOALS = EXAM_RETENTION_LEVELS.map((retention, index) => ({ retention, label: GOAL_LABELS[index] }));
 
 const LONG_DATE = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const SHORT_DATE = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });

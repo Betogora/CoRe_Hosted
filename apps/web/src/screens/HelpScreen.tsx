@@ -1,10 +1,15 @@
 import React from "react";
-import type { LucideIcon } from "lucide-react";
-import { CalendarCheck, ChevronRight, Clock3, Layers, Shapes } from "lucide-react";
-import { appRouteToUrl, createViewRoute, type HelpTopic } from "../appNavigation.ts";
+import { flushSync } from "react-dom";
+import type { HelpTopic } from "../appNavigation.ts";
 import { PageHeader } from "../ui/coreUi.tsx";
-import { CardManagementTopic, ExamSessionTopic, PlanningTopic, RatingGuidePanel, VariantsTopic } from "./help/helpReference.tsx";
-import { ActiveRecallStory, IntroCardStack, SpacedRepetitionStory } from "./help/helpStories.tsx";
+import { bringUp, clearance, headId, keepInPlace, reducedMotion, type EntryId, type Opener } from "./help/disclosure.tsx";
+import { HelpNav, PAGES, PARTS, type PageId, type PartId } from "./help/HelpNav.tsx";
+import { MethodPage } from "./help/MethodPage.tsx";
+import { Methods } from "./help/Methods.tsx";
+import { Reference } from "./help/Reference.tsx";
+import { TryOut } from "./help/TryOut.tsx";
+import { useExampleCard, type Example } from "./help/useExampleCard.ts";
+import { regionOf, useHelpParts } from "./help/useHelpParts.ts";
 
 export interface HelpScreenProps {
   /** Open topic; `null` shows the entry. */
@@ -12,134 +17,117 @@ export interface HelpScreenProps {
   onSelectTopic: (topic: HelpTopic | null) => void;
 }
 
-const HELP_TOPIC_PAGES: Record<HelpTopic, { title: string; content: React.ComponentType }> = {
-  "active-recall": { title: "Active\u00a0Recall wird Smarter\u00a0Recall", content: ActiveRecallStory },
-  "spaced-repetition": { title: "Spaced\u00a0Repetition wird Content\u00a0Repetition", content: SpacedRepetitionStory },
-  planung: { title: "So plant CoRe deine Wiederholungen", content: PlanningTopic },
-  varianten: { title: "Was bei Varianten geschützt bleibt", content: VariantsTopic },
-  pruefungssitzung: { title: "So läuft eine Prüfungssitzung", content: ExamSessionTopic },
-  kartenverwaltung: { title: "So arbeitest du in der Kartenverwaltung", content: CardManagementTopic },
+/** Every topic has an address: the methods and their sections are pages, the rest are questions on the help itself. */
+const PLACE_OF_TOPIC: Readonly<Record<HelpTopic, { page: PageId; section?: string } | { entry: EntryId }>> = {
+  "active-recall": { page: "active-recall" },
+  varianten: { page: "active-recall", section: "core-help-varianten" },
+  "spaced-repetition": { page: "spaced-repetition" },
+  planung: { page: "spaced-repetition", section: "core-help-planung" },
+  pruefungssitzung: { entry: "pruefungssitzung" },
+  kartenverwaltung: { entry: "kartenverwaltung" },
 };
 
-const REFERENCE_TOPICS: ReadonlyArray<{ topic: HelpTopic; icon: LucideIcon }> = [
-  { topic: "planung", icon: Clock3 },
-  { topic: "varianten", icon: Shapes },
-  { topic: "pruefungssitzung", icon: CalendarCheck },
-  { topic: "kartenverwaltung", icon: Layers },
-];
-
-const LEARNING_STEPS: ReadonlyArray<{ label: string; text: string; topic?: HelpTopic }> = [
-  { label: "Aktiv abrufen", text: "Überlege dir die Antwort, bevor du sie ansiehst.", topic: "active-recall" },
-  { label: "Ehrlich bewerten", text: "Je sicherer du dich erinnerst, desto länger wartet CoRe, bis es dir die Karte wieder zeigt." },
-  { label: "Rechtzeitig wiederholen", text: "CoRe zeigt dir jede Karte, kurz bevor du sie vergessen würdest. Sitzt sie gut, kommt dieselbe Frage in neuen Worten.", topic: "spaced-repetition" },
-];
-
-/** A real link to the topic, so it can be shared or opened in a new tab; a plain click stays in the app. */
-function HelpTopicLink({ topic, onSelectTopic, className, children }: { topic: HelpTopic; onSelectTopic: HelpScreenProps["onSelectTopic"]; className: string; children: React.ReactNode }) {
-  return (
-    <a
-      href={appRouteToUrl(createViewRoute("hilfe", { helpTopic: topic }))}
-      className={className}
-      data-help-topic-link={topic}
-      onClick={(event) => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        onSelectTopic(topic);
-      }}
-    >
-      {children}
-    </a>
-  );
-}
-
-function TopicLinkLabel({ title }: { title: string }) {
-  const lastSpace = title.lastIndexOf(" ");
-  return (
-    <>
-      {title.slice(0, lastSpace + 1)}
-      <span className="whitespace-nowrap">{title.slice(lastSpace + 1)}<ChevronRight size={15} className="ml-1 inline-block align-[-0.15em]" aria-hidden="true" /></span>
-    </>
-  );
-}
-
-function HelpHome({ onSelectTopic }: Pick<HelpScreenProps, "onSelectTopic">) {
-  return (
-    <div className="grid min-w-0 gap-12">
-      <section className="grid min-w-0 items-start gap-12 lg:grid-cols-2" aria-labelledby="help-intro-heading">
-        <div className="max-w-2xl">
-          <h3 id="help-intro-heading" className="core-heading-2 text-core-text">So lernst du mit CoRe</h3>
-          <p className="mt-4 text-pretty core-body-large leading-relaxed text-core-secondary">
-            Mit CoRe behältst du Wissen über die nächste Prüfung hinaus. Dafür verbinden wir zwei bewährte Methoden und entwickeln sie weiter.
-          </p>
-          <ol className="mt-6 border-t border-core-border">
-            {LEARNING_STEPS.map((step, index) => (
-              <li key={step.label} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 border-b border-core-border py-4">
-                <span className="core-caption font-semibold leading-[1.625rem] tabular-nums text-core-muted" aria-hidden="true">0{index + 1}</span>
-                <div className="min-w-0">
-                  <p className="core-body-large leading-relaxed text-core-secondary"><span className="font-semibold text-core-text">{step.label}.</span> {step.text}</p>
-                  {step.topic ? (
-                    <p className="mt-2">
-                      <HelpTopicLink topic={step.topic} onSelectTopic={onSelectTopic} className="rounded-control py-1.5 core-control-label font-semibold text-core-action underline-offset-4 hover:underline">
-                        <TopicLinkLabel title={HELP_TOPIC_PAGES[step.topic].title} />
-                      </HelpTopicLink>
-                    </p>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <div className="hidden min-w-0 lg:block">
-          <IntroCardStack />
-        </div>
-      </section>
-
-      <RatingGuidePanel />
-
-      <nav className="min-w-0 max-w-2xl lg:w-[calc(50%-1.5rem)]" aria-labelledby="help-topics-heading">
-        <h3 id="help-topics-heading" className="core-heading-2 text-core-text">Nachschlagen</h3>
-        <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-          {REFERENCE_TOPICS.map(({ topic, icon: Icon }) => (
-            <li key={topic} className="grid">
-              <HelpTopicLink topic={topic} onSelectTopic={onSelectTopic} className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3.5 rounded-control border border-core-border bg-core-surface px-5 py-4 text-left transition-colors hover:border-core-border-strong hover:bg-core-subtle">
-                <Icon size={24} className="text-core-action" aria-hidden="true" />
-                <span className="break-words core-heading-3 text-core-text">{HELP_TOPIC_PAGES[topic].title}</span>
-                <ChevronRight size={20} className="self-center text-core-muted transition-[color,transform] group-hover:translate-x-0.5 group-hover:text-core-action group-focus-visible:text-core-action motion-reduce:transition-none" aria-hidden="true" />
-              </HelpTopicLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    </div>
-  );
+function Part({ id, note, children }: { id: PartId; note?: string; children: React.ReactNode }) {
+  return <section className="core-help-part" aria-labelledby={id}><h3 id={id} className="core-help-title" tabIndex={-1}><span>{PARTS.find((part) => part.id === id)!.title}</span></h3>{note ? <p className="core-help-part-note">{note}</p> : null}{children}</section>;
 }
 
 export function HelpScreen({ topic, onSelectTopic }: HelpScreenProps) {
-  const rootRef = React.useRef<HTMLDivElement>(null);
-  const shownTopicRef = React.useRef(topic);
-  const page = topic ? HELP_TOPIC_PAGES[topic] : null;
-  const Content = page?.content;
+  const root = React.useRef<HTMLDivElement>(null);
+  const example = useExampleCard();
+  const place = topic ? PLACE_OF_TOPIC[topic] : null;
+  const page = place && "page" in place ? place.page : null;
+  const section = place && "page" in place ? place.section : undefined;
+  const addressed = place && "entry" in place ? place.entry : null;
+  const { current, jump, mark } = useHelpParts(root, !page);
+  /** One question may be open at a time. */
+  const [entry, setEntry] = React.useState<EntryId | null>(addressed);
+  const shownPage = React.useRef<PageId | null>(null);
 
-  React.useEffect(() => {
-    const previousTopic = shownTopicRef.current;
-    shownTopicRef.current = topic;
-    const root = rootRef.current;
-    if (previousTopic === topic || !root) return;
-    const opener = previousTopic && !topic ? root.querySelector<HTMLElement>(`[data-help-topic-link="${previousTopic}"]`) : null;
-    if (opener) {
-      opener.focus({ preventScroll: true });
-      opener.scrollIntoView({ block: "center" });
+  /** An address with a question opens it and leads to it. */
+  React.useLayoutEffect(() => {
+    if (!addressed) return;
+    setEntry(addressed);
+    const head = document.getElementById(headId(addressed));
+    head?.focus({ preventScroll: true });
+    head?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [addressed]);
+
+  /** A page starts at its top or at the section asked for. Back on the help the poster has the focus; on the browser's way back the app restores the exact position. */
+  React.useLayoutEffect(() => {
+    const left = shownPage.current;
+    shownPage.current = page;
+    if (page) {
+      const heading = section ? document.getElementById(section) : root.current!.querySelector<HTMLElement>("[data-screen-heading]");
+      heading?.focus({ preventScroll: true });
+      if (section) heading?.scrollIntoView({ block: "start", behavior: "instant" });
+      else regionOf(root.current!).scrollTo({ top: 0, behavior: "instant" });
       return;
     }
-    root.closest(".core-screen-region")?.scrollTo({ top: 0 });
-    window.scrollTo({ top: 0 });
-    root.querySelector<HTMLElement>("[data-screen-heading]")?.focus({ preventScroll: true });
-  }, [topic]);
+    if (!left || addressed) return;
+    const opener = document.getElementById(`core-help-${left}`);
+    opener?.focus({ preventScroll: true });
+    opener?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [page, section]);
 
+  const opener: Opener = {
+    open: entry,
+    toggle(target) {
+      const head = document.getElementById(headId(target));
+      if (!head) return;
+      const closes = entry === target;
+      keepInPlace(head, () => setEntry(closes ? null : target));
+      mark("core-help-lookup");
+      if (!closes) bringUp(head);
+      /** The address names one question only as long as it is the open one. */
+      if (addressed) onSelectTopic(null);
+    },
+  };
+
+  /** On the phone the result of a rating can lie below the edge; the view follows just as far as the study bar stays in sight. */
+  function showResult() {
+    const result = document.querySelector<HTMLElement>(".core-help-giant");
+    const bar = document.querySelector<HTMLElement>(".core-help-study-bar");
+    if (!result || !bar) return;
+    /** 96 px keep it clear of the navigation at the bottom. */
+    const hidden = result.getBoundingClientRect().bottom + 96 - window.innerHeight;
+    const room = bar.getBoundingClientRect().top - clearance(result) - 48;
+    if (hidden > 0) regionOf(result).scrollBy({ top: Math.min(hidden, room), behavior: reducedMotion() ? "instant" : "smooth" });
+  }
+  /** The example moves to another day; where its card is out of sight, the view goes along, on small phones only to the card, so that the bar stays in sight. */
+  function move(change: () => void) {
+    flushSync(change);
+    /** At either end the button just used is gone or off. */
+    const tools = document.querySelector(".core-help-tools");
+    if (!tools?.querySelector(":focus:not(:disabled)")) tools?.querySelector<HTMLElement>("button:not(:disabled)")?.focus({ preventScroll: true });
+    const card = document.querySelector<HTMLElement>(".core-help-example");
+    const step = card?.closest<HTMLElement>(".core-help-step");
+    const bar = document.querySelector(".core-help-study-bar");
+    if (!card || !step || !bar || card.getBoundingClientRect().top >= clearance(card)) return;
+    const fits = bar.getBoundingClientRect().bottom - step.getBoundingClientRect().top < window.innerHeight - clearance(step) - 72;
+    (fits ? step : card).scrollIntoView({ block: "start", behavior: reducedMotion() ? "instant" : "smooth" });
+  }
+  const guided: Example = {
+    ...example,
+    rate: (rating) => {
+      flushSync(() => example.rate(rating));
+      showResult();
+    },
+    advance: () => move(example.advance),
+    stepBack: () => move(example.stepBack),
+  };
+
+  const goHome = () => onSelectTopic(null);
   return (
-    <div ref={rootRef} className="grid min-w-0 gap-8 pb-16" data-help-topic={topic ?? "start"}>
-      <PageHeader title={page?.title ?? "Hilfe"} back={topic ? { label: "Hilfe", onSelect: () => onSelectTopic(null) } : undefined} />
-      {Content ? <Content /> : <HelpHome onSelectTopic={onSelectTopic} />}
+    <div ref={root} className="core-help-root" data-help-topic={topic ?? "start"} data-page={page ?? undefined}>
+      <PageHeader title={page ? PAGES[page].title : "Hilfe"} back={page ? { label: "Hilfe", onSelect: goHome } : undefined} />
+      {page ? <MethodPage key={page} page={page} onPage={onSelectTopic} onHome={goHome} /> : (
+        <>
+          <HelpNav part={current} onPart={jump} />
+          <Part id="core-help-try" note="Probier es aus. Dein Lernstand bleibt gleich."><TryOut example={guided} /></Part>
+          <Part id="core-help-why"><Methods onPage={onSelectTopic} /></Part>
+          <Part id="core-help-lookup"><Reference opener={opener} /></Part>
+        </>
+      )}
     </div>
   );
 }

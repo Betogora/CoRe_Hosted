@@ -82,9 +82,6 @@
   --core-brand-fog: #dce3e7;
   --core-brand-ink: #1b2d3b;
 
-  --core-help-stack-back: var(--core-brand-secondary);
-  --core-help-stack-border: #78a1b6;
-
   --core-canvas: #f6f7f8;
   --core-surface: #ffffff;
   --core-surface-raised: #ffffff;
@@ -250,8 +247,6 @@
   --core-rating-easy-surface: #15483f;
   --core-rating-easy-border: #1c8168;
   --core-rating-easy-text: #8becc8;
-  --core-help-stack-back: var(--core-brand-secondary);
-  --core-help-stack-border: var(--core-brand-primary);
 }
 
 * {
@@ -4098,65 +4093,6 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .core-study-side-resize:focus-visible {
     background: linear-gradient(to right, transparent 0.1875rem, var(--core-border-interactive) 0.1875rem, var(--core-border-interactive) 0.3125rem, transparent 0.3125rem);
   }
-}
-
-.core-help-keyword {
-  --core-help-keyword-highlight: color-mix(in srgb, var(--core-brand-secondary) 85%, transparent);
-  color: inherit;
-  background: linear-gradient(
-    180deg,
-    transparent 36%,
-    var(--core-help-keyword-highlight) 36%,
-    var(--core-help-keyword-highlight) 90%,
-    transparent 90%
-  );
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-
-.core-help-stack-card {
-  border-color: var(--core-help-stack-border);
-}
-
-.core-help-stack-front {
-  background: var(--core-surface);
-}
-
-.core-help-variant-card-middle {
-  background: var(--core-action-soft);
-}
-
-.core-help-stack-layer-middle {
-  background: var(--core-action-soft);
-  transform: translate(-20px, 10px) rotate(-2.5deg);
-}
-
-.core-help-stack-layer-back {
-  background: var(--core-help-stack-back);
-  transform: translate(28px, -20px) rotate(3deg);
-}
-
-/* Narrow stacks keep their fanned layers inside the content width. */
-@media (max-width: 639px) {
-  .core-help-stack-layer-middle { transform: translate(-8px, 6px) rotate(-2deg); }
-  .core-help-stack-layer-back { transform: translate(8px, -18px) rotate(2deg); }
-}
-.core-help-card-question {
-  font: var(--core-weight-control) var(--core-type-heading-3)/var(--core-leading-heading-3) var(--core-font-sans);
-  letter-spacing: -0.005em;
-  text-wrap: balance;
-}
-
-.core-help-card-options {
-  font: var(--core-weight-control) var(--core-type-body-large)/var(--core-leading-body-large) var(--core-font-sans);
-}
-
-.core-obscured-recall-text {
-  color: transparent;
-  background-image: linear-gradient(90deg, var(--core-text-muted) 0 62%, transparent 62% 100%);
-  background-position: left 56%;
-  background-repeat: repeat-x;
-  background-size: 0.36rem 0.3rem;
 }
 
 @keyframes core-answer-pulse {
