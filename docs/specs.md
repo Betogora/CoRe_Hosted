@@ -32,7 +32,7 @@ Automatisch erzeugter Themenindex. Änderungen im verlinkten Kapitel vornehmen. 
 
 ## [8. Zusammenfassungen und Mindmaps](specs/lernmaterialien.md#8-zusammenfassungen-und-mindmaps)
 
-[Zusammenfassungen](specs/lernmaterialien.md#zusammenfassungen) / [Zusammenfassung bearbeiten und speichern](specs/lernmaterialien.md#zusammenfassung-bearbeiten-und-speichern) / [Mindmap erzeugen](specs/lernmaterialien.md#mindmap-erzeugen) / [Mindmap bearbeiten und speichern](specs/lernmaterialien.md#mindmap-bearbeiten-und-speichern) / [Quiz](specs/lernmaterialien.md#quiz)
+[Erstellung im Hintergrund](specs/lernmaterialien.md#erstellung-im-hintergrund) / [Zusammenfassungen](specs/lernmaterialien.md#zusammenfassungen) / [Zusammenfassung bearbeiten und speichern](specs/lernmaterialien.md#zusammenfassung-bearbeiten-und-speichern) / [Mindmap erzeugen](specs/lernmaterialien.md#mindmap-erzeugen) / [Mindmap bearbeiten und speichern](specs/lernmaterialien.md#mindmap-bearbeiten-und-speichern) / [Quiz](specs/lernmaterialien.md#quiz)
 
 ## [9. Überblick und Verwaltung](specs/verwaltung.md#9-überblick-und-verwaltung)
 

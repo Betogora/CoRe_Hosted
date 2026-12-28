@@ -38,6 +38,16 @@ Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobi
 
 Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code, Community, Server-Push, Anki-Export.
 
+### Feedback-Paket 3
+
+Beginnt nach der Android-App (PR #266), weil beide den Prüfungskalender und die Startseite ändern. Sichtbare Änderungen gehen vor der Umsetzung als Visual A/B Review an den Nutzer. Davor durchläuft jeder Entwurf eine zusätzliche Runde mit Rückmeldung eines Subagenten mit frischem Kontext.
+
+- [ ] **Prüfungsseite ohne geplante Prüfung (Meldung 6100ac76):** Die rechte Spalte bleibt leer. Vorschlag: „Aktuelle Prüfungen“ in voller Breite über dem Kalender.
+- [ ] **Drei weitere Widgets (Meldung eec4b462):** Erinnerungsquote, Lernzeit der Woche und schwierige Karten mit direktem Lernstart. Nur auswählbar, bestehende Startseiten bleiben gleich.
+- [ ] **Unnötige Boxen entfernen:** Alle Ansichten der App auf verschachtelte und überflüssige Flächen durchgehen, auch den zentrierten Tarifhinweis aus Paket 1. Je Fund zeigt das Review, ob und wie es ohne Box besser aussieht.
+- [ ] **PDF-Ansicht beim Kartenerstellen:** Vor allem den Kopf mit Dateiname, Suche, Seitenwahl und Zoom neu gestalten, auf Desktop und Telefon. Etwa drei Runden, jeweils mit Rückmeldung von Subagenten.
+- [ ] **Durchgang durch die UI-Elemente:** Vorschläge zur Optimierung von [`ui-elements.html`](ui-elements.html) machen und jede Änderung anschließend in den Ansichten der App prüfen, die das Element verwenden.
+
 ### Laufender KI-Hillclimb
 
 [Ziele und Stoppregeln](ai-eval.md#ziele-und-grenzen), [Messreihen](ai-eval.html) und [Datenschutz](ai-eval.md#ki-eval). [Entscheidungsboard](ai-eval.md#entscheidungsboard) für menschliche Urteile nutzen.
@@ -225,9 +235,8 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
   `4dd2af7`).
 - Quizplanung im Prüfungsplaner (ADR-042); Entwurf in Commit `71a7892`
   (`codex/klausurplaner-design`).
-- Quiz-Feinschliff: Die Erstellung läuft weiter, wenn man Reiter oder Ansicht
-  verlässt (heute bricht sie ab); Ablauf und Auswertung füllen wie die übrigen
-  Stapelreiter die Breite, auf dem Telefon bleibt es kompakt.
+- Quiz-Feinschliff: Ablauf und Auswertung füllen wie die übrigen Stapelreiter
+  die Breite, auf dem Telefon bleibt es kompakt.
 - Simulator für das ganze Konto entfernen; stattdessen eine selbst klickbare
   Simulationskette je Karte für alle, Vorbild Flashka recherchieren (6.1).
 - Tageszahlen der Lernsitzung nach einem mitten in der Sitzung geänderten

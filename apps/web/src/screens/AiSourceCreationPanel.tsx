@@ -79,7 +79,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState("");
   const online = useOnline();
-  const quotaNotice = useAiQuotaNotice("source_cards", run?.phase === "running");
+  const quotaNotice = useAiQuotaNotice("source_cards", run?.phase === "running", { page: true });
   // Cards stored by earlier attempts of this order, and the decks that existed before its first attempt.
   const adoptedCardsRef = React.useRef(0);
   const decksBeforeRef = React.useRef<Set<string> | null>(null);

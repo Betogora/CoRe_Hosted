@@ -8,6 +8,7 @@ import type { CardDraftGuard } from "../appScreenProps.ts";
 import type { Deck } from "#core/coreTypes.ts";
 import { createLearningSummary, createSummarySettings, deleteLearningSummary, groupSummariesByDeckTree, loadLearningSummaries, saveLearningSummary, summaryChoices, summaryDescription, summaryPlainText, type LearningSummary, type SavedLearningSummary, type SummarySettings } from "../learningSummaries.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
+import { useLearningGeneration } from "../useLearningGeneration.ts";
 import { useAiQuotaNotice } from "../ui/AiQuotaNotice.tsx";
 import { summaryDetailByLength } from "#core/learningSummarySettings.ts";
 import { ActionDialog, CoreSegmentedControl, CoreTag } from "../ui/coreUi.tsx";
@@ -65,11 +66,10 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
   /** A blank page the compact panel opened by itself; untouched it is no unsaved change. */
   const [blank, setBlank] = React.useState<LearningSummary | null>(null);
   const blankOpenedRef = React.useRef(false);
-  const [busy, setBusy] = React.useState(false);
+  const [operating, setOperating] = React.useState(false);
   const [source, setSource] = React.useState<TransientSourceDocument | null>(null);
   const [progress, setProgress] = React.useState("");
   const operationRef = React.useRef(false);
-  const generationRef = React.useRef<AbortController | null>(null);
   const [error, setError] = React.useState("");
   const [pending, setPending] = React.useState<(() => void) | null>(null);
   const [deleting, setDeleting] = React.useState<LearningSummary | null>(null);
@@ -86,13 +86,20 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
   const defaultTitle = deck.name.trim().slice(0, 120) || "Zusammenfassung";
   const dirty = view === "editor" ? JSON.stringify(draft) !== JSON.stringify(saved ?? blank)
     : view === "create" && (Boolean(source) || JSON.stringify(settings) !== JSON.stringify(initialSettings()));
-  const generating = busy && generationRef.current !== null;
+  const generation = useLearningGeneration<{ settings: SummarySettings; source: TransientSourceDocument | null }, LearningSummary>({
+    userId, deckId: deck.id, tab: "summary", deckName: deck.name, enabled: !compact, ready: !loading, fallbackError: "Die KI hat keine brauchbare Zusammenfassung geliefert. Versuche es erneut.",
+    onDone(result, unattended) { setDraft(result); setSaved(null); setView("editor"); if (!unattended) toast("KI-Zusammenfassung erstellt."); },
+    onFailed(message, input) { showOrder(input); setError(message); },
+  });
+  const generating = generation.running !== null, busy = operating || generating;
   const quotaNotice = useAiQuotaNotice("summaries", generating);
   const focusCurrent = () => view === "create" ? createRef.current?.querySelector<HTMLElement>("button:not(:disabled), input")?.focus() : (titleRef.current ?? panelRef.current?.querySelector<HTMLElement>('[contenteditable="true"]'))?.focus();
 
   const treeKey = treeDecks.filter((item) => !item.deletedAt).map((item) => item.id).join("\n");
 
-  React.useEffect(() => () => generationRef.current?.abort(), []);
+  function showOrder(order: { settings: SummarySettings; source: TransientSourceDocument | null }) { setSettings(order.settings); setSource(order.source); setView("create"); }
+  // A reopened tab shows the order that still runs.
+  React.useLayoutEffect(() => { if (generation.running) showOrder(generation.running); }, []);
   React.useEffect(() => { createRef.current?.querySelector<HTMLElement>(generating ? ".core-creation-menu-wait button" : 'button[type="submit"]')?.focus(); }, [generating]);
   React.useEffect(() => { if (source) createRef.current?.querySelector<HTMLElement>(".core-summary-source-chip button")?.focus(); }, [source]);
 
@@ -118,7 +125,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
     if (operationRef.current) return false;
     const title = (view === "create" ? defaultTitle : draft?.title ?? "").trim();
     if (!title) { setError("Gib der Zusammenfassung einen Titel."); titleRef.current?.focus(); return false; }
-    operationRef.current = true; setBusy(true); setError("");
+    operationRef.current = true; setOperating(true); setError("");
     try {
       const next = view === "create" ? createLearningSummary(deck.id, title, settings)
         : draft ? { ...draft, title, updatedAt: new Date().toISOString() } : null;
@@ -129,42 +136,34 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
     } catch (cause: unknown) {
       setError(cause instanceof Error ? cause.message : "Die Zusammenfassung konnte nicht gespeichert werden. Dein Text ist noch da, versuche es erneut.");
       return false;
-    } finally { operationRef.current = false; setBusy(false); }
+    } finally { operationRef.current = false; setOperating(false); }
   }, [busy, view, defaultTitle, draft, deck.id, settings, account, toast]);
 
   async function attachSource(file: File | undefined) {
     if (!file || operationRef.current) return;
-    operationRef.current = true; setBusy(true); setError(""); setProgress("Quelle wird gelesen …");
+    operationRef.current = true; setOperating(true); setError(""); setProgress("Quelle wird gelesen …");
     try {
       const { readSummarySourceFile } = await import("../aiLearningSummary.ts");
       setSource(await readSummarySourceFile(file)); changeSetting("material", "cards-and-source");
     } catch (cause: unknown) { setError(cause instanceof Error ? cause.message : "Die Datei konnte nicht gelesen werden. Vielleicht ist sie beschädigt oder mit einem Passwort geschützt."); }
-    finally { operationRef.current = false; setBusy(false); setProgress(""); }
+    finally { operationRef.current = false; setOperating(false); setProgress(""); }
   }
 
-  async function runGeneration(base: LearningSummary, generationSource: TransientSourceDocument | null) {
-    if (operationRef.current || !onGenerateSummary) return;
-    operationRef.current = true;
-    const controller = new AbortController(); generationRef.current = controller;
-    setBusy(true); setError(""); setProgress("Zusammenfassung wird erstellt …");
-    try {
-      const result = await onGenerateSummary({ deckId: deck.id, title: base.title, settings: { ...base.settings }, source: generationSource }, controller.signal);
-      if (controller.signal.aborted) return;
-      const next = { ...base, ...result, pages: base.pages?.map((page, index) => ({ ...page, html: index === 0 ? result.html : "" })), updatedAt: new Date().toISOString() };
-      setDraft(next); setSaved(null); setView("editor"); toast("KI-Zusammenfassung erstellt.");
-    } catch (cause: unknown) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Die KI hat keine brauchbare Zusammenfassung geliefert. Versuche es erneut.");
-    } finally {
-      if (generationRef.current === controller) { generationRef.current = null; operationRef.current = false; setBusy(false); setProgress(""); }
-    }
+  function generate() {
+    if (operationRef.current || generating || !onGenerateSummary) return;
+    const base = createLearningSummary(deck.id, defaultTitle, settings);
+    setError("");
+    generation.start({ settings, source }, async (signal) => {
+      const result = await onGenerateSummary({ deckId: deck.id, title: base.title, settings: { ...base.settings }, source }, signal);
+      return { ...base, ...result, pages: base.pages?.map((page, index) => ({ ...page, html: index === 0 ? result.html : "" })), updatedAt: new Date().toISOString() };
+    });
   }
-
-  function generate() { void runGeneration(createLearningSummary(deck.id, defaultTitle, settings), source); }
 
   React.useEffect(() => {
-    onDraftStateChange(dirty || busy ? { focus: focusCurrent, save: persist } : null);
+    // A running generation holds its order itself, so the tab may close.
+    onDraftStateChange(!generating && (dirty || operating) ? { focus: focusCurrent, save: persist } : null);
     return () => onDraftStateChange(null);
-  }, [dirty, busy, persist, onDraftStateChange]);
+  }, [dirty, generating, operating, persist, onDraftStateChange]);
   useSaveShortcut(view === "editor", dirty && !busy ? () => void persist() : null);
 
   useUnloadWarning(dirty);
@@ -191,7 +190,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
   }
   async function confirmDelete() {
     if (!deleting || operationRef.current) return;
-    operationRef.current = true; setBusy(true); setError("");
+    operationRef.current = true; setOperating(true); setError("");
     try {
       await deleteLearningSummary(account, deleting.id);
       setSummaries((items) => items.filter((item) => item.id !== deleting.id));
@@ -200,7 +199,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
       toast("Zusammenfassung gelöscht.");
     } catch (cause: unknown) {
       setError(cause instanceof Error ? cause.message : "Die Zusammenfassung konnte nicht gelöscht werden.");
-    } finally { operationRef.current = false; setBusy(false); }
+    } finally { operationRef.current = false; setOperating(false); }
   }
   function changeSetting<K extends keyof SummarySettings>(key: K, value: SummarySettings[K]) { setSettings((current) => ({ ...current, [key]: value })); }
   function removeSource() { flushSync(() => { setSource(null); changeSetting("material", "cards"); }); attachRef.current?.focus(); }
@@ -217,7 +216,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
       <CreationMenu>
         {compact ? null : <CreationMenuForm icon={Sparkles} label="Zusammenfassung mit KI erstellen" open={view === "create"} onOpenChange={(open) => open ? startCreate() : request(closeCreate)}
           triggerRef={aiTriggerRef} formRef={createRef} disabled={(busy && view !== "create") || loading || Boolean(loadError) || !onGenerateSummary} busy={busy}
-          wait={generating ? { message: progress, onCancel: () => { generationRef.current?.abort(); setProgress("Wird abgebrochen …"); } } : null} notice={quotaNotice}
+          wait={generating ? { message: generation.cancelling ? "Wird abgebrochen …" : "Zusammenfassung wird erstellt …", onCancel: generation.cancel } : null} notice={quotaNotice}
           advancedOpen={advanced} onAdvancedOpenChange={setAdvanced} error={error} submitLabel="Mit KI erstellen" submitIcon={Sparkles} onSubmit={generate}
           advanced={<>
             <div className="core-field-group"><span className="core-field-label">Quelle <span className="font-normal text-core-muted">(optional)</span></span>

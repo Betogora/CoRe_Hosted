@@ -5044,6 +5044,7 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   z-index: 2;
   overflow: clip;
   color-scheme: only light;
+  mix-blend-mode: multiply;
   line-height: 1;
   letter-spacing: normal;
   word-spacing: normal;
@@ -5092,14 +5093,22 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   outline: 2px solid var(--core-warning);
 }
 
+/* The visible letters belong to the page image below, so the marking must let them through instead of recoloring them. */
 .core-pdf-text-layer ::-moz-selection {
-  background: var(--core-selection);
+  background: color-mix(in srgb, var(--core-info) 35%, white);
+  color: transparent;
+}
+.core-pdf-text-layer ::selection {
+  background: color-mix(in srgb, var(--core-info) 35%, white);
   color: transparent;
 }
 
-.core-pdf-text-layer ::selection {
-  background: var(--core-selection);
-  color: transparent;
+.core-pdf-text-layer br::-moz-selection {
+  background: transparent;
+}
+
+.core-pdf-text-layer br::selection {
+  background: transparent;
 }
 
 .core-pdf-text-layer .endOfContent {
@@ -10754,6 +10763,11 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <h2 id="specs--8-zusammenfassungen-und-mindmaps" class="core-heading-2" tabindex="-1">8. Zusammenfassungen und Mindmaps <a class="docs-anchor" href="#specs--8-zusammenfassungen-und-mindmaps" aria-label="Link zu 8. Zusammenfassungen und Mindmaps">#</a></h2>
 <p>Zusammenfassungen und Mindmaps verdichten die Karten eines Stapels zu lesbaren Fassungen und einer frei gestaltbaren Landkarte des Stoffs.</p>
 <figure class="docs-diagram"><figcaption>Von den Karten zur Mindmap</figcaption><div class="docs-diagram-row"><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Material</strong><span>Karten des Stapels, optional eine Quelle</span></li><li class="docs-diagram-link">vollständig geladen</li><li class="docs-diagram-box" data-tone="primary"><strong>KI-Zusammenfassung</strong><span>Abschnitte, Stichpunkte, Belege, Querbezüge</span></li><li class="docs-diagram-link">die App baut den Text</li><li class="docs-diagram-box"><strong>Entwurf</strong><span>prüfen, bearbeiten, zeichnen</span></li><li class="docs-diagram-link">Speichern beim Verlassen</li><li class="docs-diagram-box"><strong>Fassung</strong><span>im Konto, mehrere je Stapel</span></li><li class="docs-diagram-link">auf dem Gerät, ohne KI</li><li class="docs-diagram-box" data-tone="success"><strong>Mindmap</strong><span>Überschriften werden Äste, Stichworte Karten</span></li></ol></div></figure>
+<h3 id="specs--erstellung-im-hintergrund" class="core-heading-3" tabindex="-1">Erstellung im Hintergrund <a class="docs-anchor" href="#specs--erstellung-im-hintergrund" aria-label="Link zu Erstellung im Hintergrund">#</a></h3>
+<ul>
+<li>Zusammenfassung, Mindmap und Quiz entstehen weiter, wenn man Reiter oder Ansicht verlässt. Der Reiter zeigt die laufende Erstellung; endet sie, während er geschlossen ist, nennt eine Meldung das Ergebnis und öffnet es. Der wieder geöffnete Reiter zeigt den Auftrag, das Ergebnis oder den Fehler.</li>
+<li>Je Stapel und Reiter läuft höchstens eine Erstellung. Sie endet nur mit Abbrechen, Abmelden, dem Löschen des Stapels oder dem Schließen der Seite; davor warnt der Browser, solange sie läuft oder ihr Ergebnis noch nicht gespeichert ist.</li>
+</ul>
 <h3 id="specs--zusammenfassungen" class="core-heading-3" tabindex="-1">Zusammenfassungen <a class="docs-anchor" href="#specs--zusammenfassungen" aria-label="Link zu Zusammenfassungen">#</a></h3>
 <ul>
 <li>Ein Stapel hat beliebig viele benannte Fassungen; eine neue überschreibt keine bestehende.</li>
@@ -11081,7 +11095,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ol>
 <p>Offene Gates und Nachweise stehen ausschließlich in <a href="index.html#todo--document"><code>todo.md</code></a>.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.763</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">61.598</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">441</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>3,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.385</td><td>30,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.206</td><td>28,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>431</td><td>5,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>652</td><td>8,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>978</td><td>12,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>805</td><td>10,4 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>"use strict";
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.767</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">61.810</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">443</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>3,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.389</td><td>30,8 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.206</td><td>28,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>431</td><td>5,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>652</td><td>8,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>978</td><td>12,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>805</td><td>10,4 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>"use strict";
 function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {

@@ -43,7 +43,7 @@ export function StudyAiHelp({ card, onAsk, open, onOpenChange, returnFocusRef, s
   const close = () => onOpenChange(false);
   const { dialogRef, initialFocusRef } = useModalDialog({ open, onClose: close, returnFocusRef, stopEscapePropagation: true });
   const pending = exchanges.some((exchange) => exchange.answer === undefined && exchange.error === undefined);
-  const quotaNotice = useAiQuotaNotice("card_help", pending || !open, close);
+  const quotaNotice = useAiQuotaNotice("card_help", pending || !open, { onLeave: close });
 
   React.useEffect(() => () => controllerRef.current?.abort(), []);
   React.useEffect(() => {

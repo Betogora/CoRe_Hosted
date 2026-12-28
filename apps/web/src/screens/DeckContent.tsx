@@ -5,6 +5,7 @@ import type { DeckContentTab } from "../appNavigation.ts";
 import { createDeckLibraryModel } from "#core/libraryModel.ts";
 import type { Deck } from "#core/coreTypes.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
+import { useGeneratingTabs } from "../useLearningGeneration.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { EmptyState, SoftPanel } from "../ui/coreUi.tsx";
 import { CoreTabPanel, CoreTabs } from "../ui/CoreTabs.tsx";
@@ -68,6 +69,9 @@ export function DeckContent({ decks, learningContentAccount = null, onGenerateSu
   const contentDeck = libraryDecks.find((deck) => deck.id === contentDeckId);
   const contentIcon = React.useMemo(() => contentDeck ? <DeckAppearanceIcon deck={contentDeck} className="size-6" iconSize={14} /> : null, [contentDeck && JSON.stringify(getDeckAppearance(contentDeck))]);
   const titleInShell = useShellBack({ title: contentDeck?.name ?? "Stapelinhalte", label: "Lernen", icon: contentIcon, onSelect: () => requestLeave(() => onOpenLearn(null)) });
+  const generatingTabs: ReadonlySet<DeckContentTab> = useGeneratingTabs(learningContentAccount?.userId ?? contentDeck?.ownerId, contentDeckId);
+  const hasQuiz = Boolean(quiz);
+  const tabs = React.useMemo(() => DECK_CONTENT_TABS.filter((tab) => hasQuiz || tab.value !== "quiz").map((tab) => ({ ...tab, creating: generatingTabs.has(tab.value) })), [generatingTabs, hasQuiz]);
   const hasStudyCards = React.useMemo(() => libraryDecks.some((deck) => (
     !deck.deletedAt && ((deckSummaries?.get(deck.id)?.inventory.totalCards ?? 0) > 0 || deck.cards.some((card) => !card.deletedAt))
   )), [deckSummaries, libraryDecks]);
@@ -107,7 +111,7 @@ export function DeckContent({ decks, learningContentAccount = null, onGenerateSu
           <h2 className="core-deck-content-title outline-none" data-screen-heading tabIndex={-1}>{contentDeck?.name ?? "Stapelinhalte"}</h2>
         </div>
         <div className="core-deck-content-tabs" data-testid="deck-content-actions">
-          <CoreTabs ariaLabel="Stapelinhalte" tabs={quiz ? DECK_CONTENT_TABS : DECK_CONTENT_TABS.filter((tab) => tab.value !== "quiz")} value={contentTab} panelId={contentPanelId}
+          <CoreTabs ariaLabel="Stapelinhalte" tabs={tabs} value={contentTab} panelId={contentPanelId}
             onValueChange={(tab) => requestLeave(() => onOpenDeckContent(contentDeckId, tab))} />
         </div>
       </div>

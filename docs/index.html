@@ -5044,6 +5044,7 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   z-index: 2;
   overflow: clip;
   color-scheme: only light;
+  mix-blend-mode: multiply;
   line-height: 1;
   letter-spacing: normal;
   word-spacing: normal;
@@ -5092,14 +5093,22 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   outline: 2px solid var(--core-warning);
 }
 
+/* The visible letters belong to the page image below, so the marking must let them through instead of recoloring them. */
 .core-pdf-text-layer ::-moz-selection {
-  background: var(--core-selection);
+  background: color-mix(in srgb, var(--core-info) 35%, white);
+  color: transparent;
+}
+.core-pdf-text-layer ::selection {
+  background: color-mix(in srgb, var(--core-info) 35%, white);
   color: transparent;
 }
 
-.core-pdf-text-layer ::selection {
-  background: var(--core-selection);
-  color: transparent;
+.core-pdf-text-layer br::-moz-selection {
+  background: transparent;
+}
+
+.core-pdf-text-layer br::selection {
+  background: transparent;
 }
 
 .core-pdf-text-layer .endOfContent {
@@ -10312,6 +10321,15 @@ gelöscht. Nummern bleiben stabil.</p>
 <li><input disabled="" type="checkbox"> <strong>R11 – Stores:</strong> Impressum und Datenschutzerklärung statt Platzhaltern, Signierung, Testspuren. Zuerst Android; iPhone folgt nach Tests auf zwei bis drei echten Geräten.</li>
 </ul>
 <p>Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code, Community, Server-Push, Anki-Export.</p>
+<h3 id="todo--feedback-paket-3" class="core-heading-3" tabindex="-1">Feedback-Paket 3 <a class="docs-anchor" href="#todo--feedback-paket-3" aria-label="Link zu Feedback-Paket 3">#</a></h3>
+<p>Beginnt nach der Android-App (PR #266), weil beide den Prüfungskalender und die Startseite ändern. Sichtbare Änderungen gehen vor der Umsetzung als Visual A/B Review an den Nutzer. Davor durchläuft jeder Entwurf eine zusätzliche Runde mit Rückmeldung eines Subagenten mit frischem Kontext.</p>
+<ul>
+<li><input disabled="" type="checkbox"> <strong>Prüfungsseite ohne geplante Prüfung (Meldung 6100ac76):</strong> Die rechte Spalte bleibt leer. Vorschlag: „Aktuelle Prüfungen“ in voller Breite über dem Kalender.</li>
+<li><input disabled="" type="checkbox"> <strong>Drei weitere Widgets (Meldung eec4b462):</strong> Erinnerungsquote, Lernzeit der Woche und schwierige Karten mit direktem Lernstart. Nur auswählbar, bestehende Startseiten bleiben gleich.</li>
+<li><input disabled="" type="checkbox"> <strong>Unnötige Boxen entfernen:</strong> Alle Ansichten der App auf verschachtelte und überflüssige Flächen durchgehen, auch den zentrierten Tarifhinweis aus Paket 1. Je Fund zeigt das Review, ob und wie es ohne Box besser aussieht.</li>
+<li><input disabled="" type="checkbox"> <strong>PDF-Ansicht beim Kartenerstellen:</strong> Vor allem den Kopf mit Dateiname, Suche, Seitenwahl und Zoom neu gestalten, auf Desktop und Telefon. Etwa drei Runden, jeweils mit Rückmeldung von Subagenten.</li>
+<li><input disabled="" type="checkbox"> <strong>Durchgang durch die UI-Elemente:</strong> Vorschläge zur Optimierung von <a href="ui-elements.html"><code>ui-elements.html</code></a> machen und jede Änderung anschließend in den Ansichten der App prüfen, die das Element verwenden.</li>
+</ul>
 <h3 id="todo--laufender-ki-hillclimb" class="core-heading-3" tabindex="-1">Laufender KI-Hillclimb <a class="docs-anchor" href="#todo--laufender-ki-hillclimb" aria-label="Link zu Laufender KI-Hillclimb">#</a></h3>
 <p><a href="ai-eval.html#ai-eval--ziele-und-grenzen">Ziele und Stoppregeln</a>, <a href="ai-eval.html">Messreihen</a> und <a href="ai-eval.html#ai-eval--ki-eval">Datenschutz</a>. <a href="ai-eval.html#ai-eval--entscheidungsboard">Entscheidungsboard</a> für menschliche Urteile nutzen.</p>
 <ul>
@@ -10497,9 +10515,8 @@ Verlauf messbar besser vorhersagen (ADR-044; Ausarbeitung in Commit
 <code>4dd2af7</code>).</li>
 <li>Quizplanung im Prüfungsplaner (ADR-042); Entwurf in Commit <code>71a7892</code>
 (<code>codex/klausurplaner-design</code>).</li>
-<li>Quiz-Feinschliff: Die Erstellung läuft weiter, wenn man Reiter oder Ansicht
-verlässt (heute bricht sie ab); Ablauf und Auswertung füllen wie die übrigen
-Stapelreiter die Breite, auf dem Telefon bleibt es kompakt.</li>
+<li>Quiz-Feinschliff: Ablauf und Auswertung füllen wie die übrigen Stapelreiter
+die Breite, auf dem Telefon bleibt es kompakt.</li>
 <li>Simulator für das ganze Konto entfernen; stattdessen eine selbst klickbare
 Simulationskette je Karte für alle, Vorbild Flashka recherchieren (6.1).</li>
 <li>Tageszahlen der Lernsitzung nach einem mitten in der Sitzung geänderten

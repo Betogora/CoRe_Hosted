@@ -5044,6 +5044,7 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   z-index: 2;
   overflow: clip;
   color-scheme: only light;
+  mix-blend-mode: multiply;
   line-height: 1;
   letter-spacing: normal;
   word-spacing: normal;
@@ -5092,14 +5093,22 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   outline: 2px solid var(--core-warning);
 }
 
+/* The visible letters belong to the page image below, so the marking must let them through instead of recoloring them. */
 .core-pdf-text-layer ::-moz-selection {
-  background: var(--core-selection);
+  background: color-mix(in srgb, var(--core-info) 35%, white);
+  color: transparent;
+}
+.core-pdf-text-layer ::selection {
+  background: color-mix(in srgb, var(--core-info) 35%, white);
   color: transparent;
 }
 
-.core-pdf-text-layer ::selection {
-  background: var(--core-selection);
-  color: transparent;
+.core-pdf-text-layer br::-moz-selection {
+  background: transparent;
+}
+
+.core-pdf-text-layer br::selection {
+  background: transparent;
 }
 
 .core-pdf-text-layer .endOfContent {
@@ -10578,6 +10587,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <tr>
 <td><code>useLearningContent.ts</code></td>
 <td>Zusammenfassungen, Quiz und Quellkarten des angemeldeten Kontos erzeugen und laden, Beispielstapel; entsteht in <code>App.tsx</code>, damit kein Bildschirm diese Dateien vorlädt</td>
+</tr>
+<tr>
+<td><code>learningGenerations.ts</code>, <code>useLearningGeneration.ts</code></td>
+<td>laufende KI-Erstellungen der Reiter Zusammenfassungen, Mind Map und Quiz, unabhängig vom geöffneten Bildschirm, samt Übergabe an den Reiter und Meldung</td>
 </tr>
 <tr>
 <td><code>useVariantStock.ts</code></td>
