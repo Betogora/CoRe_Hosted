@@ -1,7 +1,7 @@
 import React from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Save } from "lucide-react";
 import type { Deck, ExamPlan, GlobalSchedulerPreferences, StudyTimeCapacity } from "#core/coreTypes.ts";
-import { EXAM_PLANNING_LIMITS, EXAM_RETENTION_LEVELS, createExamPlan } from "#core/examPlanSettings.ts";
+import { EXAM_PLANNING_LIMITS, createExamPlan } from "#core/examPlanSettings.ts";
 import { examDayDistance, getExamDeckIds, getExamLastNewDate, getExamTopicOrder, shiftExamDay, toggleExamDeckSelection } from "#core/examPlanning.ts";
 import { getLearningDayKey } from "#core/learningDay.ts";
 import { createDeckLibraryModel, type DeckLibrarySummary } from "#core/libraryModel.ts";
@@ -21,12 +21,11 @@ import { Steps } from "../ui/Steps.tsx";
 import { ExamCalendar } from "./ExamCalendar.tsx";
 import { ExamTopicPreview } from "./ExamTopicPreview.tsx";
 import { ExamTopicOrder } from "./ExamTopicOrder.tsx";
-import { examColor, examTextColor, formatExamCount, formatExamDate, formatExamMinutes } from "./examPlanningUi.ts";
+import { EXAM_GOALS, examColor, examTextColor, formatExamCount, formatExamDate, formatExamMinutes } from "./examPlanningUi.ts";
 import { useExamForecast } from "./useExamForecast.ts";
 import type { ExamPlanningScreenProps } from "./ExamPlanningScreen.tsx";
 
 const STEPS = ["Prüfung", "Lernstoff", "Lernzeit", "Lernplan"];
-const EXAM_GOALS = EXAM_RETENTION_LEVELS.map((retention, index) => ({ retention, label: ["Bestehen", "Gute Note", "Sehr gute Note", "Bestmöglich abschneiden"][index] }));
 const WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
 
 const FIELD_GROUP = "core-field-group min-w-0";

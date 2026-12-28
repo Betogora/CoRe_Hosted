@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { CORE_THEME_STORAGE_KEY } from "#web/coreTheme.ts";
 import { readActiveAccountState, readActiveUserId, resetToFreshLocalState, shareFreshLocalState, signedInTestClient } from "./support/appState.ts";
 import { openSettingsArea, settingsDialog } from "./support/settingsDialog.ts";
@@ -183,7 +183,7 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
     const page = await freshPage();
     await page.setViewportSize({ width: 1280, height: 720 });
     for (const view of [
-      { path: "/hilfe?topic=spaced-repetition", heading: "Spaced Repetition wird Content Repetition" },
+      { path: "/hilfe?topic=spaced-repetition", heading: "Spaced Repetition" },
       { path: "/statistik", heading: "Statistik" },
     ]) {
       await page.goto(view.path);
@@ -227,7 +227,7 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
       await page.goto("/hilfe?topic=spaced-repetition");
       const header = page.locator(`[data-navigation-layout="${layout}"]`);
       await expect(header).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Spaced Repetition wird Content Repetition" })).toBeFocused();
+      await expect(page.getByRole("heading", { name: "Spaced Repetition" })).toBeFocused();
       // Phones scroll the window, the desktop scrolls the content region.
       const scrollTo = (top: number) => page.evaluate((target) => {
         const region = document.querySelector<HTMLElement>('[aria-label="Seiteninhalt"]')!;
@@ -257,7 +257,7 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
     const page = await freshPage();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/hilfe?topic=spaced-repetition");
-    await expect(page.getByRole("heading", { name: "Spaced Repetition wird Content Repetition" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Spaced Repetition" })).toBeVisible();
 
     const bottomNavigation = page.getByRole("navigation", { name: "Mobile Hauptnavigation" });
     await expect(bottomNavigation).toBeVisible();
@@ -572,217 +572,70 @@ test("Lerntimer starts globally, persists, stays synchronized between tabs and e
   await secondPage.close();
 });
 
-test("help opens with a short entry and links its stories and reference topics as pages", async ({ page }) => {
+test("help lets the example be tried, leads through its parts and explains both methods on their own pages", async ({ page }) => {
   await resetToFreshLocalState(page);
 
   await openNavigationMenuItem(page, "Hilfe");
   await expect(page).toHaveURL("/hilfe");
   await expect(page.getByRole("heading", { name: "Hilfe", exact: true })).toBeFocused();
-  await expect(page.getByRole("heading", { name: "So lernst du mit CoRe" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "So bewertest du" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Nachschlagen" }).getByRole("link")).toHaveCount(4);
-  await expect(page.getByText(/Welche Grundsätze nutzt CoRe, um das Lernen möglichst nachhaltig zu gestalten/)).toBeVisible();
-  const readExampleStack = (stack: Locator) => stack.evaluate((stackElement) => {
-    const front = stackElement.querySelector<HTMLElement>('[data-help-example-stack-front="true"]')!;
-    const readLayer = (element: HTMLElement) => {
-      const style = getComputedStyle(element);
-      return {
-        width: element.offsetWidth,
-        height: element.offsetHeight,
-        background: style.backgroundColor,
-        border: style.borderColor,
-        radius: style.borderRadius,
-        z: Number(style.zIndex),
-        rotation: new DOMMatrixReadOnly(style.transform).b,
-      };
-    };
-    return {
-      front: readLayer(front),
-      layers: Array.from(stackElement.querySelectorAll<HTMLElement>('[data-help-example-stack-layer]'))
-        .map((layer) => ({ id: layer.dataset.helpExampleStackLayer, ...readLayer(layer) })),
-    };
-  });
-  const introStackLayout = await readExampleStack(page.getByTestId("help-intro-card-stack"));
-  expect(introStackLayout.layers).toHaveLength(2);
-  expect(introStackLayout.layers.every(({ width, height }) => (
-    width === introStackLayout.front.width && height === introStackLayout.front.height
-  ))).toBe(true);
-  const backLayer = introStackLayout.layers.find(({ id }) => id === "back")!;
-  const middleLayer = introStackLayout.layers.find(({ id }) => id === "middle")!;
-  expect(backLayer.rotation).toBeGreaterThan(0);
-  expect(middleLayer.rotation).toBeLessThan(0);
-  expect(backLayer.z).toBeLessThan(middleLayer.z);
-  expect(middleLayer.z).toBeLessThan(introStackLayout.front.z);
-  expect(new Set([introStackLayout.front.background, ...introStackLayout.layers.map((layer) => layer.background)]).size).toBe(3);
-  await switchColorScheme(page, "dark");
-  const darkStack = await readExampleStack(page.getByTestId("help-intro-card-stack"));
-  expect(darkStack.front.background).not.toBe(introStackLayout.front.background);
-  expect(darkStack.front.border).not.toBe(introStackLayout.front.border);
-  for (const layer of darkStack.layers) {
-    const lightLayer = introStackLayout.layers.find(({ id }) => id === layer.id)!;
-    expect(layer.background).not.toBe(lightLayer.background);
-    expect(layer.border).toBe(darkStack.front.border);
-    expect(layer.rotation).toBe(lightLayer.rotation);
-    expect(layer.z).toBe(lightLayer.z);
-  }
-  await switchColorScheme(page, "light");
 
-  const activeRecallMethodLink = page.locator('a[data-help-topic-link="active-recall"]');
-  await expect(activeRecallMethodLink).toHaveAttribute("href", "/hilfe?topic=active-recall");
-  await expect(activeRecallMethodLink).toHaveText("Active Recall wird Smarter Recall");
-  await activeRecallMethodLink.focus();
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Shift+Tab");
-  await expect(activeRecallMethodLink).toBeFocused();
-  await activeRecallMethodLink.click();
+  const ratings = page.getByRole("group", { name: "Antwort bewerten" });
+  await expect(ratings.getByRole("button", { name: /Gut/ })).toHaveAttribute("aria-pressed", "true");
+  await ratings.getByRole("button", { name: /Leicht/ }).click();
+  await expect(page.getByText("84 Tagen", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Antwort zeigen" }).click();
+  await expect(page.getByText("Merkur", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Weiter zu Tag/ }).click();
+  await expect(page.getByRole("button", { name: "Antwort zeigen" })).toBeVisible();
+  await page.getByRole("button", { name: "Schritt zurück" }).click();
+  await expect(ratings.getByRole("button", { name: /Leicht/ })).toHaveAttribute("aria-pressed", "true");
+
+  const parts = page.getByRole("navigation", { name: "Inhalt der Hilfe" });
+  await parts.getByRole("button", { name: "Nachschlagen" }).click();
+  await expect(parts.getByRole("button", { name: "Nachschlagen" })).toHaveAttribute("aria-current", "location");
+  await expect(page.getByRole("heading", { name: "Nachschlagen" })).toBeInViewport();
+  await expect(parts).toBeInViewport();
+  const examQuestion = page.getByRole("button", { name: "Wie läuft eine Prüfungssitzung ab?" });
+  await examQuestion.click();
+  await expect(page.getByText(/Deine Aufgaben für heute bleiben bestehen/)).toBeVisible();
+  await examQuestion.click();
+  await expect(page.getByText(/Deine Aufgaben für heute bleiben bestehen/)).toHaveCount(0);
+
+  await parts.getByRole("button", { name: "Methoden" }).click();
+  const variationLink = page.getByRole("link", { name: /Content Variation/ });
+  await expect(variationLink).toHaveAttribute("href", "/hilfe?topic=active-recall");
+  await variationLink.click();
   await expect(page).toHaveURL("/hilfe?topic=active-recall");
-  await expect(page.getByRole("heading", { name: "Active Recall wird Smarter Recall" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Content Variation" })).toBeFocused();
   await expect(shellBackButton(page)).toHaveAttribute("aria-label", "Zurück zu Hilfe");
-  await expect(page.getByRole("heading", { name: "So lernst du mit CoRe" })).toHaveCount(0);
-
-  const activeRecallVisual = page.getByTestId("active-recall-visual");
-  await page.getByTestId("active-recall-step-stack").evaluate((element) => element.scrollIntoView({ block: "center" }));
-  await expect(activeRecallVisual).toHaveAttribute("data-active-step", "0");
-  const readRecallLayout = (card: Locator) => card.evaluate((cardElement) => {
-    const cardRect = cardElement.getBoundingClientRect();
-    const relativeRect = (testId: string) => {
-      const element = cardElement.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
-      if (!element) throw new Error(`Element ${testId} fehlt.`);
-      const rect = element.getBoundingClientRect();
-      return { x: rect.x - cardRect.x, y: rect.y - cardRect.y, width: rect.width, height: rect.height };
-    };
-    return {
-      question: relativeRect("active-recall-question"),
-      suffix: relativeRect("active-recall-question-suffix"),
-      divider: relativeRect("active-recall-divider"),
-      answer: relativeRect("active-recall-answer"),
-    };
-  });
-  await page.getByTestId("active-recall-step-stack").evaluate((element) => element.scrollIntoView({ block: "center" }));
-  await expect(activeRecallVisual).toHaveAttribute("data-active-step", "0");
-  const activeRecallStackCard = activeRecallVisual.locator('[data-active-recall-card="stack"]');
-  await expect(activeRecallStackCard).toBeVisible();
-  const activeRecallStackLayout = await readExampleStack(activeRecallStackCard);
-  for (const key of ["background", "border", "radius", "z", "rotation"] as const) {
-    expect(activeRecallStackLayout.front[key]).toBe(introStackLayout.front[key]);
-  }
-  expect(activeRecallStackLayout.layers.map(({ width, height, ...appearance }) => appearance))
-    .toEqual(introStackLayout.layers.map(({ width, height, ...appearance }) => appearance));
-  expect(activeRecallStackLayout.layers.every(({ width, height }) => (
-    width === activeRecallStackLayout.front.width && height === activeRecallStackLayout.front.height
-  ))).toBe(true);
-  const visibleRecallLayout = await readRecallLayout(activeRecallStackCard);
-
-  await page.getByTestId("active-recall-step-blur").evaluate((element) => element.scrollIntoView({ block: "center" }));
-  await expect(activeRecallVisual).toHaveAttribute("data-active-step", "1");
-  const obscuredRecallCard = activeRecallVisual.locator('[data-active-recall-card="blur"]');
-  await expect(obscuredRecallCard).toBeVisible();
-  await expect(activeRecallVisual.getByTestId("active-recall-obscured-text")).toBeVisible();
-  const obscuredRecallLayout = await readRecallLayout(obscuredRecallCard);
-  expect(obscuredRecallLayout).toEqual(visibleRecallLayout);
-
-  await page.getByTestId("active-recall-step-variants").evaluate((element) => element.scrollIntoView({ block: "center" }));
-  await expect(activeRecallVisual).toHaveAttribute("data-active-step", "2");
-  const activeRecallVariants = activeRecallVisual.locator('[data-active-recall-card="variants"]');
-  await expect(activeRecallVariants).toBeVisible();
-  const activeRecallVariantCards = activeRecallVisual.getByTestId("active-recall-variant-card");
-  await expect(activeRecallVariantCards).toHaveCount(2);
-  await expect(activeRecallVisual.locator(".lucide-sparkles")).toHaveCount(2);
-  await expect(activeRecallVisual.locator(".lucide-sparkle")).toHaveCount(2);
-
+  await expect(parts).toHaveCount(0);
+  await page.getByRole("button", { name: "Nächste Frage" }).click();
+  await expect(page.getByText("2 von 4")).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL("/hilfe");
-  await expect(activeRecallMethodLink).toBeFocused();
+  await expect(variationLink).toBeFocused();
+  await expect(variationLink).toBeInViewport();
 
-  const spacedRepetitionMethodLink = page.locator('a[data-help-topic-link="spaced-repetition"]');
-  await expect(spacedRepetitionMethodLink).toHaveText("Spaced Repetition wird Content Repetition");
-  await spacedRepetitionMethodLink.click();
+  // From one method to the other the entry is no longer the step before; the way back still leads there.
+  await variationLink.click();
+  await page.getByRole("link", { name: "Spaced Repetition" }).click();
   await expect(page).toHaveURL("/hilfe?topic=spaced-repetition");
-  const spacedRepetitionHeading = page.getByRole("heading", { name: "Spaced Repetition wird Content Repetition" });
-  await expect(spacedRepetitionHeading).toBeFocused();
-  await expect.poll(() => spacedRepetitionHeading.evaluate((heading) => { const { top } = heading.getBoundingClientRect(); return top >= 0 && top < 200; })).toBe(true);
-  expect(await page.evaluate(() => document.querySelector<HTMLElement>(".core-screen-region")?.scrollTop)).toBe(0);
-  const spacedDiagramColumnBox = await page.getByTestId("spaced-repetition-diagram-column").boundingBox();
-  const spacedStepsColumnBox = await page.getByTestId("spaced-repetition-steps-column").boundingBox();
-  expect(spacedDiagramColumnBox).not.toBeNull();
-  expect(spacedStepsColumnBox).not.toBeNull();
-  expect(spacedDiagramColumnBox!.x).toBeGreaterThan(spacedStepsColumnBox!.x);
-
-  await page.getByTestId("spaced-repetition-step-ratings").evaluate((element) => element.scrollIntoView({ block: "center" }));
-  await expect(page.getByTestId("spaced-repetition-visual")).toHaveAttribute("data-active-selection", "ratings");
-
-  await page.getByTestId("spaced-repetition-step-parameter-r").evaluate((element) => element.scrollIntoView({ block: "center" }));
-  await expect(page.getByTestId("spaced-repetition-visual")).toHaveAttribute("data-active-selection", "parameter-r");
-  await expect(page.getByTestId("memory-visual-r")).toHaveAttribute("data-active", "true");
-
-  const stabilityParameter = page.getByTestId("memory-parameter-s");
-  await stabilityParameter.focus();
-  await expect(stabilityParameter).toBeFocused();
-  await expect(page.getByTestId("memory-visual-s")).toHaveAttribute("data-active", "true");
-  await stabilityParameter.click();
-  await expect(stabilityParameter).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByTestId("spaced-repetition-visual")).toHaveAttribute("data-active-selection", "parameter-s");
-  await expect(page.getByTestId("memory-visual-s")).toHaveAttribute("data-active", "true");
-
-  const difficultyParameter = page.getByTestId("memory-parameter-d");
-  await difficultyParameter.click();
-  await expect(difficultyParameter).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByTestId("spaced-repetition-visual")).toHaveAttribute("data-active-selection", "parameter-d");
-  await expect(page.getByTestId("memory-visual-d")).toHaveAttribute("data-active", "true");
-
-  await expect(page.getByTestId("memory-y-axis-break")).toBeVisible();
-  await expect(page.getByText("Ausschnitt 90–100 %", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("x. Wiederholung mit Variante", { exact: true })).toBeVisible();
-
-  const memoryCurve = page.getByTestId("memory-curve");
-  const variantReview = page.getByTestId("memory-review-point-variant");
-  await expect(variantReview).toHaveText("…");
-  const [memoryCurveBox, variantReviewBox] = await Promise.all([memoryCurve.boundingBox(), variantReview.boundingBox()]);
-  expect(memoryCurveBox).not.toBeNull();
-  expect(variantReviewBox).not.toBeNull();
-  expect(variantReviewBox!.x + variantReviewBox!.width).toBeLessThanOrEqual(memoryCurveBox!.x + memoryCurveBox!.width);
-  await variantReview.focus();
-  await expect(variantReview).toBeFocused();
-  await variantReview.click();
-  await expect(variantReview).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByTestId("spaced-repetition-visual")).toHaveAttribute("data-active-selection", "review-variant");
-  await expect(page.getByText(/keine garantierte Reviewnummer/i)).toBeVisible();
-
-  await page.reload();
-  await expect(page).toHaveURL("/hilfe?topic=spaced-repetition");
-  await expect(spacedRepetitionHeading).toBeVisible();
-
+  await expect(page.getByRole("heading", { name: "Spaced Repetition" })).toBeFocused();
+  await expect.poll(() => page.evaluate(() => document.querySelector<HTMLElement>(".core-screen-region")?.scrollTop)).toBe(0);
   await shellBackButton(page).click();
   await expect(page).toHaveURL("/hilfe");
-  const referenceTopics = page.getByRole("navigation", { name: "Nachschlagen" });
-  await referenceTopics.getByRole("link", { name: "So plant CoRe deine Wiederholungen" }).click();
-  await expect(page).toHaveURL("/hilfe?topic=planung");
-  await expect(page.getByRole("heading", { name: "So plant CoRe deine Wiederholungen" })).toBeFocused();
-  await expect(page.getByText(/CoRe nutzt FSRS-7 mit den offiziellen Standardwerten/)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "So arbeitet ein Spaced-Repetition-Scheduler" })).toBeVisible();
-  await expect(page.getByText(/höhere Zielerinnerung bedeutet kürzere Intervalle und mehr Reviews pro Tag/i)).toBeVisible();
-  await page.goBack();
-  await referenceTopics.getByRole("link", { name: "Was bei Varianten geschützt bleibt" }).click();
-  await expect(page).toHaveURL("/hilfe?topic=varianten");
-  await expect(page.getByText(/Varianten erscheinen nur in der Wiederholungsphase und erst ab der Haltbarkeit des Stapels/)).toBeVisible();
-  await expect(page.getByText(/Der Punkt im Diagramm ist nur ein Beispiel/)).toBeVisible();
+
+  await page.goto("/hilfe?topic=planung");
+  await expect(page.getByRole("heading", { name: "Wie plant CoRe meine Wiederholungen?" })).toBeInViewport();
+  await page.goto("/hilfe?topic=kartenverwaltung");
+  await expect(page.getByRole("button", { name: "Wie finde ich eine Karte?" })).toHaveAttribute("aria-expanded", "true");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/hilfe?topic=spaced-repetition");
-  await expect(page.getByTestId("memory-curve")).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-
-  await page.goto("/hilfe");
-  await expect(page.getByTestId("help-intro-card-stack")).toBeHidden();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-  await spacedRepetitionMethodLink.click();
-  await expect(spacedRepetitionHeading).toBeFocused();
-  await expect.poll(() => spacedRepetitionHeading.evaluate((heading) => { const { top } = heading.getBoundingClientRect(); return top >= 0 && top < 200; })).toBe(true);
-
-  await switchColorScheme(page, "dark");
-  await page.goBack();
-  await expect(spacedRepetitionMethodLink).toBeFocused();
-  await expect(spacedRepetitionMethodLink).toBeInViewport();
+  for (const path of ["/hilfe", "/hilfe?topic=active-recall", "/hilfe?topic=spaced-repetition"]) {
+    await page.goto(path);
+    await expect(page.locator("[data-screen-heading]")).toBeAttached();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), path).toBe(true);
+  }
 });
 
 test("@beta-core @hosted-core Beta-Artefakt enthält weder Labs noch Großdatei-APKG", async ({ page }) => {
