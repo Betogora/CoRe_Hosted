@@ -20,6 +20,10 @@ const DAY_MS = 86_400_000;
  * `"…"` quotes a phrase or a term with spaces (`"deck:Anatomie 1"`, `deck:"Anatomie 1"`). Every query becomes a list
  * of clauses that must all match; a clause is one term, or `{ kind: "any" }` with terms of which one must match.
  *
+ * `\"` is a quotation mark itself, as in Anki. Only backslashes right before a `"` escape (`\\"` is a backslash and
+ * a closing quote); any other stays text, so LaTeX is found as written. `tag:\none`, `tag:\leech` and `tag:\marked`
+ * name the tag instead of the state; Anki has no escape for them.
+ *
  * Terms relative to today or to the deck tree are resolved against a `CardSearchContext`, so the local search and
  * the cloud RPCs evaluate the same fixed bounds and deck ids.
  */
@@ -72,6 +76,9 @@ export interface CardSearchQuery {
   terms: CardSearchClause[];
 }
 
+/** As typed, or already parsed where no notation is needed. */
+export type CardSearch = string | CardSearchQuery;
+
 type SearchableEntry = Pick<CardCatalogEntry, "noteId" | "normalizedSearchText" | "searchFields" | "ankiFlag" | "tagKeys" | "leeched" | "marked" | "reviewable" | "scheduleState" | "maturityBand" | "dueAt" | "hasActiveVariants" | "deckId"
   | "createdAt" | "editedAt" | "contentKind" | "intervalDays" | "difficulty" | "reps" | "lapses"
   | "firstReviewedAt" | "lastAgainAt" | "lastHardAt" | "lastGoodAt" | "lastEasyAt" | "lastRescheduledAt" | "noteTypeId" | "hasOutdatedVariants" | "variantRefused" | "promptOrdinal" | "lastBuriedAt" | "lastUnburiedAt" | "durabilityDays">;
@@ -97,6 +104,21 @@ function dueRange(operator: string, days: number, context: CardSearchContext | u
   if (operator === ">=") return { from: dayBound(context, days), to: null };
   return { from: dayBound(context, days), to: dayBound(context, days + 1) };
 }
+
+/** Values of `tag:` that name a state of the card, with the backslashes that make them a tag. */
+const TAG_STATE = /^\\*(?:none|leech|marked)$/i;
+
+/** The term that finds exactly this tag with its subtags, whatever characters it holds. */
+export function tagSearchTerm(tag: string): string {
+  const value = TAG_STATE.test(tag) ? `\\${tag}` : tag;
+  const escaped = value.replace(/(\\*)"/g, '$1$1\\"');
+  return /[()]/.test(tag) ? `tag:"${escaped.replace(/\\+$/, "$&$&")}"` : `tag:${escaped}`;
+}
+
+/** Finds the cards that carry at least one of the tags or a subtag of it. */
+export const anyTagSearch = (tags: readonly string[]): CardSearchQuery => (
+  { text: "", terms: [{ kind: "any", terms: tags.map((tag) => ({ kind: "tag", value: tag.toLowerCase(), negated: false })), negated: false }] }
+);
 
 function parseTerm(token: string, context?: CardSearchContext): CardSearchTerm | null {
   const field = /^(-?)([\p{L}\p{N}_]+):(.+)$/u.exec(token);
@@ -141,6 +163,8 @@ function parseTerm(token: string, context?: CardSearchContext): CardSearchTerm |
     if (Object.hasOwn(CONTENT_FORMS, value)) return { kind: "form", value: CONTENT_FORMS[value], negated };
     return null;
   }
+  // One backslash off, so a tag `\none` can be written too.
+  if (TAG_STATE.test(value) && value.startsWith("\\")) return { kind: "tag", value: value.slice(1), negated };
   if (value === "none") return { kind: "tag-none", negated };
   if (value === "leech") return { kind: "leech", negated };
   if (value === "marked") return { kind: "marked", negated };
@@ -150,7 +174,7 @@ function parseTerm(token: string, context?: CardSearchContext): CardSearchTerm |
 interface Token {
   type: "atom" | "open" | "close" | "or";
   negated: boolean;
-  /** Atom text without quotes. */
+  /** Atom text without quotes and their escapes. */
   value: string;
   start: number;
   end: number;
@@ -158,6 +182,7 @@ interface Token {
 
 function tokenize(query: string): Token[] {
   const tokens: Token[] = [];
+  const quote = /(\\*)"/y;
   let index = 0;
   while (index < query.length) {
     if (/\s/.test(query[index])) { index += 1; continue; }
@@ -169,9 +194,17 @@ function tokenize(query: string): Token[] {
     let value = "";
     let quoted = false;
     while (index < query.length && (quoted || !/[\s()]/.test(query[index]))) {
-      if (query[index] === '"') quoted = !quoted;
-      else value += query[index];
-      index += 1;
+      quote.lastIndex = index;
+      const backslashes = quote.exec(query)?.[1].length;
+      if (backslashes === undefined) {
+        value += query[index];
+        index += 1;
+        continue;
+      }
+      value += "\\".repeat(backslashes >> 1);
+      if (backslashes % 2) value += '"';
+      else quoted = !quoted;
+      index += backslashes + 1;
     }
     const keyword = value.toLowerCase();
     if (!negated && keyword === "and" && query[start] !== '"') continue;
@@ -255,7 +288,8 @@ function clausesOf(node: SearchNode, negate: boolean, context?: CardSearchContex
   }, [[]]);
 }
 
-export function parseCardSearchQuery(query: unknown, context?: CardSearchContext): CardSearchQuery {
+export function parseCardSearchQuery(query: CardSearch | null | undefined, context?: CardSearchContext): CardSearchQuery {
+  if (typeof query === "object" && query) return query;
   let clauses: CardSearchTerm[][];
   try {
     clauses = clausesOf(searchTreeOf(parseSyntax(String(query ?? ""))), false, context);

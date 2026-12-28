@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { tagSearchKeys } from "./coreModel.ts";
 import {
+  anyTagSearch,
+  cardSearchConflicts,
   cardSearchContextTerms,
   cardSearchGroupMembers,
   cardSearchTermState,
@@ -12,6 +15,7 @@ import {
   matchesCardSearch,
   namePatternMatches,
   parseCardSearchQuery,
+  tagSearchTerm,
   searchesDuplicates,
   unsupportedCardSearchTerms,
   withCardSearchDeck,
@@ -301,4 +305,70 @@ test("der Zustand vieler Begriffe stimmt mit dem einzeln gesuchten überein", ()
       assert.equal(cardSearchTermState(query, term), single(query, term));
     }
   }
+});
+
+/** Tags mit Zeichen und Namen, die in der Suchsprache etwas anderes bedeuten. */
+const SPECIAL_TAGS = [
+  'a"b', '"a"', 'a"', 'a""b', "none", "None", "None::x", "leech", "Marked", "a(b)", "a\\b", "a\\", "\\none", "\\\\none", 'a\\"b', 'a\\\\"b', 'x(a"b)', 'x(b)\\', 'x(b)\\"',
+  "-minus", "or", "and", "x:y", "ab", "b", "\\frac{a}{b}",
+];
+const taggedEntry = (tag: string | null) => entry({ tagKeys: tag === null ? [] : tagSearchKeys([tag]), leeched: false, marked: false });
+const tagHits = (search: Parameters<typeof parseCardSearchQuery>[0]) => {
+  const parsed = parseCardSearchQuery(search);
+  return [...SPECIAL_TAGS, null].filter((tag) => matchesCardSearch(taggedEntry(tag), parsed));
+};
+/** Das Tag selbst und seine Untertags, ohne Rücksicht auf die Schreibung. */
+const covered = (...tags: string[]) => SPECIAL_TAGS.filter((candidate) => tags.some((tag) => `${candidate.toLowerCase()}::`.startsWith(`${tag.toLowerCase()}::`)));
+
+test("jedes Tag findet über seinen Suchbegriff genau sich und seine Untertags", () => {
+  for (const tag of SPECIAL_TAGS) {
+    const term = tagSearchTerm(tag);
+    assert.deepEqual(parseCardSearchQuery(term), { text: "", terms: [{ kind: "tag", value: tag.toLowerCase(), negated: false }] }, term);
+    assert.deepEqual(tagHits(term), covered(tag), term);
+    assert.deepEqual(parseCardSearchQuery(`-${term} herz`).terms, [{ kind: "tag", value: tag.toLowerCase(), negated: true }], term);
+    assert.deepEqual(tagHits(anyTagSearch([tag])), covered(tag), tag);
+    for (const other of SPECIAL_TAGS) {
+      assert.deepEqual(tagHits(`${term} or ${tagSearchTerm(other)}`), covered(tag, other), `${tag} oder ${other}`);
+      assert.deepEqual(tagHits(anyTagSearch([tag, other])), covered(tag, other), `${tag}, ${other}`);
+    }
+  }
+  assert.deepEqual([...["Herz", 'a"b', "none", "a(b)", "a\\b"].map(tagSearchTerm)], ["tag:Herz", 'tag:a\\"b', "tag:\\none", 'tag:"a(b)"', "tag:a\\b"]);
+  assert.deepEqual(tagHits(anyTagSearch([])), [], "ohne Tags kein Treffer");
+});
+
+test("tag:none, tag:leech und tag:marked bleiben Zustände, in jeder Schreibung", () => {
+  for (const query of ["tag:none", "tag:None", 'tag:"none"', '"tag:NONE"']) assert.deepEqual(tagHits(query), [null], query);
+  assert.deepEqual(["tag:leech", "tag:Marked"].map((query) => parseCardSearchQuery(query).terms), [[{ kind: "leech", negated: false }], [{ kind: "marked", negated: false }]]);
+  assert.deepEqual(cardSearchConflicts("tag:none tag:\\none"), [["tag:none", "tag:\\none"]]);
+});
+
+test("Backslashes zählen nur direkt vor einem Anführungszeichen", () => {
+  const text = (query: string) => parseCardSearchQuery(query).text;
+  assert.equal(text('"er sagt \\"ja\\" dazu"'), 'er sagt "ja" dazu');
+  assert.equal(text('"ende\\\\" kurz'), "ende\\", "zwei Backslashes sind einer, das Anführungszeichen schließt");
+  for (const plain of ["\\frac{a}{b}", "a\\\\b", "\\", "x\\", "\\\\"]) assert.equal(text(plain), plain, "ohne Anführungszeichen unverändert");
+  assert.equal(text('"\\alpha \\\\ beta"'), "\\alpha \\\\ beta");
+  assert.deepEqual(parseCardSearchQuery('tag:a"b').terms, [{ kind: "tag", value: "ab", negated: false }], "ohne Backslash klammert das Zeichen wie bisher");
+  assert.deepEqual(parseCardSearchQuery('feld:a\\"b').terms, [{ kind: "field", name: "feld", value: 'a"b', negated: false }]);
+});
+
+test("Begriffe solcher Tags lassen sich setzen, tippen, gruppieren und entfernen", () => {
+  const terms = SPECIAL_TAGS.filter((tag) => tag !== "None").map(tagSearchTerm);
+  for (const term of terms) {
+    for (const start of ["", "herz", "flag:1 -is:new"]) {
+      for (const state of ["in", "out"] as const) {
+        const query = withCardSearchTermState(start, term, state);
+        assert.equal(cardSearchTermState(query, term), state, query);
+        assert.equal(withCardSearchTermState(query, term, ""), start, query);
+      }
+    }
+    const group = withCardSearchTermState(withCardSearchTermState("herz", "tag:Lunge", "in", ["tag:Lunge", term]), term, "in", ["tag:Lunge", term]);
+    assert.deepEqual(cardSearchGroupMembers(cardSearchTerms(group)[0]), { members: ["tag:Lunge", term], negated: false }, group);
+    let typed = { query: "", input: "" };
+    for (const character of `${term} herz`) typed = withCardSearchText(typed.query, typed.input + character, typed.input);
+    assert.deepEqual(typed, { query: `${term} herz`, input: "herz" }, term);
+  }
+  const all = terms.reduce((query, term) => withCardSearchTermState(query, term, "in", terms), "");
+  assert.deepEqual(cardSearchGroupMembers(all)?.members, terms);
+  assert.deepEqual(tagHits(all), SPECIAL_TAGS);
 });

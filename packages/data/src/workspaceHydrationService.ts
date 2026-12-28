@@ -1,4 +1,4 @@
-import { parseCardSearchQuery, searchesDuplicates, type CardSearchContext } from "#core/cardSearchQuery.ts";
+import { parseCardSearchQuery, searchesDuplicates, type CardSearch, type CardSearchContext } from "#core/cardSearchQuery.ts";
 import type { Card, CardStudyState, Deck, Note } from "#core/coreTypes.ts";
 import type { CardTableSort } from "#core/libraryModel.ts";
 import { requestPersistentWorkspaceStorage } from "./workspaceStorage.ts";
@@ -176,7 +176,7 @@ export function createWorkspaceHydrationService({
   };
 
   /** `is:duplicate` compares every card of the account, so only the complete catalog answers it. */
-  const requireCatalogFor = (query: string | undefined) => {
+  const requireCatalogFor = (query: CardSearch | undefined) => {
     if (searchesDuplicates(parseCardSearchQuery(query)) && repository.getReplicaStatus().catalogCompleteness !== "complete") throw new Error("Die Suche nach Duplikaten geht, sobald alle Karten geladen sind.");
   };
 
@@ -208,7 +208,7 @@ export function createWorkspaceHydrationService({
     return cardIds.map((id, index) => stored[index] ?? hydrated.get(id) ?? null);
   };
   /** Every card of a list or search, so only a complete catalog answers. */
-  const listCardIds = async ({ deckIds, query, searchContext, sort }: Pick<CardPageRequest, "query" | "searchContext" | "sort"> & { deckIds: readonly string[] }) => {
+  const listCardIds = async ({ deckIds, query, searchContext, sort }: Pick<CardPageRequest, "searchContext" | "sort"> & { deckIds: readonly string[]; query?: CardSearch }) => {
     requireCatalogFor(query);
     if (repository.getReplicaStatus().catalogCompleteness !== "complete") throw new Error("Die Karten werden noch geladen. Versuche es gleich noch einmal.");
     return repository.listCardIds(deckIds, { query, searchContext, sort });

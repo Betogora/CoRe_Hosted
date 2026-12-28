@@ -1,4 +1,4 @@
-import { isEmptyCardSearch, parseCardSearchQuery, type CardSearchContext } from "#core/cardSearchQuery.ts";
+import { isEmptyCardSearch, parseCardSearchQuery, type CardSearch, type CardSearchContext } from "#core/cardSearchQuery.ts";
 import { createCatalogSearchIndex } from "#core/catalogSearchIndex.ts";
 import { surplusDuplicateCardIds } from "#core/duplicateContents.ts";
 import type { CardTableSort } from "#core/libraryModel.ts";
@@ -82,7 +82,7 @@ export function createReplicaSearch(database: SqlDatabase) {
       for (const id of noteIds) changedNotes.delete(id);
     });
   };
-  const listAll = async (scope: readonly string[], query: string, sort: CardTableSort, context: CardSearchContext | undefined) => {
+  const listAll = async (scope: readonly string[], query: CardSearch, sort: CardTableSort, context: CardSearchContext | undefined) => {
     await ensure();
     return (await index.slice(query, sort, context, scope, 0, Number.MAX_SAFE_INTEGER)).items;
   };
@@ -113,7 +113,7 @@ export function createReplicaSearch(database: SqlDatabase) {
       const slice = await index.slice(query, sort, searchContext, deckIds, offset, pageSize);
       return result(slice.items, slice.totalCount);
     },
-    async listCardIds(scope: readonly string[], { query = "", searchContext, sort = BY_SORT_FIELD }: { query?: string; searchContext?: CardSearchContext; sort?: CardTableSort } = {}) {
+    async listCardIds(scope: readonly string[], { query = "", searchContext, sort = BY_SORT_FIELD }: { query?: CardSearch; searchContext?: CardSearchContext; sort?: CardTableSort } = {}) {
       return (await listAll(scope, query, sort, searchContext)).map((entry) => entry.id);
     },
     async listSurplusDuplicateIds(scope: readonly string[], { query, searchContext }: { query: string; searchContext?: CardSearchContext }) {

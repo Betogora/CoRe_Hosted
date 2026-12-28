@@ -1,4 +1,4 @@
-import { cardSearchConflicts, cardSearchGroupMembers, withCardSearchTermState } from "#core/cardSearchQuery.ts";
+import { cardSearchConflicts, cardSearchGroupMembers, tagSearchTerm, withCardSearchTermState } from "#core/cardSearchQuery.ts";
 import { Activity, CalendarClock, Flag, Layers, SlidersHorizontal, Sparkles, Tag, CircleHelp, type LucideIcon } from "lucide-react";
 import { flagName } from "../../ui/flagUi.tsx";
 import type { Deck } from "#core/coreTypes.ts";
@@ -31,19 +31,10 @@ const CONTENT_FORMS = [
   { label: "Bildverdeckung", description: "Bildverdeckungskarten", term: "is:occlusion" },
 ] as const;
 
-/** Quotes hold a tag with parentheses together. */
-export const tagSearchTerm = (tag: string) => /[()]/.test(tag) ? `tag:"${tag}"` : `tag:${tag}`;
-
 /** Finds the cards that carry at least one of the tags. */
 export function anyTagQuery(tags: readonly string[]): string {
   const terms = tags.map(tagSearchTerm);
   return terms.reduce((query, term) => withCardSearchTermState(query, term, "in", terms), "");
-}
-
-/** The fewest searches that together find the cards of all the tags; a quote within a tag would reach into the next term. */
-export function tagSearchQueries(tags: readonly string[]): string[] {
-  const joined = tags.filter((tag) => !tag.includes('"')).map(tagSearchTerm).join(" or ");
-  return [...(joined ? [joined] : []), ...tags.filter((tag) => tag.includes('"')).map(tagSearchTerm)];
 }
 
 /** `term(n)` covers today and the n - 1 days before. */

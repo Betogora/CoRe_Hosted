@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createCoreDeck, tagSearchKeys } from "#core/coreModel.ts";
+import { createCoreDeck } from "#core/coreModel.ts";
 import { AdvancedCardSearch, suggestedSearchName } from "./AdvancedCardSearch.tsx";
 import { CardSearchBar } from "./CardSearchBar.tsx";
-import { cardSearchConflicts, matchesCardSearch, parseCardSearchQuery } from "#core/cardSearchQuery.ts";
-import { cardSearchConflictMessage, cardSearchTermLabel, createCardSearchMenu, tagSearchQueries, tagSearchTerm } from "./cardSearchMenu.ts";
+import { cardSearchConflicts } from "#core/cardSearchQuery.ts";
+import { anyTagQuery, cardSearchConflictMessage, cardSearchTermLabel, createCardSearchMenu } from "./cardSearchMenu.ts";
 
 const parent = createCoreDeck({ id: "deck-bio", name: "Biologie", source: "manual" });
 const child = createCoreDeck({ id: "deck-zell", name: "Zellbiologie", source: "manual", parentDeckId: parent.id, hierarchyPath: ["Biologie", "Zellbiologie"] });
@@ -151,15 +151,18 @@ test("der Hinweis nennt die widersprüchlichen Filter samt Kategorie im Menü un
   assert.doesNotMatch(bar(true), /Alle zurücksetzen/, "das offene Menü setzt mit seiner eigenen Aktion zurück");
 });
 
-test("mehrere Tags zusammen gesucht finden dieselben Karten wie einzeln gesucht", () => {
-  const tags = ["Herz::Klappe", "herz (alt)", "a\"b", "ab", "or", "-minus", "none", "leech", "marked", "Lunge", "x:y", "and"];
-  const entries = [...tags, "Herz", "Herz::Klappe::Aorta", "alt)", "Lungenödem", "OR", null].map((tag, index) => (
-    { tagKeys: tag ? tagSearchKeys([tag]) : [], leeched: index % 5 === 0, marked: index % 7 === 0, normalizedSearchText: "", searchFields: [] } as unknown as Parameters<typeof matchesCardSearch>[0]
-  ));
-  const hits = (queries: string[]) => entries.flatMap((entry, index) => queries.some((query) => matchesCardSearch(entry, parseCardSearchQuery(query))) ? [index] : []);
-  for (const chosen of [...tags.map((tag) => [tag]), tags, [...tags].reverse(), tags.slice(0, 2), tags.slice(2, 5), tags.slice(3)]) {
-    assert.deepEqual(hits(tagSearchQueries(chosen)), hits(chosen.map(tagSearchTerm)), chosen.join(" "));
-  }
-  assert.deepEqual(tagSearchQueries([]), [], "ohne Tags keine Suche, eine leere fände alles");
-  assert.equal(tagSearchQueries(tags).length, 2);
+test("Tags mit Anführungszeichen und ein Tag „none“ stehen in Menü, Chips und Gruppen unter ihrem Namen", () => {
+  const tags = ['a"b', "none", "a(b)", "a\\b", "Herz"];
+  const categories = createCardSearchMenu({ decks: [], tags: tags.map((tag) => ({ tag, noteCount: 1, importedCount: 0 })), flagNames: [] });
+  const items = categories.find((category) => category.id === "tags")!.items;
+  assert.equal(new Set(items.map((item) => item.term.toLowerCase())).size, items.length, "jede Zeile hat ihren eigenen Begriff, auch neben „Ohne Tags“");
+  for (const tag of tags) assert.deepEqual(cardSearchTermLabel(items.find((item) => item.tree?.path === tag)!.term, categories), { label: tag, category: "Tags", negated: false });
+  assert.equal(cardSearchTermLabel("tag:none", categories).label, "Ohne Tags");
+  const query = anyTagQuery(tags);
+  assert.equal(query, '(tag:a\\"b or tag:\\none or tag:"a(b)" or tag:a\\b or tag:Herz)');
+  assert.equal(cardSearchTermLabel(query, categories).label, 'a"b oder none oder a(b) oder a\\b oder Herz');
+  assert.equal(suggestedSearchName('-tag:a\\"b herz', categories), 'ohne a"b, herz');
+  const bar = renderToStaticMarkup(<CardSearchBar query={'tag:a\\"b tag:\\none lunge'} onQueryChange={() => undefined} decks={[]} categories={categories} advancedOpen={false} advancedId="menu" resultCount={1} placeholder="Suchen" />);
+  assert.match(bar, /aria-label="Filter a&quot;b entfernen"[\s\S]*aria-label="Filter none entfernen"/);
+  assert.match(bar, /value="lunge"/);
 });

@@ -14,10 +14,10 @@ import { useWorkspaceValue } from "../../useWorkspaceStore.ts";
 import { ActionDialog, EmptyState } from "../../ui/coreUi.tsx";
 import { DialogFrame } from "../../ui/DialogFrame.tsx";
 import { useToast } from "../../ui/feedbackUi.tsx";
-import { cardSearchTerms, findsOnlyDuplicates, parseCardSearchQuery, unsupportedCardSearchTerms, withCardSearchDeck } from "#core/cardSearchQuery.ts";
+import { anyTagSearch, cardSearchTerms, findsOnlyDuplicates, parseCardSearchQuery, unsupportedCardSearchTerms, withCardSearchDeck } from "#core/cardSearchQuery.ts";
 import { AdvancedCardSearch } from "../cardSearch/AdvancedCardSearch.tsx";
 import { cardFilterShellAction, CardSearchBar } from "../cardSearch/CardSearchBar.tsx";
-import { anyTagQuery, createCardSearchMenu, tagSearchQueries } from "../cardSearch/cardSearchMenu.ts";
+import { anyTagQuery, createCardSearchMenu } from "../cardSearch/cardSearchMenu.ts";
 import { HIT_LIST_KEY, useCardSearch } from "./useCardSearch.ts";
 import { CardHitTable, MatchingDecks } from "./CardHitTable.tsx";
 import { CardSelectionBar } from "./CardSelectionBar.tsx";
@@ -457,11 +457,7 @@ export function CardLibrary({
               // Tags belong to the account: every deck, also the ones outside the list.
               const deckIds = decks.filter((deck) => !deck.deletedAt).map((deck) => deck.id);
               let undone = () => {};
-              const ran = await runCardBatchAction(async () => {
-                const cardIds = new Set<string>();
-                for (const query of tagSearchQueries(from)) for (const id of await onListHitCardIds!({ deckIds, query, searchContext })) cardIds.add(id);
-                return [...cardIds];
-              }, { kind: "tag-rename", from, to }, (cards) => tagDirectory.changeLabel(from, to, cards), () => undone());
+              const ran = await runCardBatchAction(() => onListHitCardIds!({ deckIds, query: anyTagSearch(from), searchContext }), { kind: "tag-rename", from, to }, (cards) => tagDirectory.changeLabel(from, to, cards), () => undone());
               if (ran) undone = tagDirectory.rename(from, to);
               return ran;
             }}

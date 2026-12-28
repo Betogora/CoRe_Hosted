@@ -100,7 +100,7 @@ const IMPORT_EXCEPTIONS: readonly ImportException[] = [];
 const MODULE_LIMITS: readonly ModuleLimit[] = [
   { file: "apps/web/src/App.tsx", measure: "Zeilen", max: 389 },
   { file: "apps/web/src/appScreenProps.ts", measure: "Zeilen", max: 119 },
-  { file: "apps/web/src/screens/cardList/CardLibrary.tsx", measure: "Zeilen", max: 543 },
+  { file: "apps/web/src/screens/cardList/CardLibrary.tsx", measure: "Zeilen", max: 539 },
   { file: "packages/data/src/cloudRepository.ts", measure: "Zeilen", max: 252 },
   { file: "packages/data/src/cloudRepository.ts", measure: "any-Typen", max: 0 },
   { file: "packages/data/src/cloudRevisionedWrites.ts", measure: "any-Typen", max: 1 },
