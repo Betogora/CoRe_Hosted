@@ -40,6 +40,12 @@ export function anyTagQuery(tags: readonly string[]): string {
   return terms.reduce((query, term) => withCardSearchTermState(query, term, "in", terms), "");
 }
 
+/** The fewest searches that together find the cards of all the tags; a quote within a tag would reach into the next term. */
+export function tagSearchQueries(tags: readonly string[]): string[] {
+  const joined = tags.filter((tag) => !tag.includes('"')).map(tagSearchTerm).join(" or ");
+  return [...(joined ? [joined] : []), ...tags.filter((tag) => tag.includes('"')).map(tagSearchTerm)];
+}
+
 /** `term(n)` covers today and the n - 1 days before. */
 export const CARD_SEARCH_SINCE_OPTIONS = [
   { value: "rated", label: "Gelernt", term: (days: number) => `rated:${days}` },

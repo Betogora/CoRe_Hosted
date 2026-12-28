@@ -17,7 +17,7 @@ import { useToast } from "../../ui/feedbackUi.tsx";
 import { cardSearchTerms, findsOnlyDuplicates, parseCardSearchQuery, unsupportedCardSearchTerms, withCardSearchDeck } from "#core/cardSearchQuery.ts";
 import { AdvancedCardSearch } from "../cardSearch/AdvancedCardSearch.tsx";
 import { cardFilterShellAction, CardSearchBar } from "../cardSearch/CardSearchBar.tsx";
-import { anyTagQuery, createCardSearchMenu, tagSearchTerm } from "../cardSearch/cardSearchMenu.ts";
+import { anyTagQuery, createCardSearchMenu, tagSearchQueries } from "../cardSearch/cardSearchMenu.ts";
 import { HIT_LIST_KEY, useCardSearch } from "./useCardSearch.ts";
 import { CardHitTable, MatchingDecks } from "./CardHitTable.tsx";
 import { CardSelectionBar } from "./CardSelectionBar.tsx";
@@ -459,7 +459,7 @@ export function CardLibrary({
               let undone = () => {};
               const ran = await runCardBatchAction(async () => {
                 const cardIds = new Set<string>();
-                for (const tag of from) for (const id of await onListHitCardIds!({ deckIds, query: tagSearchTerm(tag), searchContext })) cardIds.add(id);
+                for (const query of tagSearchQueries(from)) for (const id of await onListHitCardIds!({ deckIds, query, searchContext })) cardIds.add(id);
                 return [...cardIds];
               }, { kind: "tag-rename", from, to }, (cards) => tagDirectory.changeLabel(from, to, cards), () => undone());
               if (ran) undone = tagDirectory.rename(from, to);

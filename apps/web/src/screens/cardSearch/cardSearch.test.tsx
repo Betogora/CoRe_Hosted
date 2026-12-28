@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createCoreDeck } from "#core/coreModel.ts";
+import { createCoreDeck, tagSearchKeys } from "#core/coreModel.ts";
 import { AdvancedCardSearch, suggestedSearchName } from "./AdvancedCardSearch.tsx";
 import { CardSearchBar } from "./CardSearchBar.tsx";
-import { cardSearchConflicts } from "#core/cardSearchQuery.ts";
-import { cardSearchConflictMessage, cardSearchTermLabel, createCardSearchMenu } from "./cardSearchMenu.ts";
+import { cardSearchConflicts, matchesCardSearch, parseCardSearchQuery } from "#core/cardSearchQuery.ts";
+import { cardSearchConflictMessage, cardSearchTermLabel, createCardSearchMenu, tagSearchQueries, tagSearchTerm } from "./cardSearchMenu.ts";
 
 const parent = createCoreDeck({ id: "deck-bio", name: "Biologie", source: "manual" });
 const child = createCoreDeck({ id: "deck-zell", name: "Zellbiologie", source: "manual", parentDeckId: parent.id, hierarchyPath: ["Biologie", "Zellbiologie"] });
@@ -149,4 +149,17 @@ test("der Hinweis nennt die widersprüchlichen Filter samt Kategorie im Menü un
   assert.doesNotMatch(bar(true), /card-search-conflict/, "das offene Menü zeigt den Hinweis selbst");
   assert.match(bar(false), /Alle zurücksetzen/);
   assert.doesNotMatch(bar(true), /Alle zurücksetzen/, "das offene Menü setzt mit seiner eigenen Aktion zurück");
+});
+
+test("mehrere Tags zusammen gesucht finden dieselben Karten wie einzeln gesucht", () => {
+  const tags = ["Herz::Klappe", "herz (alt)", "a\"b", "ab", "or", "-minus", "none", "leech", "marked", "Lunge", "x:y", "and"];
+  const entries = [...tags, "Herz", "Herz::Klappe::Aorta", "alt)", "Lungenödem", "OR", null].map((tag, index) => (
+    { tagKeys: tag ? tagSearchKeys([tag]) : [], leeched: index % 5 === 0, marked: index % 7 === 0, normalizedSearchText: "", searchFields: [] } as unknown as Parameters<typeof matchesCardSearch>[0]
+  ));
+  const hits = (queries: string[]) => entries.flatMap((entry, index) => queries.some((query) => matchesCardSearch(entry, parseCardSearchQuery(query))) ? [index] : []);
+  for (const chosen of [...tags.map((tag) => [tag]), tags, [...tags].reverse(), tags.slice(0, 2), tags.slice(2, 5), tags.slice(3)]) {
+    assert.deepEqual(hits(tagSearchQueries(chosen)), hits(chosen.map(tagSearchTerm)), chosen.join(" "));
+  }
+  assert.deepEqual(tagSearchQueries([]), [], "ohne Tags keine Suche, eine leere fände alles");
+  assert.equal(tagSearchQueries(tags).length, 2);
 });
