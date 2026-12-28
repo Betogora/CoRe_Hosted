@@ -92,6 +92,14 @@ scheitert dann mit „Zugriff auf einen Socket … unzulässig“. Ohne Systemei
 hilft, die Ports in `supabase/config.toml` für den Lauf zu verschieben und die
 Datei danach zurückzusetzen; die Testskripte lesen URLs aus `supabase status`.
 
+### Kartenatlas
+
+Der [Kartenatlas](kartenatlas.html) zeigt dieselben selbst erstellten Notizen in Anki und CoRe, jeweils vor und nach dem Aufdecken. Die Beispiele decken typische Darstellungsformen ab. Sie messen weder deren Häufigkeit noch die Bedienung. Ankizin und Ankiphil sind durch eigene, vereinfachte Vorlagen vertreten. Die Aufnahmen zeigen den ersten Zustand ohne weitere Klicks. Beim Eingabebeispiel wird vor dem Aufdecken „Hous“ eingegeben.
+
+Für neue Aufnahmen lokal Python mit `anki==26.5` und Pillow 12.3, den entpackten Webordner aus `aqt==26.5` und Playwright mit Chromium verwenden. Im Projektstamm `python scripts/create_card_atlas.py <Pfad-zu-_aqt/data/web>` ausführen. Die temporäre Anki-Sammlung liefert die Referenz und das APKG für den regulären CoRe-Import. Chromium zeigt Ankis Reviewer mit lokalem Webinhalt und die CoRe-Lernkarte. Die Anki-Eingabe ist für die Aufnahme nachgebildet, den Vergleich berechnet Anki selbst.
+
+Nach Änderungen an Beispielen oder Renderer die Bilder in beiden Modi prüfen und mit `npm run docs:build` die Leseseiten erneuern. Der normale Dokumentationsbuild verwendet nur die gespeicherten Aufnahmen und braucht keine lokale Anki-Installation.
+
 ## Visuelle Pflichtmatrix
 
 Jede visuelle UI-Änderung wird in den Viewports ihrer Stufe gerendert und anhand

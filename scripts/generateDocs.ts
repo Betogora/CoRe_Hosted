@@ -272,6 +272,31 @@ async function buildCatalogRuntime(fonts: Map<string, string>, images: Map<strin
   return (Array.isArray(bundle) ? bundle : [bundle]).flatMap((output) => output.output).filter((entry): entry is Rollup.OutputChunk => entry.type === "chunk").map((entry) => entry.code).join("\n").replace(/^[ \t]+$/gm, "");
 }
 
+function cardAtlas() {
+  const entries: { group: string; title: string; front: number; back: number }[] = JSON.parse(text("docs/karten/atlas.json"));
+  let group = "";
+  let html = `# Kartenatlas\n\n${entries.length} eigene Beispielkarten in Anki 26.5 und CoRe bei 390 Pixeln Breite. Mit dem Schalter oben wechselst du für beide Karten zwischen Hell und Dunkel. Die medizinischen Vorlagen sind vereinfachte Beispiele.\n\n`;
+  for (const [index, entry] of entries.entries()) {
+    if (group !== entry.group) {
+      group = entry.group;
+      html += `## ${group}\n\n`;
+    }
+    const number = String(index + 1).padStart(2, "0");
+    html += `### ${number} – ${entry.title}\n\n`;
+    for (const side of ["front", "back"] as const) {
+      const file = `karten/${number}-${side}.webp`;
+      const image = readFileSync(path.join(docs, file)).toString("base64");
+      const label = side === "front" ? "Vorderseite" : "Rückseite";
+      html += `<div class="atlas-pair" style="--atlas-image:url(data:image/webp;base64,${image})">`;
+      for (const app of ["Anki", "CoRe"]) {
+        html += `<figure><figcaption>${app}, ${label}</figcaption><div style="aspect-ratio:390/${entry[side]}" role="img" aria-label="${entry.title}, ${app}, ${label}"></div></figure>`;
+      }
+      html += "</div>\n\n";
+    }
+  }
+  return `<article class="docs-document">${renderMarkdown(html, "kartenatlas.md")}</article>`;
+}
+
 export async function synchronizeDocs(mode: "write" | "check") {
   await synchronizeBrainLogo(mode);
   const inputs = catalogInputHash();
@@ -293,6 +318,7 @@ export async function synchronizeDocs(mode: "write" | "check") {
   function document(file: string) { return `<article id="${documentId(file)}--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="${file}">${file}</a></p>${renderMarkdown(text(`docs/${file}`), file)}</article>`; }
   const specs = readSpecs();
   results.set("specs.md", specs.index);
+  reader("kartenatlas.html", cardAtlas());
   reader("index.html", document("status.md") + document("README.md") + document("todo.md"));
   reader("reference.html", REFERENCE_FILES.map(document).join(""));
   const footprint = { title: "Codeumfang der Produktbereiche", html: `<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p>${codeFootprintMarkup()}` };
