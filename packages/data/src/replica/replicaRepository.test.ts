@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { REVIEW_PERSIST_MEASURE } from "../appPerformance.ts";
-import { addCardVariant, createBasicNote, createCoreDeck, planCardBatchEdit, planCardBatchUndo, planNoteContentChange, planNoteDeletion, planNoteGraphContentChange, planNoteRestore, setNoteReverse } from "#core/coreModel.ts";
+import { addCardVariant, createBasicNote, createCoreDeck, noteTextIndex, planCardBatchEdit, planCardBatchUndo, planNoteContentChange, planNoteDeletion, planNoteGraphContentChange, planNoteRestore, setNoteReverse } from "#core/coreModel.ts";
 import type { Card, Deck, Note } from "#core/coreTypes.ts";
 import { ankiReviewId } from "#core/ids.ts";
 import { packagedScriptFiles, SCRIPT_FILES } from "#core/originalLayout.ts";
@@ -726,6 +726,39 @@ test("Schlagworte liegen ohne ihre Oberpfade im Speicher und kommen mit ihnen zu
 
   assert.deepEqual(await session.all("SELECT tag_keys FROM notes"), [['["#ak::herz::klappen","pharma"]']]);
   assert.deepEqual((await readEntries(session, [cards[0].id])).get(cards[0].id)?.tagKeys, ["#ak", "#ak::herz", "#ak::herz::klappen", "pharma"]);
+  repository.close();
+});
+
+test("der Suchtext liegt ohne die Tags im Speicher und kommt vollständig zurück", async () => {
+  const long = "wort ".repeat(900);
+  const cases: Array<{ front: string; tags: string[]; apart: boolean }> = [
+    { front: "Frage", tags: ["#AK::Herz::Klappen", "Pharma"], apart: true },
+    { front: "Pharma", tags: ["Pharma"], apart: true },
+    { front: "", tags: ["Nur::Tags"], apart: true },
+    { front: "Frage", tags: [], apart: false },
+    // Das Obertag fehlt in den Suchschlüsseln, der Text behält es.
+    { front: "Frage", tags: ["#AK::Herz", "#AK::Herz::Klappen"], apart: true },
+    { front: "Frage", tags: ["#AK::Herz::Klappen", "#AK::Herz"], apart: false },
+    { front: long, tags: ["Abgeschnitten"], apart: false },
+  ];
+  const graphs = cases.map(({ front, tags }, index) => {
+    const { note, cards } = basicGraph("deck-0", index);
+    const fields = note.content.fields.map((field, position) => ({ ...field, html: position ? "" : front }));
+    return { cards, note: { ...note, content: { ...note.content, fields, tags } } };
+  });
+  const userId = randomUUID();
+  const repository = await openRepository(state([createCoreDeck({ id: "deck-0", name: "Stapel", source: "manual", cards: graphs.flatMap(({ cards }) => cards) })], graphs.map(({ note }) => note)), userId);
+  const { session } = accountFile(userId);
+  const entries = await readEntries(session, graphs.flatMap(({ cards }) => cards.map((card) => card.id)));
+  for (const [index, { note, cards }] of graphs.entries()) {
+    const { searchText } = noteTextIndex(note.content);
+    const [[stored]] = await session.all("SELECT search_text FROM notes WHERE id = ?", [note.id]);
+    assert.equal(entries.get(cards[0].id)?.normalizedSearchText, searchText, `Fall ${index}`);
+    assert.equal((stored as string).length < searchText.length, cases[index].apart, `Fall ${index}`);
+    // Zeilen früherer Versionen enthalten den ganzen Text.
+    await session.run("UPDATE notes SET search_text = ? WHERE id = ?", [[searchText, note.id]]);
+    assert.equal((await readEntries(session, [cards[0].id])).get(cards[0].id)?.normalizedSearchText, searchText, `alter Fall ${index}`);
+  }
   repository.close();
 });
 
