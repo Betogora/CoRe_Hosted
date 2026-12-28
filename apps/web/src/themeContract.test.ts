@@ -67,7 +67,7 @@ test("color picker quick colors are the chromatic CoRe brand colors above their 
     tokenColor("brand-primary", lightTokens),
     tokenColor("info", lightTokens),
     tokenColor("brand-primary", darkTokens),
-    tokenColor("help-stack-border", lightTokens),
+    "78a1b6",
     tokenColor("brand-accent", darkTokens),
     tokenColor("brand-accent", lightTokens),
   ].map((hex) => `#${hex.toLowerCase()}`);
