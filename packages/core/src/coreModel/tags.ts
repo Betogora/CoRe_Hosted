@@ -59,15 +59,28 @@ export function renameTags(tags: readonly string[], from: readonly string[], to:
   return kept.length === tags.length ? tags : normalizeTags([...kept, ...renamed]);
 }
 
-/** Search keys of a note's tags: each tag and all its `::` parents, lower case (`private.tag_search_keys`). */
+const searchKeysByTag = new Map<string, readonly string[]>();
+
+/** The tag and all its `::` parents, lower case; the topmost parent comes first. */
+function searchKeysOfTag(tag: string): readonly string[] {
+  const key = tagKey(tag);
+  let keys = searchKeysByTag.get(key);
+  if (!keys) {
+    const parents: string[] = [];
+    for (let end = key.indexOf("::"); end !== -1; end = key.indexOf("::", end + 2)) parents.push(key.slice(0, end));
+    searchKeysByTag.set(key, keys = [...parents, key]);
+  }
+  return keys;
+}
+
+/**
+ * Search keys of a note's tags: each tag and all its `::` parents, lower case (`private.tag_search_keys`). The search
+ * index holds them for every card, so cards with the same tag share its strings; own copies took a third of its memory.
+ */
 export function tagSearchKeys(tags: readonly string[]): string[] {
   const keys = new Set<string>();
-  for (const tag of tags) {
-    const key = tagKey(tag);
-    for (let end = key.indexOf("::"); end !== -1; end = key.indexOf("::", end + 2)) keys.add(key.slice(0, end));
-    keys.add(key);
-  }
-  return [...keys].sort();
+  for (const tag of tags) for (const key of searchKeysOfTag(tag)) keys.add(key);
+  return [...keys];
 }
 
 export function splitAnkiSystemTags(tags: readonly string[]): { tags: string[]; marked: boolean; leech: boolean } {
