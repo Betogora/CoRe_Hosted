@@ -296,3 +296,62 @@ test("Sammlungsende, Schnellanlage und 200 Prozent Vergrößerung bleiben erreic
     await page.evaluate(() => { document.documentElement.style.zoom = "1"; });
   }
 });
+
+test("Suchfeld: getippte Filter hinterlassen keine Zwischenstände, „Suche löschen“ leert auch das Feld @chromium", async ({ page }) => {
+  await page.goto("/docs/ui-elements.html?preview=decks");
+  const field = page.getByLabel("Karten durchsuchen", { exact: true }).last();
+  await field.pressSequentially("is:due -tag:Unsicher");
+  await expect(page.getByTestId("card-search-chips").last().getByRole("listitem")).toHaveCount(2);
+  await page.getByRole("button", { name: /^Erweiterte Suche/ }).last().click();
+  await expect(page.getByTestId("card-search-expression")).toHaveText("is:due -tag:Unsicher");
+  await page.getByRole("button", { name: "Suche löschen", exact: true }).click();
+  await expect(field).toHaveValue("");
+  await expect(page.getByTestId("card-search-expression")).toHaveText("Keine Filter");
+});
+
+test("Tags verwalten: suchen, umbenennen, mehrere zusammenführen, löschen und Karten anzeigen @chromium", async ({ page }) => {
+  await page.goto("/docs/ui-elements.html?preview=decks");
+  await page.getByRole("button", { name: /^Erweiterte Suche/ }).last().click();
+  await page.getByRole("navigation", { name: "Filterkategorien" }).getByRole("button", { name: /^Tags/ }).click();
+  await page.getByRole("button", { name: "Tags verwalten", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Tags verwalten" });
+  const row = (tag: string) => dialog.locator(`[data-tag="${tag}"]`);
+  const action = (name: string) => dialog.getByRole("button", { name, exact: true });
+
+  await dialog.getByLabel("Tags durchsuchen").fill("medizin herz");
+  await expect(row("Medizin::Anatomie::Herz")).toBeVisible();
+  await expect(row("Hauptstadt")).toHaveCount(0);
+  await dialog.getByLabel("Tags durchsuchen").fill("");
+
+  // Der eigene Name ist keine Zusammenführung; Escape verlässt nur den Schritt.
+  await row("Merksatz").locator("label").click();
+  await action("Umbenennen").click();
+  await expect(dialog.getByRole("status")).toHaveCount(0);
+  await expect(action("Umbenennen")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(action("Umbenennen")).toBeFocused();
+  await action("Auswahl aufheben").click();
+
+  await row("Klausur-Januar").locator("label").click();
+  await row("klausur_januar").locator("label").click();
+  await action("Zusammenführen").click();
+  await action("Zusammenführen").click();
+  await expect(row("klausur_januar")).toHaveCount(0);
+  await expect(row("Klausur-Januar")).toContainText("38 Inhalte");
+  await expect(page.getByText(/^Tags bei .* zusammengeführt/)).toBeVisible();
+
+  // Eine vom Filter verdeckte Auswahl nennt die Löschfrage beim Namen.
+  await row("Vokabel").locator("label").click();
+  await dialog.getByLabel("Tags durchsuchen").fill("haupt");
+  await action("Löschen").click();
+  const question = dialog.getByRole("group", { name: "Tag löschen" });
+  await expect(question).toContainText("„Vokabel“ samt 2 Untertags löschen?");
+  await question.getByRole("button", { name: "Löschen", exact: true }).click();
+  await dialog.getByLabel("Tags durchsuchen").fill("");
+  await expect(row("Vokabel")).toHaveCount(0);
+
+  await row("Unsicher").locator("label").click();
+  await action("Karten anzeigen").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId("card-search-chips").last()).toContainText("Unsicher");
+});

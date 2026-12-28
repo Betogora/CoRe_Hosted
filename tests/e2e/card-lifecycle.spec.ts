@@ -704,8 +704,9 @@ test("[Vertrag: Duplikate als Suchfilter, Überzählige auswählen; Tags verwalt
   await expect(page.locator('[data-navigation-utilities="true"][data-sync-status="saved"]').first()).toBeAttached({ timeout: 20_000 });
   let manager = await openTagManager();
   await expect(manager.locator('li[data-tag="Duplikat"]')).toContainText("1 Inhalt", { timeout: 20_000 });
-  await manager.getByRole("button", { name: "Duplikat umbenennen" }).click();
-  await manager.getByRole("textbox", { name: "Neuer Name für Duplikat" }).fill("Geo::Doppelt");
+  await manager.getByText("Duplikat", { exact: true }).click();
+  await manager.getByRole("button", { name: "Umbenennen", exact: true }).click();
+  await manager.getByRole("textbox", { name: "Neuer Name" }).fill("Geo::Doppelt");
   await manager.getByRole("button", { name: "Umbenennen", exact: true }).click();
   await expect(page.getByText("Tag bei 1 Karte umbenannt")).toBeVisible();
   await expect(manager.locator('li[data-tag="Geo::Doppelt"]')).toBeVisible();
@@ -717,8 +718,9 @@ test("[Vertrag: Duplikate als Suchfilter, Überzählige auswählen; Tags verwalt
   await expect.poll(tagsOf).toEqual(["Duplikat"]);
 
   manager = await openTagManager();
-  await manager.getByRole("button", { name: "Duplikat löschen" }).click();
-  await manager.getByRole("button", { name: "Löschen bestätigen" }).click();
+  await manager.getByText("Duplikat", { exact: true }).click();
+  await manager.getByRole("button", { name: "Löschen", exact: true }).click();
+  await manager.getByRole("group", { name: "Tag löschen" }).getByRole("button", { name: "Löschen", exact: true }).click();
   await expect(page.getByText("Tag bei 1 Karte gelöscht")).toBeVisible();
   await expect.poll(tagsOf).toEqual([""]);
   await page.keyboard.press("Escape");

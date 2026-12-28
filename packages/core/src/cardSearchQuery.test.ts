@@ -88,6 +88,12 @@ test("Getippte Begriffe wandern beim Leerzeichen aus dem Suchfeld zu den Filtern
   assert.deepEqual(withCardSearchText("flag:1", "herz is:du"), { query: "flag:1 herz is:du", input: "herz is:du" }, "unfertig bleibt im Feld");
   assert.deepEqual(withCardSearchText("flag:1", "herz is:due "), { query: "flag:1 is:due herz", input: "herz " });
   assert.deepEqual(withCardSearchText("", "is:new lunge"), { query: "is:new lunge", input: "lunge" });
+  const type = (text: string, start = "") => [...text].reduce(({ query, input }, character) => withCardSearchText(query, input + character, input), { query: start, input: "" });
+  assert.deepEqual(type("-tag:Unsicher", "is:due"), { query: "is:due -tag:Unsicher", input: "-tag:Unsicher" }, "getippte Filter hinterlassen keine Zwischenstände");
+  assert.deepEqual(type("deck:\"Ana x\" y"), { query: "deck:\"Ana x\" y", input: "y" }, "Leerzeichen in offenen Anführungszeichen beendet den Filter nicht");
+  assert.deepEqual(withCardSearchText("herz tag:herz", "herz ", "herz"), { query: "tag:herz herz", input: "herz " }, "Weitertippen lässt gesetzte Filter stehen");
+  assert.deepEqual(withCardSearchText("tag:Her did:X1", "tag:Herz", "tag:Her"), { query: "did:X1 tag:Herz", input: "tag:Herz" }, "auch hinter einem später gesetzten Filter");
+  assert.deepEqual(type("is:due", "is:due flag:1"), { query: "is:due flag:1 is:due", input: "is:due" });
 });
 
 test("Zustand, Reife, Varianten, Stapel und Fälligkeit werten den Lernstand aus", () => {

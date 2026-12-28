@@ -18,9 +18,8 @@ const menu = createCardSearchMenu({
 test("das Menü spiegelt Ankis Seitenleiste mit Begriffen je Zeile", () => {
   assert.deepEqual(menu.map((category) => category.label), ["Heute", "Kartenstatus", "Flaggen", "Stapel", "Tags", "Inhalt", "Bedingungen", "Gespeichert & Syntax"]);
   const items = (id: string) => menu.find((category) => category.id === id)!.items;
-  assert.deepEqual(items("stapel").map((item) => [item.label, item.term, item.depth]), [["Biologie", "did:deck-bio", 0], ["Zellbiologie", "did:deck-zell", 1]]);
-  assert.ok(items("stapel").every((item) => item.hideTerm), "Stapelzeilen zeigen keine technische ID");
-  assert.deepEqual(items("tags").map((item) => [item.label, item.term, item.depth]), [["Anatomie", "tag:Anatomie", 0], ["Kopf", "tag:Anatomie::Kopf", 1], ["Ohne Tags", "tag:none", undefined]]);
+  assert.deepEqual(items("stapel").map((item) => [item.label, item.term, item.tree?.depth, item.tree?.path]), [["Biologie", "did:deck-bio", 0, "Biologie"], ["Zellbiologie", "did:deck-zell", 1, "Biologie::Zellbiologie"]]);
+  assert.deepEqual(items("tags").map((item) => [item.label, item.term, item.tree?.depth]), [["Ohne Tags", "tag:none", undefined], ["Anatomie", "tag:Anatomie", 0], ["Kopf", "tag:Anatomie::Kopf", 1]]);
   assert.equal(items("flaggen")[4].label, "Prüfung", "eigene Flaggennamen");
   const withTypes = createCardSearchMenu({ decks: [], tags: [], flagNames: [], noteTypes: [{ id: "a", name: "CoRe Lückentext" }, { id: "b", name: "CoRe Lückentext" }] });
   assert.deepEqual(withTypes.find((category) => category.id === "inhalt")!.items.filter((item) => item.term.startsWith("note:")).map((item) => item.term), ["note:CoRe_Lückentext"], "gleichnamige Notiztypen aus zwei Importen sind eine Zeile");

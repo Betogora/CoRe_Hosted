@@ -548,10 +548,18 @@ export function cardSearchGroupMembers(source: string): { members: string[]; neg
 
 /**
  * Typing into the search field: the query keeps its terms and takes the new text; a recognized term that the user
- * finished with a space (or that is followed by more words) becomes a term and leaves the field.
+ * finished with a space (or that is followed by more words) becomes a term and leaves the field. `held` is what the
+ * field contained before; its terms are replaced instead of kept beside the new ones.
  */
-export function withCardSearchText(query: string, input: string): { query: string; input: string } {
-  const finished = /\s$/.test(input);
+export function withCardSearchText(query: string, input: string, held = ""): { query: string; input: string } {
+  const spaced = /\s$/.test(input);
+  // A space inside open quotes belongs to the value.
+  const finished = spaced && (input.replace(/\\./g, "").match(/"/g)?.length ?? 0) % 2 === 0;
+  const committed = cardSearchTerms(query);
+  for (const term of cardSearchTerms(held)) {
+    const index = committed.lastIndexOf(term);
+    if (index >= 0) committed.splice(index, 1);
+  }
   const items = queryItems(input);
   // Text with `or` stays one expression in the field; promoting its terms would change what it means.
   const combined = items.some((item) => item.kind === "or");
@@ -559,8 +567,8 @@ export function withCardSearchText(query: string, input: string): { query: strin
   const terms = items.filter((_, index) => promoted[index]).map((item) => item.source);
   const rest = items.filter((_, index) => !promoted[index]).map((item) => item.source);
   return {
-    query: [...cardSearchTerms(query), ...terms, ...rest].join(" "),
-    input: rest.join(" ") + (finished && rest.length ? " " : ""),
+    query: [...committed, ...terms, ...rest].join(" "),
+    input: rest.join(" ") + (spaced && rest.length && !/\s$/.test(rest.at(-1)!) ? " " : ""),
   };
 }
 

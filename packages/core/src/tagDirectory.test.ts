@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createBasicNote } from "./coreModel.ts";
-import { canonicalTagSpelling, createTagDirectoryBuilder, renameDirectoryTag, suggestTags } from "./tagDirectory.ts";
+import { canonicalTagSpelling, createTagDirectoryBuilder, renameDirectoryTags, suggestTags, tagTree } from "./tagDirectory.ts";
 
 function noteWith(tags: string[], importedTags: string[] | null = null) {
   const { note } = createBasicNote("deck", "Frage", "Antwort", { tags });
@@ -41,10 +41,26 @@ test("die Tag-Verwaltung zeigt eine Änderung sofort im Verzeichnis (KV5)", () =
     { tag: "geo::europa::Nord", noteCount: 1, importedCount: 1 },
     { tag: "Alt", noteCount: 4, importedCount: 0 },
   ];
-  assert.deepEqual(renameDirectoryTag(directory, "Geo::Europa", "EU"), [
+  assert.deepEqual(renameDirectoryTags(directory, ["Geo::Europa"], "EU"), [
     { tag: "Alt", noteCount: 4, importedCount: 0 },
     { tag: "EU", noteCount: 5, importedCount: 1 },
     { tag: "EU::Nord", noteCount: 1, importedCount: 1 },
   ]);
-  assert.deepEqual(renameDirectoryTag(directory, "geo", null).map((entry) => entry.tag), ["Alt", "EU"]);
+  assert.deepEqual(renameDirectoryTags(directory, ["geo"], null).map((entry) => entry.tag), ["Alt", "EU"]);
+  assert.deepEqual(renameDirectoryTags(directory, ["Alt", "EU"], "Neu").map((entry) => [entry.tag, entry.noteCount]), [["Geo::Europa", 3], ["geo::europa::Nord", 1], ["Neu", 6]]);
+});
+
+test("der Tag-Baum ergänzt Eltern, die kein Inhalt selbst trägt, und hält Untertags beisammen", () => {
+  const entry = (tag: string, noteCount = 1) => ({ tag, noteCount, importedCount: 0 });
+  assert.deepEqual(tagTree([entry("Geo-Quiz"), entry("Geo::Europa::Nord", 2), entry("geo::Asien"), entry("Kapitel::10"), entry("Kapitel::2"), entry("Kapitel", 5)])
+    .map(({ tag, label, depth, noteCount, subtagCount }) => [tag, label, depth, noteCount, subtagCount]), [
+    ["Geo", "Geo", 0, 0, 3],
+    ["geo::Asien", "Asien", 1, 1, 0],
+    ["Geo::Europa", "Europa", 1, 0, 1],
+    ["Geo::Europa::Nord", "Nord", 2, 2, 0],
+    ["Geo-Quiz", "Geo-Quiz", 0, 1, 0],
+    ["Kapitel", "Kapitel", 0, 5, 2],
+    ["Kapitel::2", "2", 1, 1, 0],
+    ["Kapitel::10", "10", 1, 1, 0],
+  ]);
 });

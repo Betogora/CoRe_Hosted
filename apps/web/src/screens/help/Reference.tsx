@@ -89,7 +89,7 @@ function ChangeCards() {
   return (
     <Answer question={<p className="core-help-statement">Wähle die Karten unter „Karten“ aus und öffne „Aktionen“.</p>}>
       <p>Dort kannst du den Stapel ändern, Tags hinzufügen oder entfernen, eine Flagge setzen und Karten markieren. Du kannst sie auch aussetzen, ihre Fälligkeit ändern oder sie löschen. Prüfe die Auswahl, bevor du bestätigst. Mit „Rückgängig“ nimmst du die letzte Änderung zurück.</p>
-      <p>Mit „Suchen und Ersetzen“ änderst du Text in den ausgewählten Karten. In der „Erweiterten Suche“ kannst du unter „Tags verwalten“ Tags für alle Karten umbenennen oder löschen.</p>
+      <p>Mit „Suchen und Ersetzen“ änderst du Text in den ausgewählten Karten. In der „Erweiterten Suche“ kannst du unter „Tags verwalten“ Tags für alle Karten umbenennen, zusammenführen oder löschen.</p>
     </Answer>
   );
 }

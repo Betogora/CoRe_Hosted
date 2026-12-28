@@ -1,6 +1,6 @@
 import React from "react";
 import { focusOnMount } from "../../ui/focusOnMount.ts";
-import { Ban, BookmarkPlus, CalendarRange, Check, ChevronLeft, ChevronRight, Copy, Gauge, Pencil, Plus, RotateCcw, TextCursorInput, Trash2, X, type LucideIcon } from "lucide-react";
+import { Ban, CalendarRange, Check, ChevronLeft, ChevronRight, Copy, Gauge, Pencil, Plus, Save, TextCursorInput, Trash2, X, type LucideIcon } from "lucide-react";
 import { cardSearchTermState, cardSearchTerms, cardSearchTermsOfKind, cardSearchText, withCardSearchTermState } from "#core/cardSearchQuery.ts";
 import { fieldSearchKey } from "#core/coreModel.ts";
 import type { SavedCardSearch } from "#core/coreTypes.ts";
@@ -9,9 +9,11 @@ import { ActionButton, CloseButton, CrossLinkButton, Disclosure, IconButton } fr
 import { CoreTriStateControl } from "../../ui/coreUi.tsx";
 import { CoreNumberField } from "../../ui/CoreNumberField.tsx";
 import { StatusMessage, useToast } from "../../ui/feedbackUi.tsx";
+import { DeckAppearanceIcon } from "../../ui/deckAppearance.tsx";
 import { FlagDot } from "../../ui/flagUi.tsx";
 import { CoreSelect } from "../../ui/selectUi.tsx";
 import { CoreTooltip } from "../../ui/tooltipUi.tsx";
+import { treeIndent, TreeMoreHint, TreeSearchField, TreeToggle, useTreeRows } from "../../ui/treeUi.tsx";
 import {
   CARD_SEARCH_OPERATORS,
   CARD_SEARCH_PROP_OPTIONS,
@@ -54,17 +56,54 @@ type WrittenKind = "since" | "prop" | "field";
 function TermRow({ item, query, onQueryChange, siblings }: { item: CardSearchMenuItem; query: string; onQueryChange: (query: string) => void; siblings?: readonly string[] }) {
   const state = cardSearchTermState(query, item.term);
   return (
-    <li className="core-card-search-term grid min-h-10 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-0.5 pl-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]" style={item.depth ? { paddingLeft: 8 + item.depth * 20 } : undefined}>
+    <li className="core-card-search-term grid min-h-10 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-0.5 pl-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
       <span className={`flex min-w-0 items-center gap-2 core-body ${state === "in" ? "font-semibold text-core-text" : state === "out" ? "text-core-danger-text" : "text-core-text"}`}>
         {item.flag === 0 ? <Ban size={14} className="shrink-0 text-core-muted" aria-hidden="true" /> : item.flag ? <FlagDot flag={item.flag} size={10} /> : null}
         <span className="grid min-w-0">
           <span className={`truncate ${state === "out" ? "line-through" : ""}`}>{item.label}</span>
-          {item.hideTerm ? null : <code className="truncate font-mono core-caption font-normal text-core-muted sm:hidden">{item.term}</code>}
+          <code className="truncate font-mono core-caption font-normal text-core-muted sm:hidden">{item.term}</code>
         </span>
       </span>
-      {item.hideTerm ? <span className="max-sm:hidden" /> : <code className="hidden max-w-[14rem] truncate font-mono core-body text-core-muted sm:block">{item.term}</code>}
+      <code className="hidden max-w-[14rem] truncate font-mono core-body text-core-muted sm:block">{item.term}</code>
       <CoreTriStateControl label={item.label} description={item.description} value={state} onValueChange={(next) => onQueryChange(withCardSearchTermState(query, item.term, next, siblings))} />
     </li>
+  );
+}
+
+/** The rows of a tree category, decks or tags; items outside the tree stay first. */
+function TermTree({ items, label, query, onQueryChange, action }: { items: readonly CardSearchMenuItem[]; label: string; query: string; onQueryChange: (query: string) => void; action?: React.ReactNode }) {
+  const terms = React.useMemo(() => items.map((item) => item.term), [items]);
+  const treeItems = React.useMemo(() => items.filter((item) => item.tree).map((item) => ({ id: item.term, label: item.label, path: item.tree!.path, depth: item.tree!.depth, item })), [items]);
+  const tree = useTreeRows(treeItems, () => new Set(terms.filter((term) => cardSearchTermState(query, term))));
+  return (
+    <div className="grid min-w-0 gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+        <TreeSearchField label={label} value={tree.search} onChange={tree.setSearch} className="flex-1 basis-48" />
+        {action}
+      </div>
+      <div className="grid min-w-0 md:-mr-1 md:max-h-[28rem] md:overflow-y-auto md:pr-1">
+        {tree.search ? null : items.filter((item) => !item.tree).map((item) => <ul key={item.term} className="grid min-w-0 pl-4"><TermRow item={item} query={query} onQueryChange={onQueryChange} siblings={terms} /></ul>)}
+        {tree.rows.length ? (
+          <ul className="grid min-w-0" aria-label={label.replace(/ durchsuchen$/, "")}>
+            {tree.rows.map(({ item: { id, depth, item }, open }) => {
+              const state = cardSearchTermState(query, item.term);
+              const { deck, noteCount } = item.tree!;
+              return (
+                <li key={id} className="core-card-search-term core-tree-row grid min-h-10 min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3" style={treeIndent(depth)}>
+                  <TreeToggle open={open} label={`${item.label}, ${open ? "zuklappen" : "aufklappen"}`} onToggle={() => tree.toggle(id)} className="min-h-10 min-w-0">
+                    {deck ? <DeckAppearanceIcon deck={deck} className="size-6 shrink-0" iconSize={14} /> : null}
+                    <span className={`truncate core-body ${state === "in" ? "font-semibold text-core-text" : state === "out" ? "text-core-danger-text line-through" : "text-core-text"}`}>{item.label}</span>
+                  </TreeToggle>
+                  <span className="core-caption tabular-nums text-core-muted">{noteCount ? noteCount.toLocaleString("de-DE") : ""}</span>
+                  <CoreTriStateControl label={item.label} description={item.description} value={state} onValueChange={(next) => onQueryChange(withCardSearchTermState(query, item.term, next, terms))} />
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="px-2 py-2 core-body text-core-muted">Keine Treffer</p>}
+        <TreeMoreHint hiddenCount={tree.hiddenCount} />
+      </div>
+    </div>
   );
 }
 
@@ -317,8 +356,11 @@ export function AdvancedCardSearch({ id, query, onQueryChange, categories, resul
   const active = categories.find((category) => category.id === activeId) ?? categories[0];
   const activeTerms = active.items.map((item) => item.term);
   const written = writtenTerms(query, categories);
-  const activeCount = (category: CardSearchMenuCategory) => category.items.filter((item) => cardSearchTermState(query, item.term)).length
+  const lowerQuery = query.toLocaleLowerCase("und");
+  // An account can hold thousands of tags, and reading a term's state parses the whole query.
+  const activeCount = (category: CardSearchMenuCategory) => category.items.filter((item) => lowerQuery.includes(item.term.toLocaleLowerCase("und")) && cardSearchTermState(query, item.term)).length
     + (category.id === "bedingungen" ? written.since.length + written.prop.length + written.field.length : 0);
+  const expressionRef = React.useRef<HTMLDivElement>(null);
   const expression = query.trim();
   const conflict = cardSearchConflictMessage(query, categories);
 
@@ -335,7 +377,7 @@ export function AdvancedCardSearch({ id, query, onQueryChange, categories, resul
         <CloseButton label="Erweiterte Suche schließen" onClick={onClose} />
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <div className="flex min-h-control min-w-0 flex-1 basis-64 items-center gap-1 rounded-control border border-core-border bg-core-canvas py-0.5 pl-3" data-testid="card-search-expression">
+        <div ref={expressionRef} tabIndex={-1} className="flex min-h-control min-w-0 flex-1 basis-64 items-center gap-1 rounded-control border border-core-border bg-core-canvas py-0.5 pl-3 outline-none" data-testid="card-search-expression">
           {expression ? <code className="min-w-0 flex-1 break-words py-1.5 font-mono core-body text-core-text">{expression}</code> : <span className="min-w-0 flex-1 py-1.5 core-body text-core-muted">Keine Filter</span>}
           <CoreTooltip label={copied ? "Kopiert" : "Suchausdruck kopieren"}>
             <IconButton icon={copied ? Check : Copy} variant="ghost" label="Suchausdruck kopieren" disabled={!expression} onClick={() => {
@@ -346,14 +388,16 @@ export function AdvancedCardSearch({ id, query, onQueryChange, categories, resul
             }} />
           </CoreTooltip>
           <CoreTooltip label={savedSearches.length >= SAVED_SEARCH_LIMIT ? `Höchstens ${SAVED_SEARCH_LIMIT} gespeicherte Suchen` : "Suche speichern"}>
-            <IconButton icon={BookmarkPlus} variant="ghost" label="Suche speichern" disabled={!expression || savedSearches.length >= SAVED_SEARCH_LIMIT} onClick={() => {
+            <IconButton icon={Save} variant="ghost" label="Suche speichern" disabled={!expression || savedSearches.length >= SAVED_SEARCH_LIMIT} onClick={() => {
               setActiveId("syntax");
               setMobileOpen(true);
               setDraftName(suggestedSearchName(query, categories));
             }} />
           </CoreTooltip>
+          <CoreTooltip label="Suche löschen">
+            <IconButton icon={X} variant="ghost" label="Suche löschen" disabled={!expression} onClick={() => { onQueryChange(""); expressionRef.current?.focus(); }} />
+          </CoreTooltip>
         </div>
-        {expression ? <ActionButton type="button" variant="secondary" icon={RotateCcw} className="max-md:hidden" onClick={() => onQueryChange("")}>Zurücksetzen</ActionButton> : null}
       </div>
       {conflict ? <StatusMessage tone="warning" announce="polite" data-testid="card-search-conflict">{conflict}</StatusMessage> : null}
       <div className="grid min-w-0 items-start gap-5 md:grid-cols-[13rem_minmax(0,1fr)]">
@@ -382,9 +426,6 @@ export function AdvancedCardSearch({ id, query, onQueryChange, categories, resul
           </ul>
         </nav>
         <div className={`min-w-0 ${mobileOpen ? "" : "max-md:hidden"}`} data-testid={`advanced-card-search-${active.id}`}>
-          {active.id === "tags" && onManageTags ? (
-            <CrossLinkButton className="mb-1" onSelect={onManageTags}>Tags verwalten</CrossLinkButton>
-          ) : null}
           {active.id === "syntax" ? (
             <div className="grid min-w-0 max-w-prose gap-6">
               <SavedSearches query={query} onQueryChange={onQueryChange} searches={savedSearches} onSearchesChange={onSavedSearchesChange} draftName={draftName} onDraftDone={() => setDraftName(null)} />
@@ -398,15 +439,17 @@ export function AdvancedCardSearch({ id, query, onQueryChange, categories, resul
                 <FieldTerms terms={written.field} query={query} onQueryChange={onQueryChange} />
               </div>
             )
-              : active.items.length ? (
-                <ul className={`-ml-2 grid min-w-0 divide-y divide-core-border ${active.id === "stapel" || active.id === "tags" || active.id === "inhalt" ? "max-h-[28rem] overflow-y-auto pr-1" : ""}`}>
+              : active.items.some((item) => item.tree) ? (
+                <TermTree key={active.id} items={active.items} label={`${active.label} durchsuchen`} query={query} onQueryChange={onQueryChange}
+                  action={active.id === "tags" && onManageTags ? <CrossLinkButton onSelect={onManageTags}>Tags verwalten</CrossLinkButton> : null} />
+              ) : active.items.length ? (
+                <ul className={`-ml-2 grid min-w-0 divide-y divide-core-border ${active.id === "inhalt" ? "max-h-[28rem] overflow-y-auto pr-1" : ""}`}>
                   {active.items.map((item) => <TermRow key={item.term} item={item} query={query} onQueryChange={onQueryChange} siblings={activeTerms} />)}
                 </ul>
               ) : <p className="core-body text-core-muted">Keine Einträge</p>}
         </div>
       </div>
       <div className="fixed inset-x-0 bottom-0 flex gap-3 border-t border-core-border bg-core-surface px-4 py-3 md:hidden">
-        {expression ? <IconButton type="button" label="Zurücksetzen" icon={RotateCcw} onClick={() => onQueryChange("")} /> : null}
         <ActionButton type="button" variant={resultCount === 0 ? "secondary" : "primary"} className="min-w-0 flex-1" onClick={onClose}>
           {resultCount === null ? (expression ? "Karten anzeigen" : "Alle Karten anzeigen") : resultCount === 1 ? "1 Karte anzeigen" : `${resultCount} Karten anzeigen`}
         </ActionButton>

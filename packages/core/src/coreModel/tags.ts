@@ -36,13 +36,27 @@ export function normalizeTags(tags: unknown): string[] {
   return result;
 }
 
-export function renameTag(tags: readonly string[], from: string, to: string | null): readonly string[] {
-  const fromKey = tagKey(normalizeTag(from));
-  const matches = (tag: string) => tagKey(tag) === fromKey || tagKey(tag).startsWith(`${fromKey}::`);
-  if (!tags.some(matches)) return tags;
+/** The entry of `from` that covers the tag as itself or a parent; the most specific one wins. */
+export function coveringTag(tag: string, from: readonly string[]): string | null {
+  const key = tagKey(tag);
+  let covering: string | null = null;
+  for (const candidate of from) {
+    const candidateKey = tagKey(candidate);
+    if ((key === candidateKey || key.startsWith(`${candidateKey}::`)) && candidate.length > (covering?.length ?? 0)) covering = candidate;
+  }
+  return covering;
+}
+
+export function renameTags(tags: readonly string[], from: readonly string[], to: string | null): readonly string[] {
+  const names = from.map(normalizeTag);
+  const kept: string[] = [], renamed: string[] = [];
+  for (const tag of tags) {
+    const covering = coveringTag(tag, names);
+    if (covering === null) kept.push(tag);
+    else if (to !== null) renamed.push(`${to}${tag.slice(covering.length)}`);
+  }
   // Untouched tags first, so a merge keeps the spelling the content already has.
-  const renamed = to === null ? [] : tags.filter(matches).map((tag) => `${to}${tag.slice(fromKey.length)}`);
-  return normalizeTags([...tags.filter((tag) => !matches(tag)), ...renamed]);
+  return kept.length === tags.length ? tags : normalizeTags([...kept, ...renamed]);
 }
 
 /** Search keys of a note's tags: each tag and all its `::` parents, lower case (`private.tag_search_keys`). */

@@ -1,7 +1,7 @@
 import type { Card, Note } from "../coreTypes.ts";
 import { moveCardToDeck, setCardFlag, setCardSuspended } from "./cards.ts";
 import { setNoteMarked, setNoteTags } from "./notes.ts";
-import { normalizeTags, renameTag, tagKey } from "./tags.ts";
+import { normalizeTags, renameTags, tagKey } from "./tags.ts";
 
 interface Graph {
   note: Note;
@@ -14,8 +14,8 @@ export type CardBatchEdit =
   | { kind: "suspended"; suspended: boolean }
   | { kind: "marked"; marked: boolean }
   | { kind: "tags"; add: readonly string[]; remove: readonly string[] }
-  /** Renames, merges or (with `to` null) deletes a tag with its subtags. */
-  | { kind: "tag-rename"; from: string; to: string | null };
+  /** Renames, merges or (with `to` null) deletes tags with their subtags. */
+  | { kind: "tag-rename"; from: readonly string[]; to: string | null };
 
 export interface CardBatchPlan {
   changes: Array<{ previous: Graph; next: Graph }>;
@@ -39,7 +39,7 @@ function editCard(card: Card, edit: CardBatchEdit, updatedAt: string): Card {
 function editNote(note: Note, edit: CardBatchEdit, updatedAt: string): Note {
   if (edit.kind === "marked") return setNoteMarked(note, edit.marked, updatedAt);
   if (edit.kind === "tag-rename") {
-    const tags = renameTag(note.content.tags, edit.from, edit.to);
+    const tags = renameTags(note.content.tags, edit.from, edit.to);
     return tags === note.content.tags ? note : setNoteTags(note, tags, updatedAt);
   }
   if (edit.kind !== "tags") return note;
@@ -88,7 +88,7 @@ export function planCardBatchUndo(current: readonly Graph[], before: readonly Gr
       return { note: setNoteMarked(graph.note, previous.note.marked, updatedAt), cards: graph.cards };
     }
     if (edit.kind === "tag-rename") {
-      const renamed = renameTag(previous.note.content.tags, edit.from, edit.to);
+      const renamed = renameTags(previous.note.content.tags, edit.from, edit.to);
       if (JSON.stringify(graph.note.content.tags) !== JSON.stringify(renamed)) {
         if (renamed !== previous.note.content.tags) skippedCardIds.push(...selected.map((card) => card.id));
         return null;

@@ -29,6 +29,7 @@
 - Sich ausschließende Filter bleiben erlaubt; die Suche nennt den Widerspruch.
 - Noch nicht unterstützte Anki-Begriffe werden benannt und als Text gesucht.
 - Die Dublettensuche braucht den vollständigen lokalen Katalog. Für gemeinsam unterstützte Begriffe liefern Online- und Offline-Suche dieselben Treffer ([ADR-048](../decisions.md#adr-048--kartensuche-lokal-über-den-vollständigen-katalog)).
+- Stapel und Tags stehen dort als durchsuchbarer Baum; ein übergeordneter Tag umfasst alle darunter, auch wenn ihn kein Inhalt selbst trägt.
 - Gespeicherte Suchen gehören zum Konto; relative Begriffe wie „heute“ gelten am Tag der Anwendung.
 - **Bewusst nicht:** reguläre Ausdrücke und Ankis manuelle Neuordnung (`Reposition`). Für die Reihenfolge dienen „Treffer lernen“ und die Prüfungsplanung.
 
@@ -41,7 +42,7 @@
 - Offline wirken Massenaktionen nur, wenn die betroffenen Karten auf dem Gerät liegen; sonst ändern sie nichts und sagen das.
 - **Suchen und Ersetzen** ersetzt wörtlichen Text in Feldern oder Tags der Auswahl, nie Formatierung oder Links, mit Vorschau. Inhalte, deren Karten sich dadurch ändern würden, bleiben und werden gezählt. Ersetzen ist eine lokale Bearbeitung: Kein Reimport überschreibt sie, Varianten veralten, der Lernstand bleibt.
 - **Duplikate** filtert Inhalte gleicher Vorderseite (Schreibung, Abstände egal), gruppiert; überzählig sind je Gruppe alle außer dem meistgelernten, sonst ältesten. Braucht alle Karten lokal.
-- **Tags verwalten** benennt Tags kontoweit um (samt Untertags; ein vorhandener Name führt zusammen) und löscht sie. Tags existieren nur an Inhalten; ungenutzte gibt es nicht.
+- **Tags verwalten** wirkt kontoweit auf einen oder mehrere gewählte Tags samt Untertags: umbenennen (ein vorhandener Name führt zusammen), mehrere zusammenführen, löschen oder ihre Karten anzeigen. Jede Änderung ist eine Massenaktion und lässt sich zurücknehmen. Tags existieren nur an Inhalten; ungenutzte gibt es nicht.
 
 ### Gezielt lernen und üben
 

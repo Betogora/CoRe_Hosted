@@ -4,6 +4,8 @@ import { SectionHeader } from "#web/ui/SectionHeader.tsx";
 import { MetricRow } from "#web/ui/MetricRow.tsx";
 import { StatPosters } from "#web/ui/StatPosters.tsx";
 import { Steps } from "#web/ui/Steps.tsx";
+import { tagTree } from "#core/tagDirectory.ts";
+import { treeIndent, TreeMoreHint, TreeSearchField, TreeToggle, useTreeRows } from "#web/ui/treeUi.tsx";
 import { CoreTabPanel, CoreTabs } from "#web/ui/CoreTabs.tsx";
 import { DialogFrame } from "#web/ui/DialogFrame.tsx";
 import { CoreWordmark } from "#web/ui/CoreWordmark.tsx";
@@ -262,6 +264,19 @@ function FoundationsDemo({ section }: { section: string }) {
   </>;
 }
 
+function TreeListDemo() {
+  const items = React.useMemo(() => tagTree(DEMO_TAGS).map(({ tag, label, depth, noteCount }) => ({ id: tag, label, path: tag, depth, noteCount })), []);
+  const tree = useTreeRows(items);
+  return <Demo title="TreeSearchField, TreeToggle und TreeMoreHint · Treffer behalten ihre Eltern"><div className="grid gap-2">
+    <TreeSearchField label="Tags durchsuchen" value={tree.search} onChange={tree.setSearch} />
+    <ul className="grid" aria-label="Tags">{tree.rows.map(({ item, open }) => <li key={item.id} className="core-tree-row flex min-h-10 items-center gap-3 pr-2" style={treeIndent(item.depth)}>
+      <TreeToggle open={open} label={`${item.label}, ${open ? "zuklappen" : "aufklappen"}`} onToggle={() => tree.toggle(item.id)} className="min-h-10 min-w-0 flex-1"><span className="truncate core-body text-core-text">{item.label}</span></TreeToggle>
+      <span className="core-caption tabular-nums text-core-muted">{item.noteCount || ""}</span>
+    </li>)}</ul>
+    <TreeMoreHint hiddenCount={tree.hiddenCount || 1240} />
+  </div></Demo>;
+}
+
 const STEP_DEMO_ITEMS = [{ label: "Quelle und Stapel" }, { label: "Vorgaben" }, { label: "Karten" }];
 
 function StructureDemo({ section }: { section: string }) {
@@ -283,7 +298,7 @@ function StructureDemo({ section }: { section: string }) {
       <Steps ariaLabel="Schritte der automatischen Erstellung" items={STEP_DEMO_ITEMS} current={1} />
       <div className="max-w-[18rem]"><Steps ariaLabel="Schritte der automatischen Erstellung, schmal" items={STEP_DEMO_ITEMS} current={1} /></div>
     </div></Demo>}
-    {section === "struktur" && <Demo title="CoreTabs und CoreTabPanel" wide><CoreTabs ariaLabel="Stapelinhalte" tabs={DECK_CONTENT_TABS} value={tab} onValueChange={setTab} panelId="catalog-deck-content" /><CoreTabPanel panelId="catalog-deck-content" value={tab} className="pt-4 core-body text-core-secondary">Inhalt des Reiters {DECK_CONTENT_TABS.find((item) => item.value === tab)?.label}.</CoreTabPanel></Demo>}
+    {section === "struktur" && <Demo title="CoreTabs und CoreTabPanel · das Quiz wird gerade erstellt" wide><CoreTabs ariaLabel="Stapelinhalte" tabs={DECK_CONTENT_TABS.map((entry) => ({ ...entry, creating: entry.value === "quiz" }))} value={tab} onValueChange={setTab} panelId="catalog-deck-content" /><CoreTabPanel panelId="catalog-deck-content" value={tab} className="pt-4 core-body text-core-secondary">Inhalt des Reiters {DECK_CONTENT_TABS.find((item) => item.value === tab)?.label}.</CoreTabPanel></Demo>}
     {section === "struktur" && <Demo title="Kopf der Stapelinhalte · Pfad und Unterstreichungs-Reiter; Titel und Symbol stehen in der Navigation" wide>
       <div className="core-deck-content-head" data-title-in-shell="true">
         <nav className="core-deck-folder-breadcrumb" aria-label="Stapelpfad"><button type="button">Alle Stapel</button><ChevronRight size={16} aria-hidden="true" /><button type="button">Welt-Hauptstädte</button><ChevronRight size={16} aria-hidden="true" /><span aria-current="page">Europa</span></nav>
@@ -1037,6 +1052,12 @@ const DEMO_ACCOUNT_DATA: React.ComponentProps<typeof SettingsScreen>["accountDat
   deleteAccount: async () => undefined,
 };
 
+const DEMO_TAGS = ([
+  ["Geografie::Afrika", 9], ["Geografie::Asien", 8], ["Geografie::Asien::Zentralasien", 3], ["Geografie::Europa", 12], ["Geografie::Europa::Balkan", 5], ["Geografie::Europa::Nordeuropa", 6, 6], ["Geografie::Ozeanien", 2],
+  ["Medizin::Anatomie", 41, 38], ["Medizin::Anatomie::Herz", 14, 14], ["Medizin::Anatomie::Herz::Klappen", 6, 6], ["Medizin::Anatomie::Lunge", 11, 11], ["Medizin::Pharmakologie", 27, 27], ["Medizin::Pharmakologie::Herzglykoside", 4, 4], ["Medizin::Pharmakologie::Antibiotika", 18, 18],
+  ["Hauptstadt", 24], ["Hauptstädte", 3], ["Klausur-Januar", 36], ["klausur_januar", 2], ["Merksatz", 7], ["Unsicher", 15], ["Vokabel::Spanisch", 52], ["Vokabel::Spanisch::Verben", 19], ["Wiederholen", 1],
+] as Array<[string, number, number?]>).map(([tag, noteCount, importedCount = 0]) => ({ tag, noteCount, importedCount }));
+
 const catalogCardEditorServices: CardEditorServices = {
   flagNames: ["", "", "Wiederholen", "", "", "", ""],
   runCardAction: async () => ({ changedCount: 1, undo: async () => ({ restoredCount: 1, skippedCount: 0 }) }),
@@ -1046,7 +1067,7 @@ const catalogCardEditorServices: CardEditorServices = {
   updateVariant: async () => undefined,
   removeNoteMedia: async () => null,
   listReviewEvents: async (cardId) => cardId !== variantStudyCard.id ? [] : VARIANT_STUDY_REVIEWS.map(([day, rating], index) => ({ id: `catalog-card-review-${index}`, userId: "catalog", deckId: variantStudyCard.deckId, cardId, variantId: null, rating, answeredAt: `${day}T08:00:00Z`, responseTimeMs: 2400, schedulerBefore: {}, schedulerAfter: {}, flags: {}, createdAt: `${day}T08:00:00Z` })),
-  listTagDirectory: async () => [{ tag: "Geografie::Europa", noteCount: 12, importedCount: 0 }, { tag: "Geografie::Asien", noteCount: 8, importedCount: 0 }],
+  listTagDirectory: async () => DEMO_TAGS,
   listNoteTypes: async () => [{ id: "demo-basic", name: "Einfach" }],
   listExamsForDeck: async () => [],
   prefetchCard: () => undefined,
@@ -1139,6 +1160,7 @@ export const DEMO_GROUPS = [
   { id: "erstellmenue", section: "shared", title: "Erstellmenü", description: "Aktionsflächen mit aufklappendem Formular, erweiterten Einstellungen und Wartezustand; Zusammenfassung und Quiz teilen es.", components: ["CreationMenu", "CreationMenuAction", "CreationMenuForm"], wide: true, render: CreationMenuDemo },
   { id: "flaechen", section: "shared", title: "Flächen und leere Zustände", description: "Inhaltsflächen und leere Zustände.", components: ["SoftPanel", "EmptyState"], render: () => <FoundationsDemo section="surfaces" /> },
   { id: "struktur", section: "shared", title: "Abschnittskopf, Schritte und Reiter", description: "Kopf jeder Fläche, nummerierte Schritte und Unterstreichungs-Reiter, im Stapelkopf und im Karteneditor.", components: ["SectionHeader", "Steps", "CoreTabs", "CoreTabPanel"], wide: true, render: () => <StructureDemo section="struktur" /> },
+  { id: "baumliste", section: "shared", title: "Baumliste", description: "Durchsuchbare Ebenen zum Auf- und Zuklappen; Tags und Stapel der erweiterten Suche und die Tag-Verwaltung teilen sie.", components: ["TreeSearchField", "TreeToggle", "TreeMoreHint"], render: TreeListDemo },
   { id: "headings", section: "shared", title: "Seitenköpfe", description: "Seitentitel sowie Köpfe von Lernen und Kartenverwaltung.", components: ["PageHeader", "LearningAreaHeader"], render: () => <><FoundationsDemo section="headings" /><NavigationDemo section="headings" /></> },
   { id: "navigation", section: "shared", title: "Navigation und Einstellungsdialog", description: "Responsive Hauptnavigation, CoRe-Wortmarke und der gemeinsame Rahmen der Einstellungsdialoge.", components: ["AppNavigation", "IslandLead", "IslandOthers", "CoreWordmark", "SettingsDialog"], render: () => <><NavigationDemo section="navigation" /><ProductViewsDemo kind="settings" /></> },
   { id: "stapel", section: "shared", title: "Stapelbaum, Menü, Identität und Kartentabelle", description: "Sortierbarer Stapelbaum mit seinen Zeilen, Unterstapel, Optionsmenü mit Löschdialog, Icon und Farbe eines Stapels sowie die Kartentabelle der Kartenverwaltung.", components: ["DeckOptionsMenu", "DeckDeleteDialog", "DeckTree", "DeckAppearanceIcon"], wide: true, render: () => <><DecksDemo section="stapel" /><FoundationsDemo section="symbols" /><ProductViewsDemo kind="decks" /></> },

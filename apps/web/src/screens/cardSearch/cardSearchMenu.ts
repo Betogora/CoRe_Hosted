@@ -2,7 +2,7 @@ import { cardSearchConflicts, cardSearchGroupMembers } from "#core/cardSearchQue
 import { Activity, CalendarClock, Flag, Layers, SlidersHorizontal, Sparkles, Tag, CircleHelp, type LucideIcon } from "lucide-react";
 import { flagName } from "../../ui/flagUi.tsx";
 import type { Deck } from "#core/coreTypes.ts";
-import type { TagDirectoryEntry } from "#core/tagDirectory.ts";
+import { tagTree, type TagDirectoryEntry } from "#core/tagDirectory.ts";
 import { orderDeckTree } from "#core/libraryModel.ts";
 
 export interface CardSearchMenuItem {
@@ -12,9 +12,9 @@ export interface CardSearchMenuItem {
   /** Plural phrase of the cards the term finds, e.g. `überfällige Karten`. */
   description: string;
   term: string;
-  depth?: number;
   flag?: number;
-  hideTerm?: boolean;
+  /** Set for the rows of a tree; its `path` names every level. */
+  tree?: { depth: number; path: string; deck?: Deck; noteCount?: number };
 }
 
 export interface CardSearchMenuCategory {
@@ -30,6 +30,9 @@ const CONTENT_FORMS = [
   { label: "Lückentext", description: "Lückentextkarten", term: "is:cloze" },
   { label: "Bildverdeckung", description: "Bildverdeckungskarten", term: "is:occlusion" },
 ] as const;
+
+/** Quotes hold a tag with parentheses together. */
+export const tagSearchTerm = (tag: string) => /[()]/.test(tag) ? `tag:"${tag}"` : `tag:${tag}`;
 
 /** `term(n)` covers today and the n - 1 days before. */
 export const CARD_SEARCH_SINCE_OPTIONS = [
@@ -87,6 +90,7 @@ export function createCardSearchMenu({ decks, tags, flagNames, noteTypes = [] }:
   /** Anki note types; one row per name (`note:`, spaces as `_`), since several imports bring the same type. */
   noteTypes?: readonly { id: string; name: string }[];
 }): CardSearchMenuCategory[] {
+  const deckPaths: string[] = [];
   return [
     { id: "heute", label: "Heute", icon: CalendarClock, items: [
       { label: "Fällig", description: "heute fällige Karten", term: "is:due" },
@@ -113,13 +117,13 @@ export function createCardSearchMenu({ decks, tags, flagNames, noteTypes = [] }:
       ...[1, 2, 3, 4, 5, 6, 7].map((flag) => ({ label: flagName(flag, flagNames), description: `Karten mit der Flagge „${flagName(flag, flagNames)}“`, term: `flag:${flag}`, flag })),
       { label: "Ohne Flagge", negatedLabel: "Mit Flagge", description: "Karten ohne Flagge", term: "flag:0", flag: 0 },
     ] },
-    { id: "stapel", label: "Stapel", icon: Layers, items: orderDeckTree(decks).map(({ deck, depth }) => ({ label: deck.name, description: `Karten im Stapel „${deck.name}“ samt Unterstapeln`, term: `did:${deck.id}`, depth, hideTerm: true })) },
+    { id: "stapel", label: "Stapel", icon: Layers, items: orderDeckTree(decks).map(({ deck, depth }) => {
+      deckPaths.splice(depth, Infinity, deck.name);
+      return { label: deck.name, description: `Karten im Stapel „${deck.name}“ samt Unterstapeln`, term: `did:${deck.id}`, tree: { depth, path: deckPaths.join("::"), deck } };
+    }) },
     { id: "tags", label: "Tags", icon: Tag, items: [
-      ...[...tags].sort((left, right) => left.tag.localeCompare(right.tag, "de")).map((entry) => {
-        const parts = entry.tag.split("::");
-        return { label: parts.at(-1) ?? entry.tag, description: `Karten mit dem Tag „${entry.tag}“ samt Untertags`, term: `tag:${entry.tag}`, depth: parts.length - 1 };
-      }),
       { label: "Ohne Tags", negatedLabel: "Mit Tags", description: "Karten ohne Tags", term: "tag:none" },
+      ...tagTree(tags).map(({ tag, label, depth, noteCount }) => ({ label, description: `Karten mit dem Tag „${tag}“ samt Untertags`, term: tagSearchTerm(tag), tree: { depth, path: tag, noteCount } })),
     ] },
     { id: "inhalt", label: "Inhalt", icon: Sparkles, items: [
       { label: "Variante", description: "Karten mit Variante", term: "has:variant" },
@@ -158,7 +162,7 @@ export function cardSearchTermLabel(term: string, categories: readonly CardSearc
   for (const category of categories) {
     const item = category.items.find((candidate) => candidate.term.toLocaleLowerCase("und") === bare);
     if (item?.negatedLabel) return { label: negated ? item.negatedLabel : item.label, category: null, negated: false };
-    if (item) return { label: category.id === "tags" ? item.term.slice("tag:".length) : item.label, category: category.label, negated };
+    if (item) return { label: category.id === "tags" ? item.tree!.path : item.label, category: category.label, negated };
   }
   const written = writtenTermLabel(bare);
   if (written) return { ...written, negated };

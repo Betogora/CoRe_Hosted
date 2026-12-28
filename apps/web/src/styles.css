@@ -3675,6 +3675,44 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   color: var(--core-text);
 }
 
+.core-tree-row {
+  border-radius: var(--core-radius-inset);
+}
+
+.core-tree-row:is(:hover, [data-selected]) { background: var(--core-surface-muted); }
+
+.core-tree-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--core-space-sm);
+  border-radius: var(--core-radius-inset);
+  text-align: start;
+}
+
+.core-tree-toggle > svg { transition: rotate 180ms ease; }
+.core-tree-toggle[aria-expanded="true"] > svg:first-child { rotate: 90deg; }
+
+.core-tag-manager .core-checkbox-content,
+.core-tag-manager .core-checkbox-label { width: 100%; }
+
+.core-tag-manager-actions {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--core-space-md);
+  min-width: 0;
+  min-height: 3rem;
+}
+
+@media (min-width: 48rem) {
+  .core-dialog-frame.core-tag-manager { height: min(44rem, calc(100dvh - 2rem)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .core-tree-toggle > svg { transition: none; }
+}
+
 .core-card-search-condition {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
