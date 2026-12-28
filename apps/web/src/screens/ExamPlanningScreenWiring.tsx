@@ -18,6 +18,7 @@ export function ExamPlanningScreenWiring() {
       onLoadSummaryAvailability={learningContent.hasSummaries}
       onLoadLocalCardIds={hydration.listLocalCardIds}
       onDraftStateChange={navigation.handleExamDraftStateChange}
+      onCreateDeck={() => navigation.navigateToView("neue-karten")}
     />
   );
 }

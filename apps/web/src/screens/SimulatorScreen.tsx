@@ -11,7 +11,7 @@ import {
 } from "#core/simulationClock.ts";
 import { IconButton } from "../ui/actionUi.tsx";
 import { CoreDatePicker } from "../ui/CoreDatePicker.tsx";
-import { CoreTag, PageHeader, SoftPanel } from "../ui/coreUi.tsx";
+import { CoreTag, PageHeader } from "../ui/coreUi.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
 
 export interface SimulatorScreenProps {
@@ -62,8 +62,8 @@ export function SimulatorScreen({ systemNow, offsetMinutes, onOffsetChange }: Si
         Achtung: Wenn du an einem simulierten Tag lernst, zählen deine Bewertungen wirklich und bleiben gespeichert. „Heute“ stellt nur die Uhr zurück, nicht deine Bewertungen.
       </StatusMessage>
 
-      <SoftPanel className="p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <section>
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
           <div className="flex min-w-0 items-center gap-3">
             <CalendarClock size={20}className="shrink-0 text-core-action" aria-hidden="true" />
             <div className="min-w-0">
@@ -119,7 +119,7 @@ export function SimulatorScreen({ systemNow, offsetMinutes, onOffsetChange }: Si
           />
           <span id="simulator-date-hint" className="core-field-hint">Bis zu zehn Jahre in die Zukunft.</span>
         </div>
-      </SoftPanel>
+      </section>
     </div>
   );
 }

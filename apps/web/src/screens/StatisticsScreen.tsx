@@ -186,7 +186,7 @@ function StatisticsSectionHeading({ id, children }: { id: string; children: Reac
 
 function NoChartData({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-56 place-items-center rounded-control border border-dashed border-core-border-strong p-6 text-center core-body text-core-muted">
+    <div className="grid min-h-56 place-items-center p-6 text-center core-body text-core-muted">
       <p className="max-w-md">{children}</p>
     </div>
   );

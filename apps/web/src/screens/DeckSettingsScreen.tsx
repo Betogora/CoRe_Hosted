@@ -378,7 +378,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
             <div className="core-settings-row" data-layout="inline">
               <span className="core-settings-row-title">Stapel löschen</span>
               <div className="core-settings-row-control">
-                <ActionButton type="button" variant="destructive" icon={Trash2} onClick={() => onRequestContextAction(() => setDeleteDialogOpen(true))}>Löschen</ActionButton>
+                <ActionButton type="button" variant="destructive-secondary" icon={Trash2} onClick={() => onRequestContextAction(() => setDeleteDialogOpen(true))}>Löschen</ActionButton>
               </div>
             </div>
           </div>

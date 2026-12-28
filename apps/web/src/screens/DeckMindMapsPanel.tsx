@@ -10,7 +10,7 @@ import { createLatestSaver } from "../latestSaver.ts";
 import { textToCardHtml } from "#core/richText.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
 import { useAiQuotaNotice } from "../ui/AiQuotaNotice.tsx";
-import { ActionDialog, CoreIconSegmentedControl, CoreSegmentedControl, SoftPanel } from "../ui/coreUi.tsx";
+import { ActionDialog, CoreIconSegmentedControl, CoreSegmentedControl } from "../ui/coreUi.tsx";
 import { ColorSwatchRow } from "../ui/ColorPicker.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
 import { CoreCheckbox, CoreSlider } from "../ui/formControls.tsx";
@@ -395,6 +395,17 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
   const nodeById = new Map(draft.nodes.map((n) => [n.id, n]));
   const endpoint = (id: string): { id: string; rect: MindMapRect } | undefined => { const n = nodeById.get(id); return n ? { id: n.id, rect: mindMapNodeRect(n, n.id === editing || n.id === expanded) } : undefined; };
   const selectedSummary = summaries.find((s) => s.id === summaryId), selectedTree = createFromSummary && selectedSummary ? mindMapSummaryTree(draft, selectedSummary.id) : null;
+  const sourceShown = createFromSummary || generating;
+  const sourceTools = !sourceShown ? null : summaries.length && !generating ? <div className="core-editor-tool-group core-mindmap-source-tools" role="group" aria-label="Mindmap aus Zusammenfassung">
+    {summaries.length > 1 ? <CoreSelect className="w-full sm:w-auto sm:max-w-xs" ariaLabel="Zusammenfassung für Mindmap" value={summaryId} options={summaries.map((s) => ({ value: s.id, label: s.title }))} onValueChange={setSummaryId}/> : <p className="core-body min-w-0 break-words px-2">Aus „{summaries[0].title}“</p>}
+    <ActionButton variant="primary" disabled={!selectedSummary} onClick={() => { if (selectedSummary) buildFromSummary(selectedSummary); }}>{selectedTree ? "Neu erstellen" : "Mindmap erstellen"}</ActionButton>
+  </div> : quotaNotice || !onGenerateSummary ? null : <div className="core-editor-tool-group core-mindmap-source-tools" role="group" aria-label="Mindmap mit KI erstellen">
+    <ActionButton className="min-w-0 max-w-full whitespace-normal [text-wrap:balance] [&>span]:text-left" variant="primary" icon={Sparkles} loading={generating} onClick={generateSummaryAndMap}>Zusammenfassung und Mindmap erstellen</ActionButton>
+    <CoreCheckbox label="Unterstapel einbeziehen" checked={(generation.running ?? generationScope) === "tree"} disabled={generating} onCheckedChange={(checked) => setGenerationScope(checked ? "tree" : "deck")}/>
+    {generating && <ActionButton variant="secondary" disabled={generation.cancelling} onClick={generation.cancel}>KI-Erstellung abbrechen</ActionButton>}
+  </div>;
+  const sourceNotice = !sourceShown ? null : generating ? <StatusMessage tone="info" announce="polite">{generation.cancelling ? "Wird abgebrochen …" : "Zusammenfassung wird erstellt …"}</StatusMessage>
+    : summaries.length ? null : quotaNotice ? quotaNotice : onGenerateSummary ? null : <p className="core-body">Erstelle zuerst eine Zusammenfassung.</p>;
   return <section className={`core-mindmap-panel min-w-0${fullscreen ? " is-fullscreen" : ""}`} data-testid="deck-mindmaps-panel" aria-label="Mindmaps" aria-busy={busy || readingImages}>
     {error && <div className="grid gap-2"><StatusMessage tone="error" announce="assertive">{error}</StatusMessage>{saveFailed && <ActionButton variant="secondary" onClick={() => { setError(""); void persist(); }}>Erneut speichern</ActionButton>}</div>}
     {readingImages && <StatusMessage tone="info" announce="polite">Bilder werden geladen …</StatusMessage>}
@@ -413,6 +424,7 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
               <CoreTooltip label={`Rückgängig (${MOD}+Z)`}><IconButton variant="ghost" icon={Undo2} label="Rückgängig" aria-keyshortcuts="Control+Z Meta+Z" disabled={!history.past.length} onClick={() => travel("past")}/></CoreTooltip>
               <CoreTooltip label={`Wiederholen (${MOD}+Y)`}><IconButton variant="ghost" icon={Redo2} label="Wiederholen" aria-keyshortcuts="Control+Y Meta+Shift+Z" disabled={!history.future.length} onClick={() => travel("future")}/></CoreTooltip>
             </div>
+            {sourceTools}
             {mode === "connect" && <>
               <div className="core-editor-tool-group"><CoreSegmentedControl ariaLabel="Verbindungslinien" value={draft.connectionColor} onValueChange={(connectionColor) => update({ ...draft, connectionColor })} options={[{ value: "gray", label: "Graue Linien" }, { value: "node", label: "Kastenfarben" }]}/></div>
               <p className="core-editor-tool-group core-caption text-core-muted" role="status">{linkFrom ? "Wähle nun die zweite Karte." : "Wähle zwei Karten zum Verbinden oder Trennen."}</p>
@@ -427,19 +439,7 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
         </EditorToolbarContext>
         <div ref={setCardTextTools} className="core-editor-toolbar-context core-mindmap-text-toolbar"/>
       </EditorToolbar>
-      {(createFromSummary || generating) && <SoftPanel className="grid gap-3 p-4" aria-label="Mindmap aus Zusammenfassung">
-        {summaries.length && !generating ? <div className="flex min-w-0 flex-wrap items-center gap-3">
-          {summaries.length > 1 ? <CoreSelect className="w-full sm:w-auto sm:max-w-xs" ariaLabel="Zusammenfassung für Mindmap" value={summaryId} options={summaries.map((s) => ({ value: s.id, label: s.title }))} onValueChange={setSummaryId}/> : <p className="core-body min-w-0 break-words">Aus „{summaries[0].title}“</p>}
-          <ActionButton variant="primary" disabled={!selectedSummary} onClick={() => { if (selectedSummary) buildFromSummary(selectedSummary); }}>{selectedTree ? "Neu erstellen" : "Mindmap erstellen"}</ActionButton>
-        </div> : quotaNotice ? quotaNotice : onGenerateSummary ? <>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-            <ActionButton className="min-w-0 max-w-full whitespace-normal [text-wrap:balance] [&>span]:text-left" variant="primary" icon={Sparkles} loading={generating} onClick={generateSummaryAndMap}>Zusammenfassung und Mindmap erstellen</ActionButton>
-            <CoreCheckbox label="Unterstapel einbeziehen" checked={(generation.running ?? generationScope) === "tree"} disabled={generating} onCheckedChange={(checked) => setGenerationScope(checked ? "tree" : "deck")}/>
-            {generating && <ActionButton variant="secondary" disabled={generation.cancelling} onClick={generation.cancel}>KI-Erstellung abbrechen</ActionButton>}
-          </div>
-          {generating && <StatusMessage tone="info" announce="polite">{generation.cancelling ? "Wird abgebrochen …" : "Zusammenfassung wird erstellt …"}</StatusMessage>}
-        </> : <p className="core-body">Erstelle zuerst eine Zusammenfassung.</p>}
-      </SoftPanel>}
+      {sourceNotice && <section className="grid gap-3" aria-label="Mindmap aus Zusammenfassung">{sourceNotice}</section>}
       <div className="core-mindmap-canvas rounded-panel border border-core-border" ref={canvasRef} data-testid="mindmap-canvas" data-tool={mode === "design" ? designTool : mode} tabIndex={0} aria-label="Unendliche Mindmap-Fläche" onPointerDown={(e) => startGesture(e)} onPointerMove={moveGesture} onPointerUp={(e) => finishGesture(e)} onPointerCancel={(e) => finishGesture(e, true)} onDoubleClick={(e) => { if (e.target === e.currentTarget && mode === "idle") addNode("root", "keyword", worldPoint({ x: e.clientX, y: e.clientY })); }} onKeyDown={handleKeyDown} style={{ backgroundPosition: `${viewportRef.current.x}px ${viewportRef.current.y}px`, backgroundSize: `${Math.max(16, 24 * viewport.zoom)}px ${Math.max(16, 24 * viewport.zoom)}px` }}>
         <div ref={stageRef} className="core-mindmap-stage" style={{ transform: stageTransform(viewportRef.current) }}>
           {draft.boundaries.map((item) => { const r = mindMapBoundaryRect(draft, item); return <div key={item.id} role="button" tabIndex={0} aria-label={`Umrandung „${item.label || "Ohne Titel"}“ auswählen`} data-testid="mindmap-boundary" className={`core-mindmap-boundary shape-${item.shape}${selection.kind === "boundary" && primary === item.id ? " is-selected" : ""}`} style={{ left: r.x, top: r.y, width: r.width, height: r.height, borderColor: item.shape === "ellipse" ? "transparent" : inkColor(item.color), borderWidth: item.strokeWidth ?? 2, background: item.shape === "ellipse" ? "transparent" : `color-mix(in srgb, ${inkColor(item.fillColor)} ${(item.opacity ?? 0.08) * 100}%, transparent)` }} onPointerDown={(e) => startGesture(e, { kind: "boundary", id: item.id })} onClick={() => { select("boundary", item.id); setMode("edit"); }} onKeyDown={(e) => { if (e.key === "Enter") { select("boundary", item.id); setMode("edit"); } }} onContextMenu={(e) => { e.preventDefault(); select("boundary", item.id); setMode("edit"); }}>{item.shape === "ellipse" && <svg className="core-mindmap-boundary-ellipse" viewBox={`0 0 ${r.width} ${r.height}`} preserveAspectRatio="none" aria-hidden="true"><ellipse cx={r.width / 2} cy={r.height / 2} rx={r.width / 2 - (item.strokeWidth ?? 2)} ry={r.height / 2 - (item.strokeWidth ?? 2)} fill={inkColor(item.fillColor)} fillOpacity={item.opacity ?? 0.08} stroke={inkColor(item.color)} strokeWidth={item.strokeWidth ?? 2}/></svg>}{item.label && <span className="core-mindmap-group-label">{item.label}</span>}</div>; })}

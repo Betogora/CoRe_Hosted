@@ -178,17 +178,13 @@ export function PageHeader({ title, action, tag, back }: PageHeaderProps) {
 
 export function EmptyState({ icon: Icon, title, body, action }: { icon: LucideIcon; title: ReactNode; body?: ReactNode; action?: ReactNode }) {
   return (
-    <section className="min-w-0 rounded-panel border border-core-border bg-core-surface p-7">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <Icon size={22} className="mt-px shrink-0 text-core-secondary" aria-hidden="true" />
-          <div>
-            <h3 className="core-heading-3 text-core-text">{title}</h3>
-            {body ? <p className="core-body mt-1 text-core-secondary">{body}</p> : null}
-          </div>
-        </div>
-        {action}
+    <section className="grid min-w-0 justify-items-center gap-4 px-4 py-10 text-center">
+      <Icon size={28} className="text-core-secondary" aria-hidden="true" />
+      <div className="grid gap-1">
+        <h3 className="core-heading-3 text-core-text [text-wrap:balance]">{title}</h3>
+        {body ? <p className="core-body max-w-prose text-core-secondary [text-wrap:balance]">{body}</p> : null}
       </div>
+      {action}
     </section>
   );
 }

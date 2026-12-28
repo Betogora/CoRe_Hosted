@@ -7,7 +7,7 @@ import type { Deck } from "#core/coreTypes.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
 import { useGeneratingTabs } from "../useLearningGeneration.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
-import { EmptyState, SoftPanel } from "../ui/coreUi.tsx";
+import { EmptyState } from "../ui/coreUi.tsx";
 import { CoreTabPanel, CoreTabs } from "../ui/CoreTabs.tsx";
 import { DECK_CONTENT_TABS } from "./screenConstants.ts";
 import { DeckAppearanceIcon, getDeckAppearance } from "../ui/deckAppearance.tsx";
@@ -16,13 +16,13 @@ import { useShellBack } from "../ui/shellBack.ts";
 
 function DeckContentPlaceholder({ label, icon: Icon, title, action, testId }: { label: string; icon: LucideIcon; title: string; action?: React.ReactNode; testId?: string }) {
   return (
-    <SoftPanel aria-label={label} className="flex min-h-[214px] items-center justify-center p-6 sm:p-10" data-testid={testId}>
+    <section aria-label={label} className="px-4 py-12" data-testid={testId}>
       <div className="flex min-w-0 flex-col items-center gap-4 text-center">
-        <Icon size={22} className="text-core-secondary" aria-hidden="true" />
+        <Icon size={28} className="text-core-secondary" aria-hidden="true" />
         <p className="core-heading-3 text-core-text" role="status">{title}</p>
         {action}
       </div>
-    </SoftPanel>
+    </section>
   );
 }
 

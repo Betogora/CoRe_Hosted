@@ -14,7 +14,7 @@ export function CreationMenu({ children }: { children: React.ReactNode }) {
 }
 
 function Tile({ icon: Icon, label, ...props }: CreationMenuTileProps & React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> }) {
-  return <button type="button" className="core-creation-menu-action" {...props}><span className="core-creation-menu-icon" aria-hidden="true"><Icon size={20} /></span><span>{label}</span></button>;
+  return <button type="button" className="core-creation-menu-action" {...props}><span className="core-creation-menu-icon" aria-hidden="true"><Icon size={24} /></span><span>{label}</span></button>;
 }
 
 export function CreationMenuAction({ onSelect, ...tile }: CreationMenuTileProps & { onSelect: () => void }) {

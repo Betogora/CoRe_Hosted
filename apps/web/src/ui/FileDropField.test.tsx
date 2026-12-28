@@ -10,7 +10,7 @@ test("FileDropField is configured by its caller and shows prompt and action with
   assert.match(markup, /data-file-drop-field="true"/);
   assert.match(markup, /aria-label="Quelldatei auswählen oder ablegen"/);
   assert.match(markup, /accept="\.pdf"/);
-  assert.match(markup, /border border-dashed border-core-border-strong bg-core-subtle/);
+  assert.match(markup, /border border-dashed border-core-border-strong bg-core-surface/);
   assert.match(markup, /data-drop-state="idle"/);
   for (const pattern of [/>Quelle<\/span>/, />PDF hier ablegen<\/p>/, />Datei auswählen<\/span>/]) assert.match(markup, pattern);
   assert.equal((markup.match(/<svg/g) ?? []).length, 1);

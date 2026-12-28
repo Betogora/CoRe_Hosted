@@ -13,7 +13,7 @@ function mainMenu(page: Page) {
 async function planExam(page: Page, name: string) {
   await mainMenu(page).getByRole("button", { name: "Prüfung", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prüfungen", exact: true })).toBeVisible();
-  await page.getByTestId("exam-planning-screen").getByRole("button", { name: "Prüfung hinzufügen" }).first().click();
+  await page.getByTestId("exam-planning-screen").getByRole("button", { name: /^Prüfung (hinzufügen|planen)$/ }).first().click();
   const inspector = page.getByTestId("exam-plan-inspector");
   await inspector.getByRole("textbox", { name: "Name" }).fill(name);
   await inspector.getByRole("button", { name: "Weiter zum Lernstoff" }).click();

@@ -8,7 +8,7 @@ export interface CreationActionCardProps {
 
 export function CreationActionCard({ title, icon: Icon, onSelect }: CreationActionCardProps) {
   return (
-    <button type="button" onClick={onSelect} className="grid grid-cols-[auto_minmax(0,1fr)] content-start items-start gap-3.5 rounded-control border border-core-border bg-core-surface px-5 py-6 text-left transition-colors hover:border-core-border-strong hover:bg-core-subtle">
+    <button type="button" onClick={onSelect} className="grid grid-cols-[auto_minmax(0,1fr)] content-start items-start gap-3.5 rounded-panel border border-core-border bg-core-surface px-5 py-6 text-left transition-colors hover:border-core-border-strong hover:bg-core-subtle">
       <Icon size={24} className="text-core-action" aria-hidden="true" />
       <span className="grid gap-1">
         <span className="block max-w-full break-words core-heading-3 text-core-text">{title}</span>

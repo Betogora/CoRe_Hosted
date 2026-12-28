@@ -38,15 +38,11 @@ Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobi
 
 Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code, Community, Server-Push, Anki-Export.
 
-### Feedback-Paket 3
+### Feedback-Paket 4
 
-Beginnt nach der Android-App (PR #266), weil beide den Prüfungskalender und die Startseite ändern. Sichtbare Änderungen gehen vor der Umsetzung als Visual A/B Review an den Nutzer. Davor durchläuft jeder Entwurf eine zusätzliche Runde mit Rückmeldung eines Subagenten mit frischem Kontext.
+Sichtbare Änderungen gehen vor der Umsetzung als Visual A/B Review an den Nutzer. Davor durchläuft jeder Entwurf eine zusätzliche Runde mit Rückmeldung eines Subagenten mit frischem Kontext.
 
-- [ ] **Prüfungsseite ohne geplante Prüfung (Meldung 6100ac76):** Die rechte Spalte bleibt leer. Vorschlag: „Aktuelle Prüfungen“ in voller Breite über dem Kalender.
-- [ ] **Drei weitere Widgets (Meldung eec4b462):** Erinnerungsquote, Lernzeit der Woche und schwierige Karten mit direktem Lernstart. Nur auswählbar, bestehende Startseiten bleiben gleich.
-- [ ] **Unnötige Boxen entfernen:** Alle Ansichten der App auf verschachtelte und überflüssige Flächen durchgehen, auch den zentrierten Tarifhinweis aus Paket 1. Je Fund zeigt das Review, ob und wie es ohne Box besser aussieht.
-- [ ] **PDF-Ansicht beim Kartenerstellen:** Vor allem den Kopf mit Dateiname, Suche, Seitenwahl und Zoom neu gestalten, auf Desktop und Telefon. Etwa drei Runden, jeweils mit Rückmeldung von Subagenten.
-- [ ] **Durchgang durch die UI-Elemente:** Vorschläge zur Optimierung von [`ui-elements.html`](ui-elements.html) machen und jede Änderung anschließend in den Ansichten der App prüfen, die das Element verwenden.
+- [ ] **Simulator neu anordnen:** Datum, Pfeile, Schnellauswahl und Datumsfeld stehen seit Paket 3 ohne Kasten, wirken aber ungeordnet. Aufbau für Desktop und Telefon neu entwerfen.
 
 ### Laufender KI-Hillclimb
 

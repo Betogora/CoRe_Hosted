@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAccountStorage } from "#data/accountStorage.ts";
-import { DASHBOARD_WIDGETS, moveDashboardWidget, normalizeDashboardPreferences, readDashboardPreferences, writeDashboardPreferences } from "./dashboardWidgets.ts";
+import { DASHBOARD_WIDGETS, defaultDashboardWidgets, moveDashboardWidget, normalizeDashboardPreferences, readDashboardPreferences, writeDashboardPreferences } from "./dashboardWidgets.ts";
 
-test("dashboard defaults include all six modules; an intentionally empty layout stays empty", () => {
-  assert.deepEqual(normalizeDashboardPreferences(null).widgets.map((widget) => widget.id), DASHBOARD_WIDGETS.map((widget) => widget.id));
+test("dashboard defaults keep the six modules; the figures are offered but never added on their own", () => {
+  const defaults = ["learning", "motivation", "timer", "decks", "todos", "heatmap"];
+  assert.deepEqual(normalizeDashboardPreferences(null).widgets.map((widget) => widget.id), defaults);
+  assert.deepEqual(defaultDashboardWidgets().map((widget) => widget.id), defaults);
+  assert.deepEqual(DASHBOARD_WIDGETS.map((widget) => widget.id).filter((id) => !defaults.includes(id)), ["retention", "study-time", "hard-cards"]);
+  assert.deepEqual(normalizeDashboardPreferences({ widgets: [{ id: "hard-cards" }] }).widgets.map((widget) => widget.id).includes("retention"), false);
+  assert.equal(normalizeDashboardPreferences({ widgets: [{ id: "hard-cards" }] }).widgets[0].id, "hard-cards");
   assert.deepEqual(normalizeDashboardPreferences({ widgets: [] }).widgets, []);
 });
 
