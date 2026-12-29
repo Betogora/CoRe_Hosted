@@ -730,7 +730,7 @@ test("[Vertrag: Duplikate als Suchfilter, Überzählige auswählen; Tags verwalt
 
   await selectSurplus();
   await page.getByTestId("card-selection-actions").click();
-  await page.getByRole("button", { name: "Löschen" }).click();
+  await page.getByRole("button", { name: "Löschen", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Löschen", exact: true }).click();
   await expect(page.getByText("1 Karte gelöscht")).toBeVisible();
   await expect(rows, "ohne Partner ist der Rest kein Duplikat mehr").toHaveCount(0);
