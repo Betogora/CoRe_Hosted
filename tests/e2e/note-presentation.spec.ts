@@ -24,6 +24,83 @@ test("Kartenbausteine: Eintippen deckt mit Enter auf und vergleicht Zeichen", as
   await expect(demo.getByLabel("Antwort eingeben")).toHaveValue("");
 });
 
+test("Kartenbausteine: Eine Anki-Vorlage mit Eintippen fragt die Lücke ab und vergleicht unter dem ganzen Satz", async ({ page }) => {
+  const demo = page.locator('[data-note-demo="typed-cloze"]');
+  const plain = page.locator('[data-note-demo="cloze"]');
+  const input = demo.getByLabel("Antwort eingeben");
+  const question = demo.frameLocator('iframe[title="Frage"]').locator("body");
+  const answer = demo.frameLocator('iframe[title="Aufgedeckte Karte"]').locator("body");
+  const comparison = answer.locator(".core-typed-comparison");
+
+  // The plain cloze has its answer loaded unseen by now; the typed one must not hold it anywhere.
+  await expect(plain.locator("iframe")).toHaveCount(2);
+  await expect(plain.locator("input")).toHaveCount(0);
+  await expect(input).toBeVisible();
+  await expect(demo.locator("iframe")).toHaveCount(1);
+  await expect(question).toContainText("Die Hauptstadt von Portugal ist");
+  await expect(question).not.toContainText("Lissabon");
+  expect(await demo.evaluate((element) => element.outerHTML)).not.toContain("Lissabon");
+  const [frame, field] = await Promise.all([demo.locator('iframe[title="Frage"]').boundingBox(), input.boundingBox()]);
+  expect(field!.y).toBeGreaterThanOrEqual(frame!.y + frame!.height);
+
+  await input.fill("Lissbon");
+  await input.press("Enter");
+  await expect(input).toHaveCount(0);
+  await expect(demo.locator("iframe")).toHaveCount(1);
+  await expect(answer).toContainText("Die Hauptstadt von Portugal ist");
+  await expect(answer.locator(".core-active-cloze")).toHaveText("Lissabon");
+  await expect(comparison).toHaveCount(1);
+  await expect(comparison).toContainText("Deine Antwort Lissbon");
+  await expect(comparison).toContainText("Richtig Lissabon");
+  await expect(comparison.locator(".typed-missing")).toHaveText("a");
+
+  await demo.getByRole("button", { name: "Zurücksetzen", exact: true }).click();
+  await expect(input).toHaveValue("");
+  await demo.getByRole("button", { name: "Aufdecken", exact: true }).click();
+  await expect(comparison).toContainText("Keine Eingabe");
+
+  await demo.getByRole("button", { name: "Vorschau", exact: true }).click();
+  await input.fill("Lissabon");
+  await input.press("Enter");
+  await expect(comparison).toHaveAttribute("data-correct", "true");
+  await expect(comparison).not.toContainText("Deine Antwort");
+});
+
+test("Lernmodus: Die Lücke zum Eintippen lädt ohne Lösung vor und beginnt jede Wiederholung leer", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(async (host) => (await import(host)).mountTypedClozeReview(), cardHost);
+  const content = page.getByTestId("study-card-content");
+  const input = content.getByLabel("Antwort eingeben");
+  const next = content.locator('iframe[title="Nächste Karte"]');
+  const answer = content.frameLocator('iframe[title="Aufgedeckte Karte"]:not([aria-hidden="true"] *)').locator("body");
+  const comparison = answer.locator(".core-typed-comparison");
+
+  await expect(content.frameLocator('iframe[title="Frage"]').locator("body")).toContainText("Spanien");
+  await expect(next).toHaveCount(1);
+  await expect(next.contentFrame().locator("body")).toContainText("Portugal");
+  await expect(next.contentFrame().locator("body")).not.toContainText("Lissabon");
+  await expect(input).toHaveCount(0);
+  await page.keyboard.press("Space");
+  await expect(answer.locator(".core-active-cloze")).toHaveText("Madrid");
+  await expect(comparison).toHaveCount(0);
+  await page.keyboard.press("4");
+
+  await input.fill("Lissbon");
+  // Only reveals: the card stays until it is rated.
+  await input.press("Enter");
+  await expect(comparison).toContainText("Deine Antwort Lissbon");
+  await page.keyboard.press("1");
+
+  // The only card left comes back at once and keeps its place on screen, but not what was typed.
+  await expect(input).toHaveValue("");
+  await expect(content.locator("iframe")).toHaveCount(1);
+  await expect(content.frameLocator('iframe[title="Frage"]').locator("body")).not.toContainText("Lissabon");
+  await input.fill("Lissabon");
+  await input.press("Enter");
+  await expect(comparison).toHaveAttribute("data-correct", "true");
+  await expect(comparison).not.toContainText("Lissbon");
+});
+
 test("Kartenbausteine: Single, Multiple und Kprim prüfen unterschiedliche Antwortregeln", async ({ page }) => {
   const single = page.locator('[data-note-demo="single"]');
   await single.getByRole("button", { name: "Antwortoption A: Das Herz pumpt Blut.", exact: true }).click();

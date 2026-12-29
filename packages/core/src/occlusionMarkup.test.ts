@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { OcclusionShape } from "./coreTypes.ts";
+import { parseEnhancedMaskSvg, parseImageOcclusionField } from "./apkgNoteTranslation.ts";
 import { hasRestMasks, occlusionHtml, polygonMarkBox } from "./occlusionMarkup.ts";
 
 type Points = Array<[number, number]>;
@@ -11,6 +12,21 @@ const inside = (points: Points, x: number, y: number) => points.reduce((is, [ax,
 const html = (shape: OcclusionShape, side: "question" | "answer", ordinal = 1) =>
   occlusionHtml({ kind: "image-occlusion", image: "bild.png", mode: "hide-all-guess-one", masks: [{ id: "a", ordinal: 1, alwaysOccluded: false, shape }] }, ordinal, side, "Bild");
 const mark = /<span class="mask mask-mark" aria-hidden="true" style="([^"]*)"><i(?: style="([^"]*)")?><\/i><\/span>/;
+
+test("Bei importierten Masken bestimmt die Abfrage die Farbe, auch wenn die Vorlage mehrere Füllfarben verwendet", () => {
+  const native = parseImageOcclusionField("{{c1::image-occlusion:rect:left=.1:top=.1:width=.2:height=.2:fill=#1234ab:oi=1}}"
+    + "{{c2::image-occlusion:rect:left=.5:top=.1:width=.2:height=.2:fill=#56cd78:oi=1}}");
+  const enhanced = parseEnhancedMaskSvg('<svg width="100" height="100"><g><title>Masks</title>'
+    + '<rect class="qshape" x="10" y="10" width="20" height="20" fill="#1234ab"/>'
+    + '<rect x="50" y="10" width="20" height="20" fill="#56cd78"/></g></svg>');
+  assert.ok(enhanced);
+  for (const masks of [native, enhanced]) {
+    const markup = occlusionHtml({ kind: "image-occlusion", image: "bild.png", mode: "hide-all-guess-one", masks }, 1, "question", "Bild");
+    assert.match(markup, /mask-target/);
+    assert.match(markup, /mask-muted/);
+    assert.doesNotMatch(markup, /#1234ab|#56cd78/i);
+  }
+});
 
 test("das Fragezeichen liegt ganz in der freien Form, auch wo deren Mitte leer ist", () => {
   const shapes: Record<string, Points> = {

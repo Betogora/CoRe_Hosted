@@ -3,8 +3,10 @@ import { createBasicNote, createCoreDeck, createNote } from "#core/coreModel.ts"
 import { HitPractice } from "#web/screens/cardList/HitPractice.tsx";
 import { StudyMode } from "#web/screens/StudyMode.tsx";
 import { CardPreviewDialog } from "#web/ui/CardPreviewDialog.tsx";
+import type { NoteTypeSource } from "#core/apkgNoteTranslation.ts";
 import type { AccountMediaStore } from "#web/mediaStore.ts";
 import { ToastProvider } from "#web/ui/feedbackUi.tsx";
+import { NoteLayoutContext } from "#web/ui/noteLayoutContext.ts";
 import { CoreTooltipProvider } from "#web/ui/tooltipUi.tsx";
 
 export function mountSoundPractice(src: string) {
@@ -77,6 +79,31 @@ function tone(frequency: number, seconds: number) {
   const number = (value: number, bytes: number) => Array.from({ length: bytes }, (_, index) => (value >> (8 * index)) & 255);
   const text = (value: string) => [...value].map((letter) => letter.charCodeAt(0));
   return `data:audio/wav;base64,${btoa(String.fromCharCode(...text("RIFF"), ...number(36 + samples.length, 4), ...text("WAVEfmt "), ...number(16, 4), ...number(1, 2), ...number(1, 2), ...number(8000, 4), ...number(8000, 4), ...number(1, 2), ...number(8, 2), ...text("data"), ...number(samples.length, 4), ...samples))}`;
+}
+
+/** Two imported clozes in the review itself: the first is only revealed, the template of the second takes the deletion by keyboard. */
+export function mountTypedClozeReview() {
+  const source = (id: string, side: string): NoteTypeSource => ({
+    id, ankiNotetypeId: id, name: "Lückentext", translator: { id: "generic", version: 11 }, kind: 1, originalStockKind: 0, css: "", fields: [{ name: "Text", ordinal: 0 }],
+    templates: [{ name: "Lückentext", ordinal: 0, targetDeckId: null, front: side, back: side }], config: {},
+  });
+  const sources = [source("aufdecken", "{{cloze:Text}}"), source("eintippen", "{{cloze:Text}}<br>{{type:cloze:Text}}")];
+  const graphs = ["Die Hauptstadt von Spanien ist {{c1::Madrid}}.", "Die Hauptstadt von Portugal ist {{c1::Lissabon}}."].map((html, index) => {
+    const graph = createNote({
+      id: `luecke-${index}`, deckId: "deck", createdAt: `2026-10-0${index + 1}T12:00:00.000Z`,
+      content: { schemaVersion: 1, fields: [{ id: "f0", name: "Text", html, role: "prompt" }], speech: [], tags: [], interaction: { kind: "cloze" } },
+    });
+    return { ...graph, note: { ...graph.note, translator: sources[index].translator, noteTypeSourceId: sources[index].id } };
+  });
+  const deck = createCoreDeck({ id: "deck", name: "Stapel", source: "manual", cards: graphs.map(({ cards }) => cards[0]) });
+  const layout = { loadNoteTypeSource: async (id: string) => sources.find((item) => item.id === id) ?? null, loadMediaText: async () => null, deckName: () => "Stapel" };
+  const none = () => undefined;
+  document.body.replaceChildren(document.createElement("main"));
+  createRoot(document.body.firstElementChild!).render(<CoreTooltipProvider><ToastProvider><NoteLayoutContext.Provider value={layout}>
+    <StudyMode deck={deck} decks={[deck]} notes={graphs.map(({ note }) => note)} deckId={deck.id} mediaStore={null} getNow={() => new Date().toISOString()} simulationOffsetMinutes={0} pomodoroTimer={null} flagNames={[]}
+      onStartPomodoro={none} onPomodoroPauseChange={none} onExit={none} onReturnToLearn={none} onEditCard={none} onEditDeck={none} onSetCardStudyState={() => null} onSetDeckReviewOrder={() => null} onSetDeckAutoplaySounds={() => null}
+      onReview={none} onUndoReview={() => null} onAskCardHelp={async () => ""} />
+  </NoteLayoutContext.Provider></ToastProvider></CoreTooltipProvider>);
 }
 
 /** Three cards with sounds in the review itself; `window.soundLog` names every sound that starts. */

@@ -393,10 +393,15 @@ test("[Vertrag: Tastaturfokus bei Navigation und Overlays] Fokus folgt Seiten- u
   const settingsDialog = page.getByRole("dialog", { name: "Lerneinstellungen" });
   await expect(settingsDialog).toBeVisible();
   await expect(settingsDialog.getByRole("button", { name: "Lerneinstellungen schließen" })).toBeFocused();
+  const soundSwitch = settingsDialog.getByRole("switch", { name: "Töne automatisch abspielen" });
+  await page.keyboard.press("Shift+Tab");
+  await expect(soundSwitch).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(
     settingsDialog.getByRole("combobox", { name: "Kartenreihenfolge" }),
   ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(soundSwitch).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(settingsDialog.getByRole("button", { name: "Lerneinstellungen schließen" })).toBeFocused();
   await page.keyboard.press("Escape");

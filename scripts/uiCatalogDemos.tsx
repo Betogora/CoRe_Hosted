@@ -1302,11 +1302,17 @@ const noteDemoVeiledLayout: NoteTypeSource = {
   id: "catalog-layout-veiled", ankiNotetypeId: "catalog-veiled", name: "Auswahl mit Warnbildern", translator: { id: "multiple-choice-for-anki", version: 3 }, kind: 0, originalStockKind: 0,
   css: ".card{font-size:20px}img.blur{filter:blur(15px)}", fields: [{ name: "Frage", ordinal: 0 }], templates: [{ name: "Karte 1", ordinal: 0, targetDeckId: null, front: "{{Frage}}", back: "{{Frage}}" }], config: {},
 };
-const noteDemoLayouts = [noteDemoLayout, noteDemoReadableLayout, noteDemoVeiledLayout];
+const noteDemoTypedCloze: NoteTypeSource = {
+  id: "catalog-typed-cloze", ankiNotetypeId: "catalog-typed-cloze", name: "Lückentext mit Eingabe", translator: { id: "generic", version: 3 }, kind: 1, originalStockKind: 1,
+  css: "", fields: [{ name: "Text", ordinal: 0 }],
+  templates: [{ name: "Lückentext", ordinal: 0, targetDeckId: null, front: "{{cloze:Text}}{{type:cloze:Text}}", back: "{{cloze:Text}}{{type:cloze:Text}}" }], config: {},
+};
+const noteDemoLayouts = [noteDemoLayout, noteDemoReadableLayout, noteDemoVeiledLayout, noteDemoTypedCloze];
 const noteDemoLayoutSource: NoteLayoutSource = { loadMediaText: async () => null, loadNoteTypeSource: async (id) => noteDemoLayouts.find((layout) => layout.id === id) ?? null, deckName: () => "Pokémon" };
 const noteDemoCases = [
   { id: "roles", title: "Feldrollen · Frage und Antwort mit Trennlinie, Hinweise, Zusatz und Quellen", value: noteDemoContent([noteDemoField("Frage", "prompt", "Welches Hormon senkt den Blutzucker?"), noteDemoField("Antwort", "answer", "Insulin"), noteDemoField("Hinweis", "hint", "Es wird in den Betazellen gebildet."), noteDemoField("Zusatz", "extra", "Insulin fördert die Aufnahme von Glukose."), noteDemoField("Quelle", "source", '<a href="https://www.amboss.com/de">AMBOSS</a>'), noteDemoField("Intern", "note", "Dieses Feld erscheint nur im Editor.")], noteDemoReveal()) },
   { id: "cloze", title: "Lücken · Mehrfachnummern und Hinweise", value: noteDemoContent([noteDemoField("Text", "prompt", "{{c1,3::Insulin::Hinweis: Hormon}} senkt, {{c2::Glukagon}} hebt den Blutzucker.")], { kind: "cloze" }) },
+  { id: "typed-cloze", title: "Lösung eintippen bei importierter Lücke", layout: noteDemoTypedCloze, value: noteDemoContent([{ id: "f0", name: "Text", role: "prompt", html: "Die Hauptstadt von Portugal ist {{c1::Lissabon}}." }], { kind: "cloze" }) },
   { id: "nested", title: "Lücken · Verschachtelung", value: noteDemoContent([noteDemoField("Text", "prompt", "{{c1::Das Herz hat {{c2::vier}} Hohlräume.}}")], { kind: "cloze" }) },
   { id: "cloze-math", title: "Lücke in Formel", value: noteDemoContent([noteDemoField("Text", "prompt", "\\(E = {{c1::m}}c^2\\)")], { kind: "cloze" }) },
   { id: "occlusion-all", title: "Bildverdeckung · Alle verdecken, eine erraten", value: noteDemoContent([noteDemoField("Frage", "prompt", "Welcher Bereich ist markiert?"), noteDemoField("Zusatz", "extra", "Die aktive Maske zeigt nach dem Aufdecken nur den Umriss.")], { kind: "image-occlusion", image: "herz.svg", mode: "hide-all-guess-one", masks: noteDemoMasks }) },

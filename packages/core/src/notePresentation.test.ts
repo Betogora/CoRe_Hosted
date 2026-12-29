@@ -1149,6 +1149,132 @@ test("{{type:cloze:}} zeigt im CoRe-Design die Lücke, neben {{cloze:}} aber nic
   }
 });
 
+const OWN_CSS = ".satz{color:#123}";
+/** A cloze card whose template asks as {{sides}} say; \`echo\` stands for scripts that leave the page as it is. */
+async function typedCloze(front: string, back: string, value: string, side: "question" | "answer", options: {
+  typed?: string; css?: string; extra?: string; number?: number; echo?: boolean; translator?: string; surface?: "review" | "preview"; edit?: (html: string) => string;
+} = {}) {
+  const asked: CardScriptSides[] = [];
+  const page = (html: string) => ({ html: (options.edit ?? String)(html.replace(/<(style|script)>[^]*?<\/\1>/g, "")), styles: [], body: {}, root: {}, late: false });
+  const script = options.echo ? "<script>los()</script>" : "";
+  const result = await renderLayout(layoutSource(["Satz", "Extra"], front + script, back, { css: options.css ?? PLAIN_CSS, kind: 1 }), [value, options.extra ?? ""], side, {
+    fields: [["Satz", "prompt"], ["Extra", "extra"]], interaction: { kind: "cloze" }, promptKey: `cloze:${options.number ?? 1}`, translator: options.translator, typedAnswer: options.typed, surface: options.surface,
+    scripts: { media: new Set(), run: async (sides) => { asked.push(sides); return { question: page(sides.question), answer: page(sides.answer), errors: [] }; } },
+  });
+  return { ...result, asked, asks: result.interactions.includes("typed-answer"), comparisons: result.srcdoc.match(/class="core-typed-comparison"/g)?.length ?? 0 };
+}
+const LISBON = "Die Hauptstadt von Portugal ist {{c1::Lissabon}}.";
+const BOTH = "{{cloze:Satz}}<br>{{type:cloze:Satz}}";
+
+test("Verlangt die Vorlage {{type:cloze:}}, steht der ganze Satz da und hinten darunter ein Zeichenvergleich, in jedem Layout", async () => {
+  for (const [name, options, layout] of [["CoRe", {}, "core"], ["Original", { css: OWN_CSS }, "original"], ["Script", { echo: true }, "original"], ["ohne Vorlagentexte", { translator: "anking" }, "core"]] as const) {
+    for (const front of [BOTH, "{{type:cloze:Satz}}"]) for (const back of [`${front}<br>{{Extra}}`, "{{cloze:Satz}}<br>{{Extra}}"]) {
+      const label = `${name}: ${front} / ${back}`;
+      const question = await typedCloze(front, back, LISBON, "question", { ...options, extra: "Am Tejo", typed: "Lissabon" });
+      assert.deepEqual([question.asks, question.layout, question.comparisons], [true, layout, 0], label);
+      assert.match(question.accessibleText, /^Die Hauptstadt von Portugal ist \[(?:…|\.\.\.)\]\.$/, label);
+      assert.doesNotMatch(question.srcdoc, /Lissabon/, label);
+      for (const [typed, shown] of [["Lissbon", "Deine Antwort Lissbon Richtig Lissabon"], ["Lissabon", "Richtig Lissabon"], ["", "Deine Antwort Keine Eingabe Richtig Lissabon"]]) {
+        const answer = await typedCloze(front, back, LISBON, "answer", { ...options, extra: "Am Tejo", typed });
+        assert.deepEqual([answer.asks, answer.comparisons], [true, 1], label);
+        assert.ok(answer.accessibleText.startsWith("Die Hauptstadt von Portugal ist Lissabon."), label);
+        assert.ok(answer.accessibleText.includes(shown), `${label}: ${answer.accessibleText}`);
+        assert.match(answer.accessibleText, /Am Tejo/, label);
+        assert.doesNotMatch(answer.srcdoc, /[\uE000-\uF8FF]|id="typeans"/, label);
+      }
+      const plain = await typedCloze(front, back, LISBON, "answer", { ...options, extra: "Am Tejo" });
+      assert.deepEqual([plain.comparisons, plain.accessibleText.match(/Lissabon/g)?.length], [0, 1], label);
+    }
+  }
+});
+
+test("Der Vergleich einer Lücke steht direkt unter ihrem Satz, nie in einem zugeklappten Teil", async () => {
+  const answer = async (back: string, css?: string) => (await typedCloze("{{type:cloze:Satz}}", back, LISBON, "answer", { typed: "Lissabon", extra: "Am Tejo", css })).accessibleText;
+  for (const css of [PLAIN_CSS, OWN_CSS]) {
+    assert.equal(await answer("<p>{{cloze:Satz}}</p>{{type:cloze:Satz}}<hr>Merke: {{Extra}}", css), "Die Hauptstadt von Portugal ist Lissabon. Richtig Lissabon Merke: Am Tejo");
+    assert.equal(await answer("{{type:cloze:Satz}}<hr><b>{{cloze:Satz}}</b><br><br>{{Extra}}", css), "Die Hauptstadt von Portugal ist Lissabon. Richtig Lissabon Am Tejo");
+    assert.equal(await answer("<details><summary>Satz</summary>{{cloze:Satz}}</details>{{type:cloze:Satz}}", css).then((text) => text.replace(/ Extra Am Tejo$/, "")), "Satz Die Hauptstadt von Portugal ist Lissabon. Richtig Lissabon");
+  }
+  assert.match(await answer("{{Extra}}"), /^Die Hauptstadt von Portugal ist Lissabon\. Richtig Lissabon Am Tejo$/, "eine Rückseite ohne den Satz");
+});
+
+test("Der Vergleich einer Lücke bleibt sichtbar, auch wenn die Rückseite den Satz versteckt wiederholt oder in eine Formel setzt", async () => {
+  for (const css of [PLAIN_CSS, `${OWN_CSS}.weg{display:none}`]) {
+    for (const hidden of ["<!-- {{cloze:Satz}} -->", '<div style="display:none">{{cloze:Satz}}</div>', '<div class="weg">{{cloze:Satz}}</div>']) {
+      if (css === PLAIN_CSS && hidden.includes("weg")) continue;
+      const shown = await typedCloze(BOTH, `${hidden}<div class="satz">{{cloze:Satz}}</div>{{type:cloze:Satz}}`, LISBON, "answer", { typed: "Lissbon", css });
+      assert.equal(shown.comparisons, 1, hidden);
+      assert.match(shown.accessibleText, /Lissabon\. Deine Antwort Lissbon Richtig Lissabon$/, hidden);
+      assert.doesNotMatch(shown.srcdoc, /(?:display:\s*none"|class="weg")>(?:(?!<\/div>)[^])*core-typed/, hidden);
+    }
+    for (const front of ["\\({{cloze:Satz}}\\)<br>{{type:cloze:Satz}}", "\\[{{type:cloze:Satz}}\\]"]) for (const echo of [false, true]) {
+      const shown = await typedCloze(front, front, "E = {{c1::m}}c^2", "answer", { typed: "n", css, echo });
+      assert.equal(shown.comparisons, 1, front);
+      assert.deepEqual(shown.diagnostics, [], front);
+      assert.match(shown.srcdoc, /class="katex"[^]*<\/span>(?:<br[^>]*>)?<div class="core-typed-cloze"><div class="core-typed-comparison"/, front);
+      assert.match(shown.accessibleText, /Deine Antwort n Richtig m$/, front);
+    }
+  }
+});
+
+test("Beim Eintippen zählt die Lücke dieser Karte: mehrere, gleiche, verschachtelte, mit Hinweis, HTML und Ton", async () => {
+  const expected = async (value: string, number = 1) => {
+    const shown = await typedCloze(BOTH, BOTH, value, "answer", { typed: "", number });
+    return shown.comparisons ? / Richtig (.*)$/.exec(shown.accessibleText)?.[1] : null;
+  };
+  assert.equal(await expected("{{c1::Rom}} und {{c2::Paris}} und {{c1::Bonn}}"), "Rom, Bonn");
+  assert.equal(await expected("{{c1::Rom}} und {{c2::Paris}} und {{c1::Bonn}}", 2), "Paris");
+  assert.equal(await expected("{{c1::Rom}} ist <b>{{c1::Rom}}</b>"), "Rom");
+  assert.equal(await expected("{{c1,2::Rom}} und {{c2::Paris}}", 2), "Rom, Paris");
+  assert.equal(await expected("{{c1::Das Herz hat {{c2::vier}} Höhlen}}"), "Das Herz hat vier Höhlen");
+  assert.equal(await expected("{{c1::Das Herz hat {{c2::vier}} Höhlen}}", 2), "vier");
+  assert.equal(await expected('{{c1::<b style="color:red">A &amp; B</b>&nbsp;&lt; C[sound:ton.mp3]::Tipp}}'), "A & B < C");
+  assert.equal(await expected('{{c1::<img src="herz.png">}} schlägt'), null, "ein Bild lässt sich nicht eintippen");
+  const hinted = await typedCloze(BOTH, BOTH, "{{c1::Rom::Stadt}} am Tiber", "question");
+  assert.equal(hinted.accessibleText, "[Stadt] am Tiber");
+  const escaped = await typedCloze(BOTH, BOTH, "{{c1::a &lt; b}}", "answer", { typed: "<img src=x onerror=alert(1)> {{c1::x}} \\(y\\)" });
+  assert.doesNotMatch(bodyOf(escaped), /<img|katex/);
+  assert.match(escaped.accessibleText, /Deine Antwort <img src=x onerror=alert\(1\)> \{\{c1::x\}\} \\\(y\\\) Richtig a < b$/);
+});
+
+test("Nur ein sichtbares {{type:cloze:}} vorn fragt per Tastatur, dessen Bedingung gilt und dessen Feld die Lücke hat", async () => {
+  const asks = async (front: string, options: Parameters<typeof typedCloze>[4] = {}, back = BOTH) => {
+    const question = await typedCloze(front, back, LISBON, "question", options);
+    const answer = await typedCloze(front, back, LISBON, "answer", { ...options, typed: "Lissbon" });
+    assert.deepEqual([answer.asks, answer.comparisons], [question.asks, question.asks ? 1 : 0], front);
+    return question.asks;
+  };
+  for (const css of [PLAIN_CSS, OWN_CSS]) {
+    assert.equal(await asks("{{cloze:Satz}}", { css }), false, "gewöhnliche Lücke, auch wenn erst die Rückseite eine Eingabe nennt");
+    assert.equal(await asks("{{cloze:Satz}}<!-- {{type:cloze:Satz}} -->", { css }), false);
+    assert.equal(await asks("{{cloze:Satz}}{{#Extra}}{{type:cloze:Satz}}{{/Extra}}", { css }), false);
+    assert.equal(await asks("{{cloze:Satz}}{{#Extra}}{{type:cloze:Satz}}{{/Extra}}", { css, extra: "x" }), true);
+    assert.equal(await asks("{{cloze:Satz}}{{^Extra}}{{type:cloze:Satz}}{{/Extra}}", { css }), true);
+    assert.equal(await asks("{{cloze:Satz}}{{#c1}}{{type:cloze:Satz}}{{/c1}}", { css }), true);
+    assert.equal(await asks("{{cloze:Satz}}{{#c2}}{{type:cloze:Satz}}{{/c2}}", { css }), false);
+    assert.equal(await asks("{{cloze:Satz}}{{type:cloze:Extra}}", { css, extra: "{{c2::x}}" }), false);
+  }
+  const accents = async (filters: string) => (await typedCloze(`{{${filters}:Satz}}`, "{{cloze:Satz}}", "{{c1::café}}", "answer", { typed: "cafe" })).srcdoc.split("<body>")[1].includes('data-correct="true"');
+  assert.deepEqual([await accents("type:cloze"), await accents("type:nc:cloze"), await accents("type:cloze:nc")], [false, true, true]);
+  const own = createNote({ content: content({ kind: "cloze" }, [field("text", "prompt", LISBON)]), deckId: "deck" });
+  const plain = await renderCard({ ...own, card: own.cards[0], side: "answer", surface: "review", theme, typedAnswer: "Lissbon" });
+  assert.deepEqual([plain.interactions, plain.accessibleText], [[], "Die Hauptstadt von Portugal ist Lissabon."], "selbst erstellt");
+});
+
+test("Karten mit Scripts: die Eingabe einer Lücke erreicht kein Script, und der Vergleich steht genau einmal", async () => {
+  const back = "{{FrontSide}}<hr id=answer>{{cloze:Satz}}<br>{{type:cloze:Satz}}";
+  const answer = (typed?: string, edit?: (html: string) => string) => typedCloze(BOTH, back, LISBON, "answer", { typed, echo: true, edit });
+  const [typed, untyped] = [await answer("Geheim<b>"), await answer()];
+  assert.deepEqual(typed.asked, untyped.asked);
+  assert.equal(typed.scripted, true);
+  assert.equal(typed.accessibleText, "Die Hauptstadt von Portugal ist [...]. Die Hauptstadt von Portugal ist Lissabon. Deine Antwort Geheim<b> Richtig Lissabon");
+  for (const edit of [(html: string) => html.replace(/<code[^]*?<\/code>/g, ""), (html: string) => `${html}<code id=typeans>falsch</code>`, (html: string) => `\uE008${html}\uE008`]) {
+    const shown = await answer("Lissbon", edit);
+    assert.equal(shown.comparisons, 1);
+    assert.match(shown.accessibleText, /Deine Antwort Lissbon Richtig Lissabon/);
+  }
+});
+
 test("Baut ein Script die Vorderseite, fragen die Fragefelder unter ihrem Text und die Rückseite folgt der Vorlage", async () => {
   const front = '<h3>Welche Station?</h3><img src="_logo.png"><div id="karte" data-id="{{Kennung}}"></div><script>zeichne()</script>';
   const source = layoutSource(["Kennung", "Name", "Linien"], front, '<h3>{{Name}}</h3><div hidden>{{Linien}}</div><details open><summary>Thema</summary>{{Tags}}</details><script>zeichne()</script>', {});
