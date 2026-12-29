@@ -6,6 +6,7 @@ interface DeckSettingsInput extends LearningSettingsInput {
   newCardsTodayOverride?: { date?: unknown; limit?: unknown } | null;
   variantThresholdDays?: number;
   maxActiveVariantsPerCard?: number;
+  autoplaySounds?: unknown;
 }
 export const CORE_DECK_SOURCES = ["anki-apkg", "manual"] as const satisfies readonly DeckSource[];
 
@@ -89,5 +90,6 @@ export function createDefaultDeckSettings(settings: DeckSettingsInput = {}): Dec
     newCardsTodayOverride,
     variantThresholdDays: typeof settings.variantThresholdDays === "number" && Number.isFinite(settings.variantThresholdDays) ? settings.variantThresholdDays : DEFAULT_VARIANT_THRESHOLD_DAYS,
     maxActiveVariantsPerCard: typeof settings.maxActiveVariantsPerCard === "number" && Number.isFinite(settings.maxActiveVariantsPerCard) ? settings.maxActiveVariantsPerCard : 2,
+    autoplaySounds: settings.autoplaySounds === true,
   };
 }

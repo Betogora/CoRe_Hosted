@@ -23,8 +23,10 @@ Karten entstehen ohne Dokumentquelle; mehrere Karten nacheinander sind der Norma
 Bildverdeckungen entstehen im Masken-Editor oder kommen aus Anki (Ankis Bildverdeckung, Image Occlusion Enhanced).
 
 - Jede Maske ist eine eigene Karte; gruppierte Masken werden gemeinsam abgefragt.
+- Bei einzeln übernommenen Masken verwendet CoRe seine eigenen Farben. Die abgefragte Maske trägt ein Fragezeichen, die übrigen sind grau. Bei einem fertigen Maskenbild bleiben die Farben des Bildes erhalten.
 - Eine Maske kann dauerhaft verdeckt bleiben: Sie verdeckt auf allen Karten, ohne selbst abgefragt zu werden.
 - Je Inhalt gilt: Beim Abfragen sind alle Masken verdeckt oder nur die abgefragte.
+- Nach dem Aufdecken lassen sich die übrigen abfragbaren Masken gemeinsam aus- und wieder einblenden. Der Umriss der Lösung bleibt sichtbar, dauerhaft verdeckte Bereiche bleiben geschützt. Die nächste Karte beginnt wieder mit ihrer eigenen Vorgabe.
 - Überschrift und Zusatz sind optional; Hinweis-, Zusatz- und Quellenfelder bleiben möglich, Eintippen und Rückrichtung nicht.
 - Gespeichert wird erst mit Bild und mindestens einer abgefragten Maske. Ein Bildwechsel verwirft die Masken nach Rückfrage.
 - Beim späteren Bearbeiten behalten verbleibende Masken ihre Karte und damit ihren Lernstand; das Bild lässt sich nicht austauschen.

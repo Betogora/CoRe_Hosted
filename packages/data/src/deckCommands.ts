@@ -165,7 +165,7 @@ export function createDeckCommands({ store, repository, hydration, refresh, requ
           ? draft
           : applyDeckSettingsDraftChanges(baseline, draft, createDeckSettingsDraft(candidate), { source: deckId, target: candidate.id });
         const learningDeck = withDeckLearningSettings(candidate, candidateDraft.learning);
-        return { ...learningDeck, deckSettings: createDefaultDeckSettings({ ...learningDeck.deckSettings, appearance: candidateDraft.appearance }) };
+        return { ...learningDeck, deckSettings: createDefaultDeckSettings({ ...learningDeck.deckSettings, appearance: candidateDraft.appearance, autoplaySounds: candidateDraft.autoplaySounds }) };
       });
     const savedDecks = runRepositoryMutation((current) => current.saveDeckMetadata(updatedDecks), { preserveCardPages: true });
     synchronizeStudyDeckMetadata(savedDecks);

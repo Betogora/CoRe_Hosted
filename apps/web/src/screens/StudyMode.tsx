@@ -75,6 +75,7 @@ export interface StudyModeProps extends Partial<Pick<GlobalSchedulerPreferences,
   flagNames: readonly string[];
   onSetCardStudyState: (deckId: string, cardId: string, patch: CardStudyStatePatch) => { deck: Deck; note: Note } | null;
   onSetDeckReviewOrder: (deckId: string, order: import("#core/coreTypes.ts").NewReviewOrder) => Deck | null;
+  onSetDeckAutoplaySounds: (deckId: string, autoplaySounds: boolean) => Deck | null;
   onGenerateStudyVariant?: Parameters<typeof createStudyVariantQueue>[0];
   onReview: (result: ReviewAnswerResult) => unknown;
   onUndoReview: (result: ReviewAnswerResult, previous: Card) => Card | null;
@@ -121,7 +122,7 @@ const PREFETCH_CARD_COUNT = 3;
 
 const STUDY_SHORTCUTS = reviewShortcutGroups(MOD_KEY, ratingButtons.map((button) => button.label));
 
-export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answeredToday, deckId, mediaStore, getNow, learningDayKey, dayStartHour = 0, learnAheadMinutes = 20, leechThreshold, easyDays = DEFAULT_EASY_DAYS, dueForecast = null, timeZone, simulationOffsetMinutes, pomodoroTimer, onStartPomodoro, onPomodoroPauseChange, onExit, onReturnToLearn, onEditCard, onEditDeck, flagNames, onSetCardStudyState, onSetDeckReviewOrder, onGenerateStudyVariant, onReview, onUndoReview, onAskCardHelp, sessionPlan, renderSidePanel, bufferSize = 50, hasMoreCards = false, onLoadMoreCards }: StudyModeProps) {
+export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answeredToday, deckId, mediaStore, getNow, learningDayKey, dayStartHour = 0, learnAheadMinutes = 20, leechThreshold, easyDays = DEFAULT_EASY_DAYS, dueForecast = null, timeZone, simulationOffsetMinutes, pomodoroTimer, onStartPomodoro, onPomodoroPauseChange, onExit, onReturnToLearn, onEditCard, onEditDeck, flagNames, onSetCardStudyState, onSetDeckReviewOrder, onSetDeckAutoplaySounds, onGenerateStudyVariant, onReview, onUndoReview, onAskCardHelp, sessionPlan, renderSidePanel, bufferSize = 50, hasMoreCards = false, onLoadMoreCards }: StudyModeProps) {
   const [sessionDecks, setSessionDecks] = React.useState(decks);
   const [sessionNotes, setSessionNotes] = React.useState(() => new Map(notes.map((note) => [note.id, note])));
   /** Counts settings saved during the session, so the queue is planned again for any deck of the tree. */
@@ -169,7 +170,8 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
     learnAheadMinutes,
     timeZone ?? null,
     easyDays,
-    rootDeck?.deckSettings ?? null,
+    // Sounds do not change the queue.
+    rootDeck ? { ...rootDeck.deckSettings, autoplaySounds: undefined } : null,
     sessionDecks.map((candidate) => `${candidate.id}:${candidate.updatedAt}:${candidate.cards.length}:${candidate.reviewEvents.length}:${candidate.cards.at(-1)?.id ?? ""}`),
   ]);
   if (
@@ -521,6 +523,12 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
     ));
   }
 
+  function updateAutoplaySounds(autoplaySounds: boolean) {
+    const updated = rootDeck ? onSetDeckAutoplaySounds(rootDeck.id, autoplaySounds) : null;
+    // Only the settings: the saved deck may hold its cards as they were at the start.
+    if (updated) setSessionDecks((currentDecks) => currentDecks.map((candidate) => candidate.id === updated.id ? { ...candidate, deckSettings: updated.deckSettings } : candidate));
+  }
+
   React.useEffect(() => {
     if (showAnswer) cardContentRef.current?.focus();
   }, [showAnswer]);
@@ -631,6 +639,8 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
           }}
           onFlagChange={(flag) => updateCurrentStudyState({ flag })}
           onReviewOrderChange={updateReviewOrder}
+          autoplaySounds={rootDeck?.deckSettings.autoplaySounds === true}
+          onAutoplaySoundsChange={updateAutoplaySounds}
           onStartPomodoro={onStartPomodoro}
         />
 
@@ -647,7 +657,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
                   ) : null}
                   <div ref={cardContentRef} tabIndex={-1} role="group" aria-label={showAnswer ? "Antwort" : "Frage"} className="min-w-0 scroll-mb-28 scroll-mt-40 outline-none" data-testid="study-card-content" data-variant-state={variantState}>
                     {presented ? (
-                      <NoteCardContent key={presentedKey} note={presented.note} card={presented.card} mediaUrls={studyMediaUrls} revealed={showAnswer} onReveal={revealAnswer} />
+                      <NoteCardContent key={presentedKey} note={presented.note} card={presented.card} mediaUrls={studyMediaUrls} revealed={showAnswer} onReveal={revealAnswer} autoplaySounds={rootDeck?.deckSettings.autoplaySounds === true} />
                     ) : (
                       <StudyCardPlaceholder />
                     )}

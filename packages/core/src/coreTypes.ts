@@ -203,6 +203,8 @@ export interface DeckSettings {
   } | null;
   variantThresholdDays: number;
   maxActiveVariantsPerCard: number;
+  /** The review plays a card's sounds by itself; no part of a learning profile or of the global defaults. */
+  autoplaySounds: boolean;
   schedulerProfile: SchedulerProfile;
 }
 

@@ -5,6 +5,7 @@ import { createBasicNote, createNote } from "#core/coreModel.ts";
 import type { NoteContent, NoteField } from "#core/coreTypes.ts";
 import type { NotePresentationResult } from "#core/notePresentation.ts";
 import { NoteCardContent, preparedAnswerFrame, preparesAnswerAhead, revealLabel } from "./NoteCardContent.tsx";
+import { NoteLayoutContext } from "./noteLayoutContext.ts";
 
 const field = (id: string, role: NoteField["role"], html: string): NoteField => ({ id, name: id, role, html });
 const graph = (fields: NoteField[], interaction: NoteContent["interaction"]) => createNote({ deckId: "deck", content: { schemaVersion: 1, fields, interaction, speech: [], tags: [] } });
@@ -18,10 +19,12 @@ test("the answer side is prepared ahead only where it does not follow input made
     { id: "a", ordinal: 1, shape: { kind: "rect", left: 0.1, top: 0.1, width: 0.2, height: 0.2, angle: 0 }, alwaysOccluded: false },
   ] });
   const typed = graph([field("Frage", "prompt", "Welches Organ pumpt Blut?"), field("Antwort", "answer", "Herz")], reveal("Antwort"));
-  const prepared = (item: { note: Parameters<typeof preparesAnswerAhead>[0]; cards: Array<Parameters<typeof preparesAnswerAhead>[1]> }, surface: "review" | "preview" | "management" = "review", side = answer("core")) => preparesAnswerAhead(item.note, item.cards[0], surface, side);
+  const prepared = (item: { note: Parameters<typeof preparesAnswerAhead>[0]; cards: Array<Parameters<typeof preparesAnswerAhead>[1]> }, surface: "review" | "preview" | "management" = "review", side = answer("core"), question = answer("core")) => preparesAnswerAhead(item.note, item.cards[0], surface, { question, answer: side });
 
   assert.equal(prepared(basic), true);
   assert.equal(prepared(cloze), true);
+  assert.equal(prepared(cloze, "review", answer("core"), answer("core", ["typed-answer"])), false);
+  assert.equal(prepared(cloze, "review", answer("original"), answer("original", ["hint", "typed-answer"])), false);
   assert.equal(prepared(occlusion), true);
   assert.equal(prepared(typed), false);
   for (const mode of ["single", "multiple", "kprim"] as const) {
@@ -68,4 +71,26 @@ test("a card mounted ahead stays nameless and absent for assistive technology un
   const { note, cards: [card] } = createBasicNote("deck", "Hauptstadt von Portugal?", "Lissabon");
   const markup = renderToStaticMarkup(<NoteCardContent note={note} card={card} revealed={false} onReveal={() => undefined} concealed />);
   assert.equal(markup, '<div class="invisible relative grid min-w-0 gap-4" inert="" aria-hidden="true"></div>');
+});
+
+test("a cloze to type that a host shows revealed from the start is solved without a comparison", async (context) => {
+  const globals = { document: { documentElement: { dataset: {} } }, getComputedStyle: () => ({ getPropertyValue: () => "#123456" }) };
+  for (const [name, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true });
+    context.after(() => { if (before) Object.defineProperty(globalThis, name, before); else Reflect.deleteProperty(globalThis, name); });
+  }
+  const side = "{{cloze:Text}}{{type:cloze:Text}}";
+  const source = { id: "typed", ankiNotetypeId: "typed", name: "Lückentext", translator: { id: "generic", version: 11 }, kind: 1 as const, originalStockKind: 0, css: "", fields: [{ name: "Text", ordinal: 0 }], templates: [{ name: "Lückentext", ordinal: 0, targetDeckId: null, front: side, back: side }], config: {} };
+  const layout = { loadNoteTypeSource: async () => source, loadMediaText: async () => null, deckName: () => "" };
+  const { note: created, cards: [card] } = graph([{ ...field("f0", "prompt", "Die Hauptstadt von Portugal ist {{c1::Lissabon}}."), name: "Text" }], { kind: "cloze" });
+  const note = { ...created, translator: source.translator, noteTypeSourceId: source.id };
+  const render = (revealed: boolean) => renderToStaticMarkup(<NoteLayoutContext.Provider value={layout}><NoteCardContent note={note} card={card} surface="preview" revealed={revealed} onReveal={() => undefined} /></NoteLayoutContext.Provider>);
+  // The first render starts loading the sides; a later one finds them in the cache.
+  for (let tries = 0; tries < 200 && render(true).includes("Karte wird geladen"); tries += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+
+  assert.match(render(false), /Antwort eingeben/);
+  const revealed = render(true);
+  assert.match(revealed, /title="Aufgedeckte Karte"/);
+  assert.doesNotMatch(revealed, /Antwort eingeben|title="Frage"|Keine Eingabe/);
 });

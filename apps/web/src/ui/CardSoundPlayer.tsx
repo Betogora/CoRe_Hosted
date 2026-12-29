@@ -112,7 +112,17 @@ function SoundMenu({ label, icon, className, children }: { label: string; icon: 
   </Popover.Root>;
 }
 
-export function CardSoundPlayer({ sound, label, mediaUrls }: { sound: PlacedSound; label: string; mediaUrls: Record<string, string> }) {
+interface CardSoundPlayerProps {
+  sound: PlacedSound;
+  label: string;
+  mediaUrls: Record<string, string>;
+  /** Starts by itself, and stops once this is taken back. */
+  autoplays?: boolean;
+  /** Its automatic turn is over; `next` is false where someone paused it or the browser forbids sound without a click. */
+  onAutoplayEnd?: (next: boolean) => void;
+}
+
+export function CardSoundPlayer({ sound, label, mediaUrls, autoplays = false, onAutoplayEnd }: CardSoundPlayerProps) {
   const audioRef = React.useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
@@ -131,7 +141,8 @@ export function CardSoundPlayer({ sound, label, mediaUrls }: { sound: PlacedSoun
     audio.volume = 0.5;
     setVolumeFixed(audio.volume !== 0.5);
     audio.volume = 1;
-    return () => { audio.pause(); if (sounding === audio) sounding = null; };
+    // Closing the hint around it ends its turn too: opened again it stays silent.
+    return () => { audio.pause(); if (sounding === audio) sounding = null; onAutoplayEnd?.(true); };
   }, []);
   // `timeupdate` comes four times a second, too seldom for a sound of one second.
   React.useEffect(() => {
@@ -141,6 +152,16 @@ export function CardSoundPlayer({ sound, label, mediaUrls }: { sound: PlacedSoun
     follow();
     return () => cancelAnimationFrame(frame);
   }, [playing]);
+
+  React.useEffect(() => {
+    const audio = audioRef.current;
+    if (!autoplays || !audio) return;
+    // With several `source` elements the browser leaves `play` pending when all of them fail.
+    if (failed) return onAutoplayEnd?.(true);
+    let active = true;
+    audio.play().catch((error: DOMException) => { if (active && error.name !== "AbortError") onAutoplayEnd?.(error.name !== "NotAllowedError"); });
+    return () => { active = false; audio.pause(); };
+  }, [autoplays, failed]);
 
   const missing = !sound.sources.length;
   const disabled = missing || failed;
@@ -166,8 +187,8 @@ export function CardSoundPlayer({ sound, label, mediaUrls }: { sound: PlacedSoun
     onFocusCapture={(event) => { if (clip && (event.target as Element).matches(":focus-visible")) place.scrollIntoView({ block: "nearest", inline: "nearest" }); }}>
     {missing ? null : <audio ref={audioRef} preload="metadata" loop={loop} muted={muted}
       onPlay={(event) => { if (sounding !== event.currentTarget) sounding?.pause(); sounding = event.currentTarget; setPlaying(true); }}
-      onPause={() => setPlaying(false)}
-      onEnded={() => setPlaying(false)}
+      onPause={(event) => { setPlaying(false); if (!event.currentTarget.ended) onAutoplayEnd?.(false); }}
+      onEnded={() => { setPlaying(false); onAutoplayEnd?.(true); }}
       onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
       onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
       onDurationChange={(event) => setDuration(event.currentTarget.duration)}

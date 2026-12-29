@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { matrixThemes, matrixViewports, VISUAL_MATRIX_VIEWPORTS, visualOutput } from "./support/visualMatrix.ts";
@@ -22,6 +22,83 @@ test("Kartenbausteine: Eintippen deckt mit Enter auf und vergleicht Zeichen", as
   await expect(comparison.locator(".typed-wrong")).toHaveText("t");
   await demo.getByRole("button", { name: "Zurücksetzen", exact: true }).click();
   await expect(demo.getByLabel("Antwort eingeben")).toHaveValue("");
+});
+
+test("Kartenbausteine: Eine Anki-Vorlage mit Eintippen fragt die Lücke ab und vergleicht unter dem ganzen Satz", async ({ page }) => {
+  const demo = page.locator('[data-note-demo="typed-cloze"]');
+  const plain = page.locator('[data-note-demo="cloze"]');
+  const input = demo.getByLabel("Antwort eingeben");
+  const question = demo.frameLocator('iframe[title="Frage"]').locator("body");
+  const answer = demo.frameLocator('iframe[title="Aufgedeckte Karte"]').locator("body");
+  const comparison = answer.locator(".core-typed-comparison");
+
+  // The plain cloze has its answer loaded unseen by now; the typed one must not hold it anywhere.
+  await expect(plain.locator("iframe")).toHaveCount(2);
+  await expect(plain.locator("input")).toHaveCount(0);
+  await expect(input).toBeVisible();
+  await expect(demo.locator("iframe")).toHaveCount(1);
+  await expect(question).toContainText("Die Hauptstadt von Portugal ist");
+  await expect(question).not.toContainText("Lissabon");
+  expect(await demo.evaluate((element) => element.outerHTML)).not.toContain("Lissabon");
+  const [frame, field] = await Promise.all([demo.locator('iframe[title="Frage"]').boundingBox(), input.boundingBox()]);
+  expect(field!.y).toBeGreaterThanOrEqual(frame!.y + frame!.height);
+
+  await input.fill("Lissbon");
+  await input.press("Enter");
+  await expect(input).toHaveCount(0);
+  await expect(demo.locator("iframe")).toHaveCount(1);
+  await expect(answer).toContainText("Die Hauptstadt von Portugal ist");
+  await expect(answer.locator(".core-active-cloze")).toHaveText("Lissabon");
+  await expect(comparison).toHaveCount(1);
+  await expect(comparison).toContainText("Deine Antwort Lissbon");
+  await expect(comparison).toContainText("Richtig Lissabon");
+  await expect(comparison.locator(".typed-missing")).toHaveText("a");
+
+  await demo.getByRole("button", { name: "Zurücksetzen", exact: true }).click();
+  await expect(input).toHaveValue("");
+  await demo.getByRole("button", { name: "Aufdecken", exact: true }).click();
+  await expect(comparison).toContainText("Keine Eingabe");
+
+  await demo.getByRole("button", { name: "Vorschau", exact: true }).click();
+  await input.fill("Lissabon");
+  await input.press("Enter");
+  await expect(comparison).toHaveAttribute("data-correct", "true");
+  await expect(comparison).not.toContainText("Deine Antwort");
+});
+
+test("Lernmodus: Die Lücke zum Eintippen lädt ohne Lösung vor und beginnt jede Wiederholung leer", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(async (host) => (await import(host)).mountTypedClozeReview(), cardHost);
+  const content = page.getByTestId("study-card-content");
+  const input = content.getByLabel("Antwort eingeben");
+  const next = content.locator('iframe[title="Nächste Karte"]');
+  const answer = content.frameLocator('iframe[title="Aufgedeckte Karte"]:not([aria-hidden="true"] *)').locator("body");
+  const comparison = answer.locator(".core-typed-comparison");
+
+  await expect(content.frameLocator('iframe[title="Frage"]').locator("body")).toContainText("Spanien");
+  await expect(next).toHaveCount(1);
+  await expect(next.contentFrame().locator("body")).toContainText("Portugal");
+  await expect(next.contentFrame().locator("body")).not.toContainText("Lissabon");
+  await expect(input).toHaveCount(0);
+  await page.keyboard.press("Space");
+  await expect(answer.locator(".core-active-cloze")).toHaveText("Madrid");
+  await expect(comparison).toHaveCount(0);
+  await page.keyboard.press("4");
+
+  await input.fill("Lissbon");
+  // Only reveals: the card stays until it is rated.
+  await input.press("Enter");
+  await expect(comparison).toContainText("Deine Antwort Lissbon");
+  await page.keyboard.press("1");
+
+  // The only card left comes back at once and keeps its place on screen, but not what was typed.
+  await expect(input).toHaveValue("");
+  await expect(content.locator("iframe")).toHaveCount(1);
+  await expect(content.frameLocator('iframe[title="Frage"]').locator("body")).not.toContainText("Lissabon");
+  await input.fill("Lissabon");
+  await input.press("Enter");
+  await expect(comparison).toHaveAttribute("data-correct", "true");
+  await expect(comparison).not.toContainText("Lissbon");
 });
 
 test("Kartenbausteine: Single, Multiple und Kprim prüfen unterschiedliche Antwortregeln", async ({ page }) => {
@@ -119,6 +196,120 @@ test("Lernmodus: angeklickte Tonmenüs bleiben offen und bedienbar, andere Tonkn
   }
 });
 
+const cardHost = `/@fs/${path.resolve("tests/e2e/support/cardPreviewHost.tsx").replaceAll("\\", "/")}`;
+
+/** The review with three cards with sounds: what has started so far, and what still plays. */
+async function soundSession(page: Page, autoplaySounds: boolean) {
+  await page.goto("/");
+  await page.evaluate(async ({ host, autoplaySounds }) => (await import(host)).mountSoundSession(autoplaySounds), { host: cardHost, autoplaySounds });
+  const card = page.getByTestId("study-card-content");
+  return {
+    card,
+    shows: (text: string) => expect(card.locator("iframe:not([aria-hidden] *)").last().contentFrame().locator("body")).toContainText(text),
+    started: () => page.evaluate(() => (window as unknown as { soundLog: string[] }).soundLog.join(" ")),
+    playing: () => page.evaluate(() => [...document.querySelectorAll("audio")].filter((audio) => !audio.paused).length),
+  };
+}
+
+test("Lernmodus: Ohne die Einstellung beginnt kein Ton, eingeschaltet erst mit der nächsten Seite", { tag: "@chromium" }, async ({ page }) => {
+  const { card, shows, started, playing } = await soundSession(page, false);
+  await shows("Erste Karte");
+  await expect(card.getByRole("button", { name: "Ton abspielen", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Lerneinstellungen", exact: true }).click();
+  const autoplay = page.getByRole("switch", { name: "Töne automatisch abspielen", exact: true });
+  await expect(autoplay).not.toBeChecked();
+  await autoplay.click();
+  await expect(autoplay).toBeChecked();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  expect(await started()).toBe("");
+  await page.keyboard.press("Space");
+  // The answer brings the question's sound again, which had its turn.
+  await expect.poll(started).toBe("b");
+  await page.getByRole("button", { name: "Lerneinstellungen", exact: true }).click();
+  await autoplay.click();
+  expect(await playing()).toBe(0);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("3");
+  await shows("Zweite");
+  await page.keyboard.press("Space");
+  await expect(card).toHaveAccessibleName("Antwort");
+  await page.waitForTimeout(400);
+  expect(await started()).toBe("b");
+  await card.getByRole("button", { name: "Ton abspielen", exact: true }).click();
+  await expect.poll(started).toBe("b c");
+});
+
+test("Lernmodus: Töne beginnen mit ihrer Seite, nacheinander, ohne Wiederholung und enden mit ihr", { tag: "@chromium" }, async ({ page }) => {
+  const { card, shows, started, playing } = await soundSession(page, true);
+  await expect.poll(started).toBe("a");
+  await expect(card.getByRole("button", { name: "Ton anhalten", exact: true })).toHaveCount(1);
+  await page.keyboard.press("Space");
+  await expect.poll(started).toBe("a b");
+  expect(await playing()).toBe(1);
+
+  await page.keyboard.press("4");
+  await expect.poll(started).toBe("a b c");
+  expect(await playing()).toBe(1);
+  // One frame that turns to its back and shows the same sound again.
+  await page.keyboard.press("Space");
+  await expect(card).toHaveAccessibleName("Antwort");
+  await expect.poll(playing).toBe(0);
+  await page.waitForTimeout(400);
+  expect(await started()).toBe("a b c");
+
+  await page.keyboard.press("4");
+  await shows("Dritte Karte");
+  await page.waitForTimeout(400);
+  expect(await started()).toBe("a b c");
+  const hint = card.locator("iframe:not([aria-hidden] *)").contentFrame().getByText("Tipp", { exact: true });
+  await hint.click();
+  await expect.poll(started).toBe("a b c tipp");
+  await hint.click();
+  await expect.poll(playing).toBe(0);
+  await hint.click();
+  await expect(card.getByRole("button", { name: "Ton abspielen", exact: true })).toBeVisible();
+  await page.waitForTimeout(400);
+  expect(await started()).toBe("a b c tipp");
+  await hint.click();
+  await page.getByRole("button", { name: "Antwort anzeigen", exact: true }).click();
+  await expect.poll(started).toBe("a b c tipp d e");
+  await expect.poll(playing).toBe(0);
+
+  // The last card comes again at once: a showing of its own.
+  await page.keyboard.press("1");
+  await expect(card).toHaveAccessibleName("Frage");
+  await page.keyboard.press("Space");
+  await expect.poll(started).toBe("a b c tipp d e d e");
+});
+
+test("Lernmodus: Angehaltene und vom Browser gesperrte Töne bleiben still, von Hand spielen sie", { tag: "@chromium" }, async ({ page }) => {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    const state = Object.assign(window, { blocked: true, attempts: 0 });
+    HTMLMediaElement.prototype.play = function () {
+      state.attempts += 1;
+      return state.blocked ? Promise.reject(new DOMException("blocked", "NotAllowedError")) : play.call(this);
+    };
+  });
+  const { card, started, playing } = await soundSession(page, true);
+  const attempts = () => page.evaluate(() => (window as unknown as { attempts: number }).attempts);
+  await expect.poll(attempts).toBe(1);
+  await page.waitForTimeout(400);
+  expect(await attempts()).toBe(1);
+  await expect(card.getByText("Ton lässt sich nicht abspielen")).toHaveCount(0);
+  await page.evaluate(() => Object.assign(window, { blocked: false }));
+  await card.getByRole("button", { name: "Ton abspielen", exact: true }).click();
+  await expect.poll(started).toBe("a");
+
+  for (const key of ["Space", "3", "Space", "3", "Space"]) { await page.keyboard.press(key); await page.waitForTimeout(100); }
+  await expect.poll(started).toMatch(/ d$/);
+  await card.getByRole("button", { name: "Ton anhalten", exact: true }).click();
+  await page.waitForTimeout(700);
+  expect(await started()).toMatch(/ d$/);
+  expect(await playing()).toBe(0);
+});
+
 test("Kartenvorschau: Kprim fluchtet mit dem Kartentext und behält seine Pfeiltasten", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
@@ -138,6 +329,75 @@ test("Kartenvorschau: Kprim fluchtet mit dem Kartentext und behält seine Pfeilt
   await dialog.getByTestId("card-preview-stage").focus();
   await page.keyboard.press("ArrowRight");
   await expect(dialog.getByTestId("card-preview-position")).toContainText("Karte 2 von 2");
+});
+
+test("Bildverdeckung: Übrige Masken lassen sich erst hinten aus- und wieder einblenden, dauerhafte nie", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const mount = (count: number) => page.evaluate(async ({ host, count }) => (await import(host)).mountOcclusionReview("light", count), {
+    host: `/@fs/${path.resolve("tests/e2e/support/cardPreviewHost.tsx").replaceAll("\\", "/")}`, count,
+  });
+  await mount(3);
+  const hide = page.getByRole("button", { name: "Übrige Masken ausblenden", exact: true });
+  const show = page.getByRole("button", { name: "Übrige Masken einblenden", exact: true });
+  const either = page.getByRole("button", { name: /^Übrige Masken/ });
+  const answer = page.frameLocator('iframe[title="Aufgedeckte Karte"]:not([aria-hidden="true"] *)');
+  const rest = answer.locator(".mask-rest");
+  const permanent = answer.locator(".mask-muted:not(.mask-rest)");
+  const covered = async (visible: boolean) => {
+    await expect(rest).toHaveCount(2);
+    for (const mask of await rest.all()) await expect(mask).toHaveCSS("visibility", visible ? "visible" : "hidden");
+    await expect(permanent).toHaveCount(1);
+    await expect(permanent).toHaveCSS("visibility", "visible");
+    await expect(answer.locator(".mask-outline")).toHaveCSS("visibility", "visible");
+    await expect(answer.locator(".mask-label")).toHaveCSS("visibility", "visible");
+  };
+
+  for (const title of ["Erstes Bild", "Zweites Bild"]) {
+    const question = page.frameLocator('iframe[title="Frage"]');
+    await expect(question.locator("body")).toContainText(title);
+    await expect(question.locator(".mask-muted")).toHaveCount(3);
+    await expect(question.locator(".mask-rest")).toHaveCount(0);
+    await expect(either).toHaveCount(0);
+    await page.keyboard.press("Space");
+    // The card before left its masks off: this one starts with all of them.
+    await covered(true);
+    const height = await page.locator('iframe[title="Aufgedeckte Karte"]').evaluate((frame) => frame.clientHeight);
+    const [frame, button] = await Promise.all([page.locator('iframe[title="Aufgedeckte Karte"]').boundingBox(), hide.boundingBox()]);
+    expect(button!.y).toBeGreaterThanOrEqual(frame!.y + frame!.height);
+    await hide.focus();
+    await page.keyboard.press("Space");
+    await expect(show).toBeFocused();
+    await covered(false);
+    await page.keyboard.press("Enter");
+    await expect(hide).toBeFocused();
+    await covered(true);
+    await hide.click();
+    await covered(false);
+    expect(await page.locator('iframe[title="Aufgedeckte Karte"]').evaluate((frame) => frame.clientHeight)).toBe(height);
+    // A new theme draws the card anew, which must not cover it by itself.
+    await page.evaluate(() => { document.documentElement.dataset.coreTheme = document.documentElement.dataset.coreTheme === "dark" ? "light" : "dark"; });
+    await covered(false);
+    await page.keyboard.press("3");
+  }
+  await expect(page.frameLocator('iframe[title="Frage"]').locator("body")).toContainText("Drittes Bild");
+  await page.keyboard.press("Space");
+  await expect(permanent).toHaveCount(1);
+  await expect(either).toHaveCount(0);
+
+  // The only card comes back at once and keeps its place on screen, but not what was shown.
+  await page.goto("/");
+  await mount(1);
+  await expect(page.frameLocator('iframe[title="Frage"]').locator(".mask-target")).toHaveCount(1);
+  await page.keyboard.press("Space");
+  await hide.click();
+  await covered(false);
+  await page.keyboard.press("1");
+  await expect(either).toHaveCount(0);
+  await expect(page.frameLocator('iframe[title="Frage"]').locator(".mask-target")).toHaveCount(1);
+  await page.keyboard.press("Space");
+  await expect(hide).toBeVisible();
+  await covered(true);
 });
 
 test("Kartenvorschau: Eine zu lange Karte ist vom Anfang der Frage bis zur letzten Option erreichbar", async ({ page }) => {

@@ -49,6 +49,18 @@ test("Kartenfarben: Eine eigene Dunkelfassung behält ihre Flächen", async ({ p
   await expect(frame.locator("#m")).toHaveCSS("background-color", "rgb(255, 248, 220)");
 });
 
+for (const theme of ["light", "dark"] as const) {
+  test(`Kartenfarben: Geräteregeln und Ankis Farbnamen folgen im ${theme === "dark" ? "dunklen" : "hellen"} Design CoRe, nicht dem Gerät`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme === "dark" ? "light" : "dark" });
+    const frame = await mount(page, theme, ".card{background:#fffdf7}.kasten{background:#e2f2ef}@media (prefers-color-scheme: dark){.card{background:#25272b}.kasten{background:#143c3c}}",
+      '<div class="kasten" id="k">{{Frage}}</div><p id="w" style="border:2px solid var(--text-color, var(--fg, #333))">Wörterbuch</p>');
+    await expect(frame.locator("#k")).toHaveCSS("background-color", theme === "dark" ? "rgb(20, 60, 60)" : "rgb(226, 242, 239)");
+    await expect(frame.locator("body")).toHaveCSS("background-color", theme === "dark" ? "rgb(37, 39, 43)" : "rgb(255, 253, 247)");
+    await expect(frame.locator("#w")).toHaveCSS("border-top-color", theme === "dark" ? "rgb(252, 252, 252)" : "rgb(2, 2, 2)");
+    await expect.poll(() => contrast(frame, "#k")).toBeGreaterThanOrEqual(4.49);
+  });
+}
+
 for (const scripted of [false, true]) {
   test(`Kartenfarben: ${scripted ? "Von einem Script" : "In der Vorlage"} versteckter Text bleibt im Dunkeln versteckt und erscheint wie vorgesehen unter dem Zeiger`, async ({ page }) => {
     const hidden = '<span class="geheim" id="g">Das Herz</span>';

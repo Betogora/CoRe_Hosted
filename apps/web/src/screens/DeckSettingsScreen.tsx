@@ -1,6 +1,6 @@
 import * as Popover from "@radix-ui/react-popover";
 import React from "react";
-import { CoreVariantHint } from "../ui/InfoHint.tsx";
+import { CoreVariantHint, InfoHint } from "../ui/InfoHint.tsx";
 import { CalendarRange, Download, FolderPlus, Layers, RefreshCw, Settings, Sparkles, Trash2 } from "lucide-react";
 import type { DeckSettingsSection } from "../appNavigation.ts";
 import type { SettingsDraftGuard, SettingsSaveOutcome } from "../appScreenProps.ts";
@@ -12,6 +12,7 @@ import { useAiQuotaNotice } from "../ui/AiQuotaNotice.tsx";
 import { ColorPicker } from "../ui/ColorPicker.tsx";
 import { DeckAppearanceIcon, deckIconOptions, getDeckAppearance, getDeckIcon } from "../ui/deckAppearance.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
+import { CoreSwitch } from "../ui/formControls.tsx";
 import { LearningSettingsPanel } from "../ui/LearningSettingsPanel.tsx";
 import { ActionDialog, CoreModeControl, CoreTag, EmptyState } from "../ui/coreUi.tsx";
 import { DeckDeleteDialog } from "../ui/DeckOptionsMenu.tsx";
@@ -388,6 +389,22 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
       ) : (
         <LearningSettingsPanel key={deck.id} section={area === "tagesrunde" ? "daily" : "scheduler"} draft={draft.learning} profiles={learningProfiles} defaultProfileName={deck.name} onProfilesChange={onSaveLearningProfiles} onDraftChange={changeLearningDraft} onApplyProfile={applyLearningProfile} />
       )}
+      {area === "tagesrunde" ? (
+        <section className="core-settings-group" aria-labelledby="deck-sound-heading">
+          <div className="core-settings-row-heading">
+            <h3 id="deck-sound-heading" className="core-heading-3 text-core-text">Ton</h3>
+            <InfoHint label="Ton">Gilt, wenn du diesen Stapel lernst, auch für seine Unterstapel. Lernprofile ändern den Wert nicht.</InfoHint>
+          </div>
+          <div className="core-settings-list">
+            <label className="core-settings-row cursor-pointer" data-layout="inline">
+              <span className="core-settings-row-title">Töne automatisch abspielen</span>
+              <span className="core-settings-row-control">
+                <CoreSwitch checked={draft.autoplaySounds} data-testid="deck-settings-autoplay-sounds" onCheckedChange={(autoplaySounds) => changeDraft((current) => ({ ...current, autoplaySounds }))} />
+              </span>
+            </label>
+          </div>
+        </section>
+      ) : null}
     </div>
 
       <DeckDeleteDialog open={deleteDialogOpen} deckName={deck.name} descendantCount={deckRow?.descendantCount ?? 0} totalCards={deckRow?.summary.totalCards ?? 0} deleting={deleting} onCancel={() => setDeleteDialogOpen(false)} onConfirm={() => void confirmDelete()} />
