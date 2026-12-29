@@ -249,9 +249,13 @@ export function createCreationWorkflow({
       reportProgress(0);
       if (!preview) throw new Error("Anki-Vorschau fehlt. Wähle die Datei erneut.");
       const mediaSha1s: string[] = [];
-      // The notes fill 10–80 %; media and the cloud follow as their own tasks.
-      const { cardCount } = preview.commitGraph;
+      const { cardCount, mediaCount } = preview.commitGraph;
+      // Cards and media are stored side by side; many media take far longer.
+      const cardShare = mediaCount ? 30 : 85;
       let committedCards = 0;
+      const reportStored = () => reportProgress(10
+        + Math.min(1, cardCount > 0 ? committedCards / cardCount : 1) * cardShare
+        + (mediaCount ? mediaSha1s.length / mediaCount * (85 - cardShare) : 0));
       reportProgress(10);
       const persistence = await commitImport(preview.commitGraph, {
         source: { fileName: preview.fileName, fileSize: preview.fileSize },
@@ -260,13 +264,14 @@ export function createCreationWorkflow({
           const cached = await mediaStore.cacheMedia(files);
           if (cached.count !== files.length) throw new Error(cached.errors[0] || "Ein Bild oder Ton konnte nicht gespeichert werden. Füge die Datei noch einmal ein.");
           mediaSha1s.push(...files.map(({ sha1 }) => sha1));
+          reportStored();
         },
         onCommittedCards(count) {
           committedCards += count;
-          reportProgress(10 + Math.min(1, cardCount > 0 ? committedCards / cardCount : 1) * 70);
+          reportStored();
         },
       });
-      reportProgress(80);
+      reportProgress(95);
       const mediaTask: MediaSyncTask | null = mediaSha1s.length
         ? mediaStore.syncQueuedMedia({ sha1s: mediaSha1s, waitUntilReady: persistence.cloudTask.ready })
         : null;

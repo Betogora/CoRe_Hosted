@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import * as v from "valibot";
+import { getWebsiteOrigin } from "#core/host.ts";
 import type { Database } from "./database.types.ts";
 
 const errorSchema = v.looseObject({ error: v.looseObject({ code: v.string(), message: v.string() }) });
@@ -24,7 +25,7 @@ export async function postAiRoute(endpoint: string, body: unknown, supabase: Sup
   let response: Response;
   let result: unknown;
   try {
-    response = await fetchImpl(endpoint, {
+    response = await fetchImpl(`${getWebsiteOrigin() ?? ""}${endpoint}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
       body: JSON.stringify(body),

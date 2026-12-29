@@ -28,6 +28,19 @@ test("AI routes accept only their own origin and a bearer session", () => {
   assert.throws(() => parseBearerToken({ headers: {} }), { statusCode: 401, code: "unauthorized" });
 });
 
+test("the installed app may ask from its own origin, a foreign page may not", async () => {
+  const handler = createCardHelpHandler({ env: {}, authenticate: async () => { throw new HttpError(401, "unauthorized", "Sitzung abgelaufen."); }, log: () => {} });
+  const answer = async (method: string, origin: string) => {
+    const headers = new Map<string, string>();
+    const res = Object.assign(new EventEmitter(), { statusCode: 0, writableEnded: true, setHeader: (name: string, value: string) => headers.set(name, value), end() {} });
+    await handler({ method, once() {}, headers: { host: "core.example", origin, authorization: "Bearer session-token" }, body: {} }, res);
+    return [res.statusCode, headers.get("Access-Control-Allow-Origin"), headers.get("Access-Control-Allow-Headers")];
+  };
+  assert.deepEqual(await answer("OPTIONS", "https://localhost"), [204, "https://localhost", "authorization, content-type"]);
+  assert.deepEqual(await answer("POST", "https://localhost"), [401, "https://localhost", undefined]);
+  assert.deepEqual(await answer("OPTIONS", "https://evil.example"), [405, undefined, undefined]);
+});
+
 test("JSON reader limits UTF-8 bytes, rejects invalid JSON and keeps umlauts across chunk boundaries", async () => {
   const raw = Buffer.from('{"text":"äöü"}', "utf8");
   const stream = Object.assign(Readable.from([raw.subarray(0, 10), raw.subarray(10)]), { headers: {} });

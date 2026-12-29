@@ -91,6 +91,13 @@ const IMPORT_RULES: readonly ImportRule[] = [
     typeImportsAllowed: true,
     remedy: "Gemeinsames nach packages/core verschieben; erlaubt ist nur `import type`",
   },
+  {
+    id: "10 Capacitor nur in nativeApp.ts",
+    appliesTo: (file) => file !== "apps/web/src/nativeApp.ts",
+    forbids: (target) => target.startsWith("@capacitor/"),
+    typeImportsAllowed: false,
+    remedy: "Unterschiede zwischen Website und App über apps/web/src/platform.ts lösen",
+  },
 ];
 
 /** Bekannte Verstöße; die Liste darf nur schrumpfen. */
@@ -98,7 +105,7 @@ const IMPORT_EXCEPTIONS: readonly ImportException[] = [];
 
 /** Obergrenzen, die nur sinken dürfen: Istwert darüber oder darunter bricht ab. */
 const MODULE_LIMITS: readonly ModuleLimit[] = [
-  { file: "apps/web/src/App.tsx", measure: "Zeilen", max: 389 },
+  { file: "apps/web/src/App.tsx", measure: "Zeilen", max: 377 },
   { file: "apps/web/src/appScreenProps.ts", measure: "Zeilen", max: 119 },
   { file: "apps/web/src/screens/cardList/CardLibrary.tsx", measure: "Zeilen", max: 539 },
   { file: "packages/data/src/cloudRepository.ts", measure: "Zeilen", max: 244 },

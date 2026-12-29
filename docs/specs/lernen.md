@@ -76,6 +76,25 @@ Fällig | ausgewählte Wiederholungen
 - Halten nur die Limits Karten zurück, sagt CoRe das und nennt, wie viele fällige und neue Karten warten.
 - Ist das Tagesziel erreicht, lassen sich für einen Stapel zusätzliche neue Karten nur für den aktuellen Lerntag freigeben. Wiederholungen rücken dadurch nicht vor; ein geändertes Limit hebt die Freigabe auf.
 
+### Lernerinnerungen
+
+- Nur die installierte App erinnert, auf Wunsch einmal am Tag zu einer gewählten Uhrzeit. Das Gerät plant die Benachrichtigung selbst; kein Server ist beteiligt, und jedes Gerät hat seine eigene Einstellung.
+- Die Erinnerung nennt, wie viele Karten beim Verlassen der App noch offen waren. Ist die Tagesrunde geschafft, entfällt sie für diesen Lerntag; für die Tage danach nennt sie keine Zahl.
+- Geplant wird für sieben Tage ab der letzten Nutzung; wer länger wegbleibt, wird nicht weiter erinnert. Solange die App offen ist, erscheint keine Erinnerung. Android darf sie bis zu einer Stunde später zeigen, um Strom zu sparen.
+
+### Anzeigen außerhalb der App
+
+Die installierte App zeigt den Lernstand auch, während sie im Hintergrund ist. Alle Anzeigen entstehen auf dem Gerät aus dem Stand beim Verlassen; was auf anderen Geräten gelernt wird, kennen sie erst nach dem nächsten Öffnen. Mit dem Abmelden und beim Kontowechsel verschwinden sie.
+
+- **Widgets** im Aussehen von CoRe, hell und dunkel wie in der App gewählt, je nach Gerät auch auf dem Sperrbildschirm: `Heute` nennt das Tagesziel mit denselben Zahlen und Worten wie die App, `Angepinnte Stapel` zeigt deren Zähler, `Nächste Prüfung` die Tage bis zum Termin und die Karten für heute, `Lernserie` den Streak und die Woche. Mit dem Ende des Lerntags verlieren sie die Zahlen des Tages, statt veraltete zu zeigen. Karteninhalte zeigt keines.
+- **Laufendes Lernen:** Wer eine Lernsitzung mit offenen Karten oder einen laufenden Lerntimer verlässt, sieht eine Benachrichtigung mit Stapel, offenen Karten und Restzeit. Sie endet beim Öffnen der App, mit dem Lerntimer oder nach einer Stunde. Läuft der Lerntimer im Hintergrund ab, meldet das Gerät das, sofern die Benachrichtigung noch da ist. Der Lerntimer lässt sich dort anhalten, fortsetzen und zurücksetzen; die App übernimmt das.
+- **Lernerinnerung:** `Jetzt lernen` öffnet die Lernsitzung, `In 1 Stunde erinnern` verschiebt sie, ohne die App zu öffnen.
+- **App-Symbol gedrückt halten:** `Lernen`, `Neue Karte` und die ersten beiden angepinnten Stapel.
+- **„Nicht stören“:** Auf Wunsch bleibt das Gerät still, solange der Lerntimer läuft. CoRe fragt einmal, beim zweiten Lerntimer; ein selbst eingeschaltetes „Nicht stören“ bleibt an.
+- **Zahl am App-Symbol:** offene Karten des Lerntags, nur auf Geräten, deren Startbildschirm eine Zahl von der App annimmt.
+- Ein Tippen führt zu dem, was angezeigt wird: die Prüfung in ihre Einheit, die Lernserie in die Statistik, alles andere direkt in die Lernsitzung: in die noch offene, sonst in den gemeinten oder den ersten Stapel mit offenen Karten; ist nichts offen, nach `Heute`. Ein offener Entwurf ist dabei geschützt wie bei jedem Wechsel des Bereichs.
+- Laufendes Lernen und die Zahl am App-Symbol sind anfangs an und je Gerät abschaltbar. Benachrichtigungen erscheinen erst, wenn sie erlaubt sind; gefragt wird beim Einschalten und einmal beim ersten Lerntimer, nie beim Start. Sind sie verboten, erinnert eine durchgestrichene Glocke neben dem laufenden Lerntimer daran.
+
 ### Begraben und Zurückstellen
 
 - Wie in Anki lässt sich je Stapel einstellen, ob neue, fällige und tagesübergreifende Lernkarten warten, wenn heute schon eine Geschwisterkarte desselben Inhalts dran war. Standard ist aus.
@@ -99,6 +118,7 @@ Fällig | ausgewählte Wiederholungen
 - Der Schalter hat keinen Einfluss auf Videos, Sprachausgabe oder Ton, den eine Originalvorlage ohne Bedienelemente selbst startet. In Vorschau und Editor starten CoRe-Tonspieler nur von Hand.
 - Kein eigener Sitzungsstand: Nach Reload, Verlassen und Sync folgt der Fortschritt aus gespeicherten Bewertungen und Lernständen.
 - Das Ende nennt die Zahl beantworteter Karten und führt zum Ausgangspunkt zurück. Ein Reload erhält Sitzung und Rückweg; fremde Rücksprungziele werden nicht angenommen.
+- In der installierten App bleibt der Bildschirm während der Sitzung an, bis sie fünf Minuten lang niemand berührt.
 - Fehlt ein Stapel oder eine Karte, folgt eine verständliche nächste Aktion; nie öffnet sich stillschweigend eine andere.
 - In der Sitzung wirken sofort Flagge, Markierung, Reihenfolge und Timer, Aussetzen nach Rückfrage. Editor und Stapeleinstellungen öffnen sich über der Sitzung und führen zur selben Karte zurück; gespeicherte Einstellungen gelten sofort.
 - Aussetzen pausiert die Karte samt Varianten, ohne ihren Lernstand zu ändern; sie fehlt dann in Runde, Tageszahlen und Fortschritt. Nach dem Reaktivieren ist ein vergangener Termin sofort wieder relevant.

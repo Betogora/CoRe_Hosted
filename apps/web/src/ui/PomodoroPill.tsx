@@ -95,6 +95,7 @@ export function PomodoroPill({ timer, onPauseChange }: PomodoroPillProps) {
     >
       <span className="core-study-timer-pill-icon" aria-hidden="true">{paused ? <Play size={14} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}</span>
       <span className="core-study-timer-pill-time">{minutes}:{seconds}</span>
+      <span className="core-study-timer-pill-minutes">{snapshot.remainingMinutes} Min.</span>
     </button>
   );
 }

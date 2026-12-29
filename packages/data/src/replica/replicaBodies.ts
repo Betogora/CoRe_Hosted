@@ -30,6 +30,23 @@ export async function missingCardBodyIds(session: SqlSession, cardIds: readonly 
   return ids.filter((id) => !current.has(id));
 }
 
+/** Every card this device cannot show without the cloud, the next due ones first. */
+export async function listCardIdsWithoutBody(session: SqlSession): Promise<string[]> {
+  // The condition is NULL, not false, where the revisions are unknown.
+  return (await session.all(`SELECT c.id ${WITH_NOTE} WHERE (${BODY_IS_CURRENT}) IS NOT 1 ORDER BY c.due, c.id`)).map(([id]) => id as string);
+}
+
+/** Cards that may come up by then: all in learning or review, and of the new ones the given number per deck. */
+export async function listUpcomingCardIds(session: SqlSession, newCards: ReadonlyArray<readonly [deckId: string, count: number]>, until: string): Promise<string[]> {
+  const ids: string[] = [];
+  for (const [deckId, count] of newCards) {
+    const known = await session.all("SELECT id FROM cards WHERE deck_id = ? AND reviewable = 1 AND due <= ? AND state <> 'new' ORDER BY due, id", [deckId, until]);
+    const fresh = await session.all("SELECT id FROM cards WHERE deck_id = ? AND reviewable = 1 AND due <= ? AND state = 'new' ORDER BY due, id LIMIT ?", [deckId, until, count]);
+    ids.push(...[...known, ...fresh].map(([id]) => id as string));
+  }
+  return ids;
+}
+
 /** Contents with all their cards in the given order; null where a card has no body here. */
 export async function readNoteGraphs(session: SqlSession, noteIds: readonly string[]): Promise<Array<NoteGraph | null>> {
   const notes = await readNotes(session, noteIds);

@@ -6,9 +6,10 @@ import type { ErratumModeProps } from "./erratum/ErratumMode.tsx";
 import { isErratumShortcut } from "./erratum/erratumShortcut.ts";
 export { FeedbackEntryContext } from "./ui/feedbackEntry.ts";
 import type { SettingsDialogProps } from "./screens/SettingsDialog.tsx";
+import { platform } from "./platform.ts";
 import { useToast } from "./ui/feedbackUi.tsx";
 
-type AppFeatureId = "card-settings" | "creation" | "dashboard" | "deck-settings" | "decks" | "erratum" | "exams" | "help" | "import-drop" | "learn" | "settings" | "settings-dialog" | "simulator" | "statistics" | "study" | "variants";
+type AppFeatureId = "card-settings" | "creation" | "dashboard" | "deck-settings" | "decks" | "erratum" | "exams" | "help" | "import-drop" | "learn" | "outside-app" | "settings" | "settings-dialog" | "simulator" | "statistics" | "study" | "variants";
 
 // `chunk` is the build's chunk name of the screen module or of its wiring, which loads the screen with it; the build
 // lists its files under that name.
@@ -24,6 +25,7 @@ const featureLoaders = {
   "import-drop": { chunk: "ImportDropWiring", load: () => import("./screens/ImportDropWiring.tsx").then(({ ImportDropWiring }) => ({ default: ImportDropWiring })) },
   help: { chunk: "HelpScreenWiring", load: () => import("./screens/HelpScreenWiring.tsx").then(({ HelpScreenWiring }) => ({ default: HelpScreenWiring })) },
   learn: { chunk: "LearnScreenWiring", load: () => import("./screens/LearnScreenWiring.tsx").then(({ LearnScreenWiring }) => ({ default: LearnScreenWiring })) },
+  "outside-app": { chunk: "OutsideAppWiring", load: () => import("./screens/OutsideAppWiring.tsx").then(({ OutsideAppWiring }) => ({ default: OutsideAppWiring })) },
   settings: { chunk: "SettingsScreenWiring", load: () => import("./screens/SettingsScreenWiring.tsx").then(({ SettingsScreenWiring }) => ({ default: SettingsScreenWiring })) },
   "settings-dialog": { chunk: "SettingsDialog", load: () => import("./screens/SettingsDialog.tsx").then(({ SettingsDialog }) => ({ default: SettingsDialog })) },
   simulator: { chunk: "SimulatorScreenWiring", load: () => import("./screens/SimulatorScreenWiring.tsx").then(({ SimulatorScreenWiring }) => ({ default: SimulatorScreenWiring })) },
@@ -126,6 +128,9 @@ export const ExamPlanningScreenWiring = React.lazy(() => loadAppFeature("exams")
 export const HelpScreenWiring = React.lazy(() => loadAppFeature("help"));
 export const LearnScreenWiring = React.lazy(() => loadAppFeature("learn"));
 export const ImportDropWiring = React.lazy(() => loadAppFeature("import-drop"));
+const OutsideApp = React.lazy(() => loadAppFeature("outside-app"));
+/** Only an installed app has something to do outside of itself. */
+export const OutsideAppWiring = () => platform.outside ? <OutsideApp /> : null;
 export const GlobalCardSettingsScreenWiring = React.lazy(() => loadAppFeature("card-settings"));
 export const SimulatorScreenWiring = React.lazy(() => loadAppFeature("simulator"));
 export const SettingsDialog = React.lazy<React.ComponentType<SettingsDialogProps>>(() => loadAppFeature("settings-dialog") as Promise<{ default: React.ComponentType<SettingsDialogProps> }>);

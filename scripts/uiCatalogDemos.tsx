@@ -32,6 +32,8 @@ import { createPomodoroTimerFromSeconds, pausePomodoroTimer, resumePomodoroTimer
 import { ActionButton, CloseButton, CrossLinkButton, Disclosure, IconButton, ShowMoreButton } from "#web/ui/actionUi.tsx";
 import { ActionDialog, CardMarkButton, CoreIconSegmentedControl, CoreTag, CoreModeControl, CoreSegmentedControl, CoreSlidingTabs, CoreTriStateControl, CoreVerdictControl, EmptyState, PageHeader, SoftPanel, StatTile, type CoreTriState } from "#web/ui/coreUi.tsx";
 import { StatusMessage, useToast } from "#web/ui/feedbackUi.tsx";
+import { QuickCardWindow } from "#web/screens/QuickCardWindow.tsx";
+import { SharedImageDialog } from "#web/screens/SharedImageDialog.tsx";
 import { createAccountMediaStore, type AccountMediaStore } from "#web/mediaStore.ts";
 import { CoreSelect, DeckMultiSelect, DeckSelect } from "#web/ui/selectUi.tsx";
 import { CoreTooltip } from "#web/ui/tooltipUi.tsx";
@@ -796,7 +798,7 @@ function MindMapContentDemo() {
       setWithoutSummary(empty); setOpen(true);
     } catch { setError("Die lokale Mindmap-Demo konnte nicht geladen werden."); }
   }
-  return <Demo title="Mindmaps" wide><div className="flex flex-wrap gap-2"><ActionButton variant="secondary" onClick={() => void show()}>Mindmaps öffnen</ActionButton><ActionButton variant="secondary" onClick={() => void show(true)}>Mindmaps ohne Zusammenfassung öffnen</ActionButton></div>{error && <StatusMessage tone="error">{error}</StatusMessage>}{open && <div className="mt-6"><DeckMindMapsPanel key={String(withoutSummary)} deck={deck} userId={withoutSummary ? "catalog-mindmaps-empty" : "catalog-mindmaps"} onGenerateSummary={generateSummaryDemo} onDraftStateChange={() => undefined}/></div>}</Demo>;
+  return <Demo title="Mindmaps" wide><div className="flex flex-wrap gap-2"><ActionButton variant="secondary" onClick={() => void show()}>Mindmaps öffnen</ActionButton><ActionButton variant="secondary" onClick={() => void show(true)}>Ohne Zusammenfassung öffnen</ActionButton></div>{error && <StatusMessage tone="error">{error}</StatusMessage>}{open && <div className="mt-6"><DeckMindMapsPanel key={String(withoutSummary)} deck={deck} userId={withoutSummary ? "catalog-mindmaps-empty" : "catalog-mindmaps"} onGenerateSummary={generateSummaryDemo} onDraftStateChange={() => undefined}/></div>}</Demo>;
 }
 
 function ExamTopicOrderDemo() {
@@ -1238,6 +1240,22 @@ function CreationMenuDemo() {
   </Demo>;
 }
 
+const quickAccount = { accountId: "catalog", decks: sampleDecks, deckId: deck.id };
+
+function QuickCardDemo() {
+  const [run, setRun] = useState(0);
+  const [image, setImage] = useState<Blob | null>(null);
+  const toast = useToast();
+  const host = { text: "Lissabon ist die Hauptstadt von Portugal.", shrink: () => Promise.resolve(), openEditor: () => toast("Editor geöffnet."), close: () => setRun((current) => current + 1) };
+  return <>
+    <Demo title="QuickCardWindow · Text aus einer anderen App">
+      {/* The transform makes the frame, not the page, the window. */}
+      <div className="relative h-[30rem] overflow-hidden rounded-panel bg-core-subtle [transform:translateZ(0)]"><QuickCardWindow key={run} host={host} account={quickAccount} /></div>
+    </Demo>
+    <Demo title="SharedImageDialog · Bild aus einer anderen App"><ActionButton variant="secondary" onClick={() => void fetch(sampleMedia[imageReference]).then((response) => response.blob()).then(setImage)}>Bild teilen</ActionButton>{image ? <SharedImageDialog image={image} onUse={() => setImage(null)} onClose={() => setImage(null)} /> : null}</Demo>
+  </>;
+}
+
 function OcclusionEditorDemo() {
   const [masks, setMasks] = useState<OcclusionMask[]>([
     { id: "mask-1", ordinal: 1, shape: { kind: "rect", left: 0.2, top: 0.22, width: 0.22, height: 0.28, angle: 0 }, alwaysOccluded: false },
@@ -1275,6 +1293,7 @@ export const DEMO_GROUPS = [
   { id: "importbericht", section: "fachmuster", title: "Importbericht", description: "Hinweise zu einem Anki-Paket vor und nach der Übernahme, seine Notiztypen und übersprungene Zeilen im Textimport.", components: ["ImportNotices", "ImportNotetypes", "ImportStatus"], wide: true, render: ImportReportDemo },
   { id: "editor", section: "fachmuster", title: "Texteditor und Inhaltsbausteine", description: "Arbeitsleiste, Rich-Text-Toolbar in voller und schmaler Fassung und Inhaltsbausteine.", components: ["EditorToolbar", "EditorToolbarContext", "RichTextEditor", "NoteBlockControls"], wide: true, render: () => <><EditorToolbarDemo /><ContentDemo section="editor" /><NoteBlocksDemo /></> },
   { id: "bildverdeckung-editor", section: "fachmuster", title: "Bildverdeckungs-Editor", description: "Masken zeichnen, gruppieren und den Verdeckungsmodus wählen.", components: ["OcclusionEditor"], wide: true, render: OcclusionEditorDemo },
+  { id: "andere-apps", section: "fachmuster", title: "Karten aus anderen Apps", description: "Schnellfenster für markierten Text und Auswahl für ein geteiltes Bild, nur in der installierten App.", components: ["QuickCardWindow", "SharedImageDialog"], render: QuickCardDemo },
   { id: "media", section: "fachmuster", title: "PDF-Vorschau", description: "PDF-Vorschau mit Textauswahl und Suche.", components: ["PdfDocumentViewer", "SourceFileName"], wide: true, render: () => <ContentDemo section="media" /> },
   { id: "icon-rollen", section: "icons", title: "Häufige Icon-Rollen", description: "Wiederkehrende Aktionen und ihre Lucide-Icons.", components: [], render: IconRolesDemo },
   { id: "brain-mascots", section: "icons", title: "Gehirn-Maskottchen und Motivation", description: "SVG-Maskottchen mit interaktiven Augen und täglicher Lernimpuls.", components: ["BrainMascot", "DailyMotivationWidget"], wide: true, render: () => <><Demo title="BrainMascot"><BrainMascot id="pastell-lernen" interactive /></Demo><Demo title="DailyMotivationWidget · „Dein Impuls“ als Plakat in Kachelhöhe"><div style={{ height: "29rem", maxWidth: "26rem" }}><DailyMotivationWidget now="2026-10-29T12:00:00Z" timeZone="Europe/Berlin" dayStartHour={3} /></div></Demo></> },

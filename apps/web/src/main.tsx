@@ -5,8 +5,9 @@ import { markAppStarted, markServiceWorkerContext } from "#data/appPerformance.t
 import { installReactParity } from "./preactReactParity.ts";
 import { initializeCoreTheme } from "./coreTheme.ts";
 import { installFocusRing } from "./ui/focusRing.ts";
+import { QUICK_CARD_PATH } from "./quickCards.ts";
 import { registerAppModuleLoadErrors, registerCoreServiceWorker } from "./pwa.ts";
-import { StartGate } from "./StartGate.tsx";
+import { openStoredAccount, StartGate } from "./StartGate.tsx";
 import "./login.css";
 
 markAppStarted();
@@ -31,10 +32,27 @@ function ApplicationRoot() {
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("CoRe-Rootelement fehlt.");
 
-createRoot(rootElement).render(
-  <AppErrorBoundary>
-    <ApplicationRoot />
-  </AppErrorBoundary>,
-);
+const root = createRoot(rootElement);
+function start() {
+  openStoredAccount();
+  root.render(
+    <AppErrorBoundary>
+      <ApplicationRoot />
+    </AppErrorBoundary>,
+  );
+}
 
-if (import.meta.env.PROD) void registerCoreServiceWorker();
+if (import.meta.env.MODE === "app") {
+  void import("./nativeApp.ts").then(async ({ openQuickCardHost, startNativeApp }) => {
+    if (window.location.pathname === QUICK_CARD_PATH) {
+      const [host, { startQuickCard }] = await Promise.all([openQuickCardHost(), import("./quickCardApp.tsx")]);
+      startQuickCard(root, host);
+    } else {
+      await startNativeApp();
+      start();
+    }
+  });
+} else {
+  start();
+  if (import.meta.env.PROD) void registerCoreServiceWorker();
+}

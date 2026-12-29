@@ -1,10 +1,10 @@
 import React from "react";
 import { ExamCalendarFilters } from "./ExamCalendarFilters.tsx";
-import { ChevronLeft, ChevronRight, Flag } from "lucide-react";
+import { ExamCalendarHead } from "./ExamCalendarHead.tsx";
+import { Flag } from "lucide-react";
 import type { ExamPlan } from "#core/coreTypes.ts";
 import type { ExamPortfolioForecast } from "#core/examPlanning.ts";
 import { createExamMonthDays, getExamCalendarWork, shiftExamMonth } from "#core/examCalendarModel.ts";
-import { ActionButton, IconButton } from "../ui/actionUi.tsx";
 import { examTextColor, formatExamCount, formatExamDate } from "./examPlanningUi.ts";
 
 const MONTH_LABEL = new Intl.DateTimeFormat("de-DE", { month: "short", timeZone: "UTC" });
@@ -22,16 +22,14 @@ export function ExamMonthCalendar({ exams, shown, onToggleExam, forecast, today,
   const visibleEntries = days.length === 42 ? 1 : 2;
 
   return <section className="grid min-w-0 gap-4" data-testid="exam-month-calendar">
-    <div className="exam-calendar-head flex min-w-0 flex-wrap items-center gap-2">
-      <h3 className="mr-3 exam-poster-eyebrow" aria-live="polite">{new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T12:00:00Z`))}</h3>
-      <div className="mr-auto">{viewControl}</div>
-      <ExamCalendarFilters exams={exams} shown={shown} color={color} onToggle={onToggleExam} />
-      <div className="flex shrink-0 gap-2">
-        <ActionButton variant="secondary" onClick={() => { setBrowsedMonth(null); onSelect(today, false); }}>Heute</ActionButton>
-        <IconButton label={earlierWeeksHidden ? "Frühere Wochen" : "Vorheriger Monat"} icon={ChevronLeft} onClick={() => setBrowsedMonth(earlierWeeksHidden ? month : shiftExamMonth(month, -1))} />
-        <IconButton label="Nächster Monat" icon={ChevronRight} onClick={() => setBrowsedMonth(shiftExamMonth(month, 1))} />
-      </div>
-    </div>
+    <ExamCalendarHead
+      period={new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T12:00:00Z`))}
+      viewControl={viewControl}
+      filters={<ExamCalendarFilters exams={exams} shown={shown} color={color} onToggle={onToggleExam} />}
+      onToday={() => { setBrowsedMonth(null); onSelect(today, false); }}
+      previous={{ label: earlierWeeksHidden ? "Frühere Wochen" : "Vorheriger Monat", onSelect: () => setBrowsedMonth(earlierWeeksHidden ? month : shiftExamMonth(month, -1)) }}
+      next={{ label: "Nächster Monat", onSelect: () => setBrowsedMonth(shiftExamMonth(month, 1)) }}
+    />
     <div className="min-w-0" role="region" aria-label="Monatskalender">
       <div className="grid grid-cols-7">
         {["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((name) => <div key={name} className="px-1 py-2 sm:px-2.5 core-caption font-medium text-core-muted">{name}</div>)}

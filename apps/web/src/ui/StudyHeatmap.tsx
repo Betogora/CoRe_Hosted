@@ -46,7 +46,7 @@ export function normalizeHeatmapHistoryColor(value: unknown) {
   return normalizeColor(value, HEATMAP_HISTORY_DEFAULT_COLOR);
 }
 
-function readStoredHeatmapColor() {
+export function readStoredHeatmapColor() {
   if (typeof window === "undefined") return HEATMAP_HISTORY_DEFAULT_COLOR;
   try {
     return normalizeHeatmapHistoryColor(window.localStorage.getItem(HEATMAP_HISTORY_COLOR_STORAGE_KEY));
@@ -64,7 +64,7 @@ function writeStoredHeatmapColor(color: string) {
   }
 }
 
-function createHeatmapColorStyle(color: string) {
+export function createHeatmapColorStyle(color: string) {
   return {
     "--core-heatmap-history-level-1": `color-mix(in srgb, var(--core-surface) 84%, ${color})`,
     "--core-heatmap-history-level-2": `color-mix(in srgb, var(--core-surface) 65%, ${color})`,

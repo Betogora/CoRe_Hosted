@@ -377,7 +377,7 @@ test("der Commit meldet monotonen Fortschritt und endet erst nach der Persistenz
           completedBeforePersistence ||= progress.includes(100);
         },
       });
-      assert.equal(progress.at(-1), 80);
+      assert.equal(progress.at(-1), 95);
       return persistence();
     },
   });
@@ -398,7 +398,7 @@ test("der Commit meldet monotonen Fortschritt und endet erst nach der Persistenz
   await workflow.commitApkgPreview({ ...preview, commitGraph }, { onProgress: (percent) => progress.push(percent) });
 
   assert.equal(completedBeforePersistence, false);
-  assert.deepEqual(progress, [0, 10, 57, 80, 100]);
+  assert.deepEqual(progress, [0, 10, 67, 95, 100]);
 });
 
 test("ohne Vorschau wird kein Import übernommen", async () => {

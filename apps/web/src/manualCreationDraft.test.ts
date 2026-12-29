@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ManualImageAttachment } from "./creationWorkflow.ts";
-import { clearManualDraft, restoredDraftDeck, restoreManualDraft, storeManualDraft, type ManualDraftSnapshot } from "./manualCreationDraft.ts";
+import { clearManualDraft, newManualDraft, restoredDraftDeck, restoreManualDraft, storeManualDraft, type ManualDraftSnapshot } from "./manualCreationDraft.ts";
 
 class MemoryStorage {
   private readonly values = new Map<string, string>();
@@ -96,4 +96,12 @@ test("aus einem Stapel geöffnet gewinnt dieser Stapel, sonst kehrt der Entwurf 
   assert.equal(restoredDraftDeck("deck-y", "", ["deck-x", "deck-y"]), "deck-y");
   assert.equal(restoredDraftDeck("deck-y", "", ["deck-x"]), null, "ein gelöschter Stapel wird nicht gewählt");
   assert.equal(restoredDraftDeck("", "", ["deck-x"]), null, "ein Entwurf für einen neuen Stapel bleibt bei der Standardwahl");
+});
+
+test("ein Entwurf aus einer anderen App kommt samt Bild im Editor an", () => {
+  const storage = new MemoryStorage();
+  for (const draft of [newManualDraft({ targetDeckId: "deck-1", front: `<p><img src="${SHA}"></p>` }), newManualDraft({ occlusionImage: SHA })]) {
+    storeManualDraft("konto-a", draft, [image], storage);
+    assert.deepEqual(restoreManualDraft("konto-a", storage)?.snapshot, draft);
+  }
 });

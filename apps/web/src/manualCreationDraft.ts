@@ -1,3 +1,4 @@
+import { createManualBatchSession } from "#core/creationBatch.ts";
 import type { AddableFieldRole, ManualContentKind, OcclusionMode } from "#core/coreModel.ts";
 import type { OcclusionMask } from "#core/coreTypes.ts";
 import type { ManualImageAttachment } from "./creationWorkflow.ts";
@@ -73,6 +74,15 @@ function withoutLostImages(html: string, available: ReadonlySet<string>) {
     const reference = String(double ?? single ?? bare ?? "").trim().toLowerCase();
     return SHA1_PATTERN.test(reference) && !available.has(reference) ? "" : tag;
   });
+}
+
+/** A draft begun outside the editor; without `targetDeckId` the editor takes its usual deck. */
+export function newManualDraft({ targetDeckId = "", front = "", back = "", occlusionImage }: { targetDeckId?: string; front?: string; back?: string; occlusionImage?: string }): ManualDraftSnapshot {
+  const { currentDraft, pinnedFields } = createManualBatchSession();
+  return {
+    targetDeckId, useNewDeck: false, deckName: "Manueller Kartenstapel", draft: { ...currentDraft, front, back }, pinnedFields, additionalFields: [], typeIn: false,
+    occlusion: occlusionImage ? { image: occlusionImage, mode: "hide-all-guess-one", masks: [] } : null,
+  };
 }
 
 /** `false` when the tab could not keep the draft, so leaving would lose it. */

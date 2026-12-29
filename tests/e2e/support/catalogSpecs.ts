@@ -7,7 +7,7 @@ export const CATALOG_SHARDS = [
   ["dashboard-widgets", "note-presentation"],
   ["mindmaps", "exam-topic-order", "quiz", "sync-conflicts"],
   ["card-scripts", "card-colors", "ai-source-creation"],
-  ["learning-summaries", "exam-contact-planning", "deck-ui-restoration"],
+  ["learning-summaries", "exam-contact-planning", "deck-ui-restoration", "narrow-views"],
 ];
 
 /** Browser specs that run against the generated catalog or fully intercepted app flows, never against Supabase. */

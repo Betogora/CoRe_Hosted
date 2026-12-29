@@ -100,7 +100,7 @@ export function useStudyStart({ workspace, session, navigation, clock }: StudySt
     await runStart(deck.id, state?.decks.find((candidate) => candidate.id === deck.id)?.name ?? "", async (active) => {
       startFieldTiming("core:study_start");
       setStudyPreparationFailure(null);
-      const outcome = await preparation?.prepareStart(deck.id, now);
+      const outcome = await preparation?.prepareStart(deck.id, clock.getLearningNow());
       if (!active()) return;
       if (outcome?.status !== "ready") cancelFieldTiming("card-frame");
       if (outcome?.status === "failed") setStudyPreparationFailure(outcome.failure);

@@ -263,6 +263,10 @@ export interface WorkspaceRepository {
   writeSyncMetadata: (key: string, value: unknown) => Promise<void>;
 
   missingCardBodyIds: (cardIds: string[]) => Promise<string[]>;
+  /** Every card this device cannot show without the cloud, the next due ones first. */
+  listCardIdsWithoutBody: () => Promise<string[]>;
+  /** Cards that may come up by then: all in learning or review, and of the new ones the given number per deck. */
+  listUpcomingCardIds: (newCards: Array<[deckId: string, count: number]>, until: string) => Promise<string[]>;
   markCardBodiesResident: (cardIds: string[], state: ResidentState) => Promise<void>;
   touchCardBodies: (cardIds: string[], protectedUntil?: string | null) => Promise<void>;
   evictCachedCardBodies: (bytesToFree: number, protectedCardIds?: string[]) => Promise<{ freedBytes: number; evictedCount: number }>;

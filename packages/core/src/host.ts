@@ -7,7 +7,7 @@ interface HostEvents {
 interface Host extends HostEvents {
   document?: HostEvents & {
     visibilityState?: string;
-    createElement?: (tag: string) => { innerHTML: string; textContent: string | null };
+    createElement?: (tag: "template") => { innerHTML: string; content: { textContent: string | null } };
   };
   location?: { origin?: string; href?: string; search?: string; hash?: string };
   history?: { state: unknown; replaceState: (state: unknown, title: string, url: string) => void };
@@ -27,4 +27,16 @@ export const host = globalThis as unknown as Host;
 /** False only while the platform reports no connection; without such a signal every request is tried. */
 export function isOnline(): boolean {
   return host.navigator?.onLine !== false;
+}
+
+let websiteOrigin: string | undefined;
+
+/** The installed app names the website here before it starts; its own pages have another origin. */
+export function setWebsiteOrigin(origin: string) {
+  websiteOrigin = origin;
+}
+
+/** Where the server functions answer and links in mails lead; undefined without a browser. */
+export function getWebsiteOrigin(): string | undefined {
+  return websiteOrigin ?? host.location?.origin;
 }

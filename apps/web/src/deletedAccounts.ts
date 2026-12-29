@@ -1,6 +1,7 @@
 import { cloudAccountExists } from "#data/accountDeletion.ts";
 import { deleteAccountMedia } from "./mediaStore.ts";
 import { terminateReplicaWorkers } from "./replicaStart.ts";
+import { platform } from "./platform.ts";
 import { storedAccountId } from "./startSession.ts";
 import { getSupabaseBrowserClient } from "./supabaseClient.ts";
 
@@ -40,7 +41,7 @@ export async function removeDeletedAccounts() {
   for await (const name of (files as unknown as { keys(): AsyncIterable<string> }).keys()) fileNames.push(name);
   for (const userId of fileNames.flatMap((name) => REPLICA_FILE.exec(name)?.[1] ?? [])) {
     if (await cloudAccountExists(client, userId)) continue;
-    if (storedAccountId(window.location, () => localStorage) === userId) await client.auth.signOut({ scope: "local" });
+    if (storedAccountId(window.location, platform.sessionStore) === userId) await client.auth.signOut({ scope: "local" });
     terminateReplicaWorkers(userId);
     for (let attempt = 1; ; attempt += 1) {
       try {

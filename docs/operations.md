@@ -28,6 +28,24 @@ können entfernte Chunknamen anfordern. Diagnose: Der betroffene
 einen Fehlerstatus statt der HTML-Startseite. Der Service Worker speichert HTML
 nie als JavaScript; IndexedDB oder Kontodaten müssen dafür nicht gelöscht werden.
 
+### Android-App
+
+Voraussetzungen: Android Studio 2026.1.4 oder neuer, JDK 21 (`JAVA_HOME`) und `ANDROID_HOME`.
+
+```powershell
+npm run app:sync
+cd apps/mobile/android
+./gradlew.bat assembleDebug
+```
+
+`app:sync` baut die Seiten und kopiert sie in das Android-Projekt; das Ergebnis
+liegt unter `app/build/outputs/apk/debug/app-debug.apk`. `VITE_SUPABASE_URL` und
+`VITE_SUPABASE_PUBLISHABLE_KEY` bestimmen die Datenbank, `VITE_WEBSITE_ORIGIN`
+die Website für KI-Routen und E-Mail-Links (sonst Production). Nur der
+Debug-Build spricht HTTP. Für das lokale Supabase im Emulator den Port
+durchreichen: `adb reverse tcp:54321 tcp:54321` mit
+`VITE_SUPABASE_URL=http://127.0.0.1:54321`.
+
 ## 2. Umgebungen und Secrets
 
 Kanonische Production-URL: `https://core-hosted.vercel.app`.

@@ -7,6 +7,7 @@ import type { Deck, EasyDayLevel, EasyDays, GlobalSchedulerPreferences, Learning
 import { normalizeDayStartHour } from "#core/learningDay.ts";
 import { formatSimulationDuration } from "#core/simulationClock.ts";
 import { createDeckLearningSettingsDraft, createGlobalCardSettingsDraft, type GlobalCardSettingsDraft } from "#core/settingsDraft.ts";
+import { platform } from "../platform.ts";
 import { CrossLinkButton } from "../ui/actionUi.tsx";
 import { CoreTag } from "../ui/coreUi.tsx";
 import { FlagIcon, flagName } from "../ui/flagUi.tsx";
@@ -20,6 +21,7 @@ import { PomodoroTimerControl } from "../ui/pomodoroTimerUi.tsx";
 import { DeckSelect } from "../ui/selectUi.tsx";
 import type { LearningSettingsSection } from "../appNavigation.ts";
 import type { PomodoroTimer } from "../pomodoroTimer.ts";
+import { OutsideAppRows } from "./OutsideAppRows.tsx";
 import { NEW_DECK_DEFAULT_AREAS } from "./SettingsDialog.tsx";
 import { useSettingsDraft } from "./useSettingsDraft.ts";
 import type { GlobalLearningSettingsSaveScope } from "#data/deckCommands.ts";
@@ -146,6 +148,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
               <span className="core-settings-row-title">Profilzeitzone</span>
               <div className="core-settings-row-control"><span className="core-settings-row-value">{timeZone || "Nicht festgelegt"}</span></div>
             </div>
+            {platform.outside ? <OutsideAppRows outside={platform.outside} /> : null}
           </div>
 
           <fieldset className="core-settings-group">

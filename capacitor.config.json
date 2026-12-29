@@ -1,0 +1,6 @@
+{
+  "appId": "de.contentrepetition.core",
+  "appName": "CoRe",
+  "webDir": "apps/mobile/dist",
+  "android": { "path": "apps/mobile/android" }
+}
