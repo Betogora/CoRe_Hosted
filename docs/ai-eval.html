@@ -7914,13 +7914,13 @@ thead[data-stuck] > tr > th {
 @media (pointer: coarse) {
   .core-mobile-float :is(.core-island-lead, .core-study-timer-pill), .core-tabs-tab, .core-table-header-control { position: relative; }
 
-  :where(.core-segmented-control-option, .core-island-button, .core-mobile-float .core-island-lead, .core-mobile-float .core-study-timer-pill, .core-tabs-tab, .core-table-header-control, .core-study-ai-entry)::before {
+  :where(.core-segmented-control-option, .core-island-button, .core-mobile-float .core-island-lead, .core-mobile-float .core-study-timer-pill, .core-tabs-tab, .core-table-header-control)::before {
     content: "";
     position: absolute;
     inset: min(0px, calc((100% - 2.75rem) / 2));
   }
-  /* Half of it would lie beyond the screen edge. */
-  .core-study-ai-entry::before { inset-inline-start: -0.5rem; }
+  /* All of it on the side of the card: beyond the other lies the edge of the screen. */
+  .core-study-ai-entry::before { width: 1rem; }
 }
 
 /* On phones a stuck head sits at the screen edge; the floating row (back, timer, island) stays away until it unsticks. */
