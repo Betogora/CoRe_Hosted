@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState } from "#core/coreModel.ts";
 import { createCoreRepository } from "#core/coreRepository.ts";
 import { createViewRoute } from "../appNavigation.ts";
-import { DASHBOARD_WIDGETS } from "../dashboardWidgets.ts";
+import { defaultDashboardWidgets } from "../dashboardWidgets.ts";
 import { createExamPlan } from "#core/examPlanSettings.ts";
 import { withGlobalSchedulerPreferences } from "#core/learningProfiles.ts";
 import { DashboardScreen } from "./DashboardScreen.tsx";
@@ -23,6 +23,9 @@ const dashboardCallbacks = {
   onCreateDemo: async () => null,
   frequentDeckIds: [],
   onSetPinnedDeckIds: () => undefined,
+  onLoadStatistics: async () => { throw new Error("nicht abgefragt"); },
+  onLoadHardCards: async () => [],
+  onStudyCards: async () => undefined,
 };
 
 test("exam checklist shows at most three tasks per exam, prioritizes open tasks and only offers expansion when needed; the dashboard preview lists all open tasks", () => {
@@ -141,7 +144,7 @@ test("dashboard renders the default widget layout and keeps planner tasks inside
       onSaveExamTasks={async () => undefined}
     />,
   );
-  assert.deepEqual([...markup.matchAll(/data-dashboard-widget="([^"]+)"/g)].map((match) => match[1]), DASHBOARD_WIDGETS.map((widget) => widget.id));
+  assert.deepEqual([...markup.matchAll(/data-dashboard-widget="([^"]+)"/g)].map((match) => match[1]), defaultDashboardWidgets().map((widget) => widget.id));
   assert.match(markup, /data-dashboard-widget="todos"[\s\S]*data-testid="dashboard-exam-unit"[\s\S]*data-dashboard-widget="heatmap"/);
 });
 

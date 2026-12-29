@@ -9,7 +9,7 @@ import {
 } from "#core/aiSourceCreation.ts";
 import { ActionButton, Disclosure, IconButton } from "../ui/actionUi.tsx";
 import { useAiQuotaNotice } from "../ui/AiQuotaNotice.tsx";
-import { ActionDialog, CoreSegmentedControl, SoftPanel } from "../ui/coreUi.tsx";
+import { ActionDialog, CoreSegmentedControl } from "../ui/coreUi.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
 import { CoreCheckbox, CoreRadio, CoreSwitch } from "../ui/formControls.tsx";
 import { FileDropField } from "../ui/FileDropField.tsx";
@@ -79,7 +79,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState("");
   const online = useOnline();
-  const quotaNotice = useAiQuotaNotice("source_cards", run?.phase === "running");
+  const quotaNotice = useAiQuotaNotice("source_cards", run?.phase === "running", { page: true });
   // Cards stored by earlier attempts of this order, and the decks that existed before its first attempt.
   const adoptedCardsRef = React.useRef(0);
   const decksBeforeRef = React.useRef<Set<string> | null>(null);
@@ -246,14 +246,14 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
     <section className="core-ai-source grid w-full min-w-0 gap-6" data-testid="ai-source-creation">
       {onRequestSourceCards ? null : <StatusMessage tone="info">Karten mit KI sind noch nicht verfügbar.</StatusMessage>}
       {run?.phase === "running" ? (
-        <SoftPanel className="grid min-w-0 gap-4 p-4 sm:p-6" data-testid="ai-source-progress">
+        <section className="mx-auto grid w-full min-w-0 max-w-[60rem] gap-4" data-testid="ai-source-progress">
           <h3 ref={(element) => { focusRef.current = element; }} tabIndex={-1} className="min-w-0 scroll-mt-24 core-heading-3 text-core-text outline-none">Karten werden erstellt</h3>
           <p className="core-body text-core-text" role="status" aria-live="polite">{run.cancelling ? "Wird abgebrochen …" : progressText(run.progress)}</p>
-          <div className="h-1.5 overflow-hidden rounded-round bg-core-subtle" role="progressbar" aria-label="Fortschritt der Kartenerstellung" {...run.progress ? { "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(progressShare(run) * 100) } : {}}>
+          <div className="h-1.5 overflow-hidden rounded-round bg-core-border" role="progressbar" aria-label="Fortschritt der Kartenerstellung" {...run.progress ? { "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(progressShare(run) * 100) } : {}}>
             <div className="h-full rounded-round bg-core-action transition-[width] duration-300 ease-out" style={{ width: `${progressShare(run) * 100}%` }} aria-hidden="true" />
           </div>
           <div><ActionButton type="button" variant="secondary" icon={X} disabled={run.cancelling} onClick={() => { runRef.current?.abort(); setRun((current) => current?.phase === "running" ? { ...current, cancelling: true } : current); }}>Abbrechen</ActionButton></div>
-        </SoftPanel>
+        </section>
       ) : run?.phase === "done" ? (
         <AiSourceProposalList
           result={run.result} notices={run.notices} proposals={run.proposals} saving={saving} saveError={saveError}
@@ -268,16 +268,16 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
         {quotaNotice}
       </> : review ? (<>
         <Steps ariaLabel="Schritte der automatischen Erstellung" current={steps.length} onSelect={editStep} items={steps.map((label) => ({ label }))} />
-        <SoftPanel className="grid min-w-0 gap-6 p-4 sm:p-6" data-testid="ai-source-summary">
+        <section className="mx-auto grid w-full min-w-0 max-w-[60rem] gap-6" data-testid="ai-source-summary">
           <h3 ref={(element) => { focusRef.current = element; }} tabIndex={-1} className="min-w-0 scroll-mt-24 core-heading-3 text-core-text outline-none">Auftrag prüfen</h3>
           <p className="core-body-large text-core-text">{describeAiSourceSettings(settings)}</p>
-          <dl className="grid min-w-0 overflow-hidden rounded-panel border border-core-border">
+          <dl className="grid min-w-0 border-y border-core-border">
             {[
               ["Quelle", draft.sourceMode === "text" ? `Eingefügter Text, ${draft.sourceText.trim().length} Zeichen` : draft.file ? `${draft.file.name} (${formatBytes(draft.file.size)})` : "Keine Quelle ausgewählt"],
               ["Zielstapel", targetLabel],
               ...settingsRows,
             ].map(([label, value]) => (
-              <div key={label} className="grid min-w-0 gap-1 border-b border-core-border px-4 py-3 last:border-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
+              <div key={label} className="grid min-w-0 gap-1 border-b border-core-border py-3 last:border-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
                 <dt className="core-body text-core-muted">{label}</dt>
                 <dd className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] core-body font-medium text-core-text">{value}</dd>
               </div>
@@ -287,11 +287,11 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
           {!valid ? <StatusMessage tone="warning">{Object.values(errors).filter(Boolean).join(" ")}</StatusMessage> : null}
           {runError ? <StatusMessage tone="error" announce="assertive">{runError}</StatusMessage> : null}
           {onRequestSourceCards && !online ? <StatusMessage tone="warning">Die KI braucht Internet, um Karten zu erstellen.</StatusMessage> : null}
-          <div className="flex flex-wrap gap-3">
+          <div className="core-step-actions">
             <ActionButton type="button" variant="secondary" icon={ChevronLeft} onClick={() => editStep(step)}>Einstellungen bearbeiten</ActionButton>
             <ActionButton type="button" variant="primary" icon={Sparkles} disabled={!onRequestSourceCards || !valid || !online} onClick={() => void createCards()}>Karten erstellen</ActionButton>
           </div>
-        </SoftPanel>
+        </section>
       </>) : (
         <form className="mx-auto grid w-full min-w-0 max-w-[60rem] gap-6" noValidate onSubmit={(event) => {
           event.preventDefault();

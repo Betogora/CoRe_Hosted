@@ -32,6 +32,8 @@ test("the notice says what is missing and stays away while the plan is unknown",
   const Notice = ({ feature }: { feature: "summaries" | "source_cards" | "variants" }) => useAiQuotaNotice(feature);
   assert.equal(text(<Notice feature="summaries" />).trim(), "Deine 3 Zusammenfassungen für Dezember sind aufgebraucht. Ab 1. Januar gibt es neue. Tarif ansehen");
   assert.equal(text(<Notice feature="source_cards" />, { openPlan: null }).trim(), "Karten aus einer Quelle gibt es ab Plus. Du hast Free.");
+  const PageNotice = () => useAiQuotaNotice("source_cards", false, { page: true });
+  assert.equal(text(<PageNotice />).trim(), "Karten aus einer Quelle gibt es ab Plus. Du hast Free. Tarif ansehen");
   assert.equal(text(<Notice feature="variants" />), "");
   assert.equal(text(<Notice feature="summaries" />, { status: null }), "");
 });

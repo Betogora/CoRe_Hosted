@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { matrixThemes, matrixViewports, visualOutput } from "./support/visualMatrix.ts";
 import { switchColorScheme } from "./support/navigationMenu.ts";
 
@@ -214,9 +214,9 @@ test("Widgetoptionen erhalten Pfeile und Entfernen ohne Größenwahl; abgebroche
   await expect(page.getByRole("button", { name: /Größe ändern/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Lerntimer entfernen", exact: true }).click();
   await expect(page.locator('[data-dashboard-widget="timer"]')).toHaveCount(0);
-  await expect(page.locator(".dashboard-widget-miniature")).not.toHaveCount(6);
+  await expect(page.locator(".dashboard-widget-miniature")).not.toHaveCount(9);
   await page.getByRole("button", { name: "Weitere Widgets", exact: true }).click();
-  await expect(page.locator(".dashboard-widget-miniature")).toHaveCount(6);
+  await expect(page.locator(".dashboard-widget-miniature")).toHaveCount(9);
   await expect(page.getByRole("button", { name: "Weniger Widgets", exact: true })).toHaveAttribute("aria-expanded", "true");
   await page.screenshot({ path: info.outputPath("05b-widgetmenue-ausgeklappt.png") });
   const tile = page.getByRole("button", { name: "Lerntimer", exact: true });
@@ -230,7 +230,27 @@ test("Widgetoptionen erhalten Pfeile und Entfernen ohne Größenwahl; abgebroche
   await expect.poll(() => order(page)).toEqual(defaults);
 });
 
+/** On a phone the picker fills the screen; holding the widget at the lower edge scrolls on to the page's widgets. */
+async function dragOntoLearning(page: Page, source: Locator) {
+  const learning = page.locator('[data-dashboard-widget="learning"]');
+  const from = (await source.boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + 30); await page.mouse.down();
+  if ((await learning.boundingBox())!.y > 740) {
+    await page.mouse.move(180, 880, { steps: 12 });
+    // The page scrolls a fixed step per frame, so a busy machine needs longer and a late look overshoots.
+    const top = async () => (await learning.boundingBox())!.y;
+    await expect.poll(top, { timeout: 25_000, intervals: [50] }).toBeLessThan(600);
+    // Away from the edge the page stands still again.
+    await page.mouse.move(180, 450);
+    let before = NaN;
+    await expect.poll(async () => { const last = before; before = await top(); return before === last; }).toBe(true);
+  }
+  const to = (await learning.boundingBox())!;
+  await page.mouse.move(to.x + 30, to.y + 60, { steps: 12 });
+}
+
 for (const width of [390, 1440]) test(`Widget aus Menüband ziehen ${width}`, async ({ page }, info) => {
+  test.slow();
   await page.setViewportSize({ width, height: 900 });
   await openEditor(page);
   await page.getByRole("button", { name: "Lerntimer entfernen", exact: true }).click();
@@ -239,19 +259,13 @@ for (const width of [390, 1440]) test(`Widget aus Menüband ziehen ${width}`, as
   const source = page.getByRole("button", { name: "Lerntimer", exact: true });
   await source.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("06-menueband.png") });
-  const a = await source.boundingBox();
-  const b = await page.locator('[data-dashboard-widget="learning"]').boundingBox();
-  await page.mouse.move(a!.x + 20, a!.y + 30); await page.mouse.down();
-  await page.mouse.move(b!.x + 30, Math.min(800, b!.y + 60), { steps: 12 });
+  await dragOntoLearning(page, source);
   await expect(page.locator(".dashboard-widget-placeholder")).toBeVisible();
   await page.screenshot({ path: info.outputPath("07-hinzufuegen.png") });
   await page.keyboard.press("Escape"); await page.mouse.up();
   await expect(page.locator('[data-dashboard-widget="timer"]')).toHaveCount(0);
   await source.scrollIntoViewIfNeeded();
-  const again = await source.boundingBox();
-  const target = await page.locator('[data-dashboard-widget="learning"]').boundingBox();
-  await page.mouse.move(again!.x + 20, again!.y + 30); await page.mouse.down();
-  await page.mouse.move(target!.x + 30, Math.min(800, target!.y + 60), { steps: 12 });
+  await dragOntoLearning(page, source);
   await expect(page.locator(".dashboard-widget-placeholder")).toBeVisible();
   await page.mouse.up();
   await expect(page.locator(".dashboard-widget-placeholder")).toHaveCount(0);
@@ -545,4 +559,20 @@ test("die Lerntimer-Farbe lässt sich getrennt von der Heatmap am Widget wählen
   await expect(tile).toHaveCSS("background-color", "rgb(44, 125, 160)");
   await expect(page.locator('[data-dashboard-widget="heatmap"] [data-heatmap-history-color]')).toHaveAttribute("data-heatmap-history-color", "#ef7d00");
   expect(await page.evaluate(() => localStorage.getItem("core.studyTimer.color.v1"))).toBe("#2c7da0");
+});
+
+test("Erinnerungsquote, Lernzeit und schwierige Karten kommen nur auf Wunsch dazu und überstehen das Neuladen", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openEditor(page);
+  await expect.poll(() => order(page)).toEqual(defaults);
+  await page.getByRole("button", { name: "Weitere Widgets", exact: true }).click();
+  for (const name of ["Erinnerungsquote", "Lernzeit", "Schwierige Karten"]) await page.getByRole("group", { name: "Widgets auswählen" }).getByRole("button", { name, exact: true }).click();
+  await page.getByRole("button", { name: "Fertig", exact: true }).click();
+  await expect(page.getByTestId("dashboard-retention")).toContainText(/\d+ % von \d+ Wiederholungen gewusst/);
+  await expect(page.getByTestId("dashboard-study-time")).toContainText(/\d+ Min\. an \d von 7 Tagen gelernt/);
+  await expect(page.getByTestId("dashboard-study-time").getByRole("listitem")).toHaveCount(7);
+  await page.getByTestId("dashboard-hard-cards").getByRole("button", { name: "20 von 34 lernen", exact: true }).click();
+  await expect(page.getByText("In der Vorschau startet keine Sitzung.")).toBeVisible();
+  await page.reload();
+  await expect.poll(() => order(page)).toEqual([...defaults, "retention", "study-time", "hard-cards"]);
 });

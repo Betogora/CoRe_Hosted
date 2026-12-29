@@ -1,9 +1,11 @@
 import React, { type ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
 
 export interface CoreTab<T extends string> {
   value: T;
   label: string;
+  /** Something of this tab is being created; shown while another tab is open. */
+  creating?: boolean;
 }
 
 export interface CoreTabsProps<T extends string> {
@@ -81,7 +83,7 @@ export function CoreTabs<T extends string>({ ariaLabel, tabs, value, onValueChan
               data-label={tab.label}
               onClick={() => onValueChange(tab.value)}
             >
-              {tab.label}
+              {tab.creating && !selected ? <span className="flex items-center gap-1.5">{tab.label}<LoaderCircle className="animate-spin text-core-action motion-reduce:animate-none" size={14} aria-hidden="true" /><span className="sr-only">, wird erstellt</span></span> : tab.label}
             </button>
           );
         })}

@@ -5,7 +5,7 @@ import { createCoreDeck } from "#core/coreModel.ts";
 import { AdvancedCardSearch, suggestedSearchName } from "./AdvancedCardSearch.tsx";
 import { CardSearchBar } from "./CardSearchBar.tsx";
 import { cardSearchConflicts } from "#core/cardSearchQuery.ts";
-import { cardSearchConflictMessage, cardSearchTermLabel, createCardSearchMenu } from "./cardSearchMenu.ts";
+import { anyTagQuery, cardSearchConflictMessage, cardSearchTermLabel, createCardSearchMenu } from "./cardSearchMenu.ts";
 
 const parent = createCoreDeck({ id: "deck-bio", name: "Biologie", source: "manual" });
 const child = createCoreDeck({ id: "deck-zell", name: "Zellbiologie", source: "manual", parentDeckId: parent.id, hierarchyPath: ["Biologie", "Zellbiologie"] });
@@ -18,9 +18,8 @@ const menu = createCardSearchMenu({
 test("das Menü spiegelt Ankis Seitenleiste mit Begriffen je Zeile", () => {
   assert.deepEqual(menu.map((category) => category.label), ["Heute", "Kartenstatus", "Flaggen", "Stapel", "Tags", "Inhalt", "Bedingungen", "Gespeichert & Syntax"]);
   const items = (id: string) => menu.find((category) => category.id === id)!.items;
-  assert.deepEqual(items("stapel").map((item) => [item.label, item.term, item.depth]), [["Biologie", "did:deck-bio", 0], ["Zellbiologie", "did:deck-zell", 1]]);
-  assert.ok(items("stapel").every((item) => item.hideTerm), "Stapelzeilen zeigen keine technische ID");
-  assert.deepEqual(items("tags").map((item) => [item.label, item.term, item.depth]), [["Anatomie", "tag:Anatomie", 0], ["Kopf", "tag:Anatomie::Kopf", 1], ["Ohne Tags", "tag:none", undefined]]);
+  assert.deepEqual(items("stapel").map((item) => [item.label, item.term, item.tree?.depth, item.tree?.path]), [["Biologie", "did:deck-bio", 0, "Biologie"], ["Zellbiologie", "did:deck-zell", 1, "Biologie::Zellbiologie"]]);
+  assert.deepEqual(items("tags").map((item) => [item.label, item.term, item.tree?.depth]), [["Ohne Tags", "tag:none", undefined], ["Anatomie", "tag:Anatomie", 0], ["Kopf", "tag:Anatomie::Kopf", 1]]);
   assert.equal(items("flaggen")[4].label, "Prüfung", "eigene Flaggennamen");
   const withTypes = createCardSearchMenu({ decks: [], tags: [], flagNames: [], noteTypes: [{ id: "a", name: "CoRe Lückentext" }, { id: "b", name: "CoRe Lückentext" }] });
   assert.deepEqual(withTypes.find((category) => category.id === "inhalt")!.items.filter((item) => item.term.startsWith("note:")).map((item) => item.term), ["note:CoRe_Lückentext"], "gleichnamige Notiztypen aus zwei Importen sind eine Zeile");
@@ -150,4 +149,20 @@ test("der Hinweis nennt die widersprüchlichen Filter samt Kategorie im Menü un
   assert.doesNotMatch(bar(true), /card-search-conflict/, "das offene Menü zeigt den Hinweis selbst");
   assert.match(bar(false), /Alle zurücksetzen/);
   assert.doesNotMatch(bar(true), /Alle zurücksetzen/, "das offene Menü setzt mit seiner eigenen Aktion zurück");
+});
+
+test("Tags mit Anführungszeichen und ein Tag „none“ stehen in Menü, Chips und Gruppen unter ihrem Namen", () => {
+  const tags = ['a"b', "none", "a(b)", "a\\b", "Herz"];
+  const categories = createCardSearchMenu({ decks: [], tags: tags.map((tag) => ({ tag, noteCount: 1, importedCount: 0 })), flagNames: [] });
+  const items = categories.find((category) => category.id === "tags")!.items;
+  assert.equal(new Set(items.map((item) => item.term.toLowerCase())).size, items.length, "jede Zeile hat ihren eigenen Begriff, auch neben „Ohne Tags“");
+  for (const tag of tags) assert.deepEqual(cardSearchTermLabel(items.find((item) => item.tree?.path === tag)!.term, categories), { label: tag, category: "Tags", negated: false });
+  assert.equal(cardSearchTermLabel("tag:none", categories).label, "Ohne Tags");
+  const query = anyTagQuery(tags);
+  assert.equal(query, '(tag:a\\"b or tag:\\none or tag:"a(b)" or tag:a\\b or tag:Herz)');
+  assert.equal(cardSearchTermLabel(query, categories).label, 'a"b oder none oder a(b) oder a\\b oder Herz');
+  assert.equal(suggestedSearchName('-tag:a\\"b herz', categories), 'ohne a"b, herz');
+  const bar = renderToStaticMarkup(<CardSearchBar query={'tag:a\\"b tag:\\none lunge'} onQueryChange={() => undefined} decks={[]} categories={categories} advancedOpen={false} advancedId="menu" resultCount={1} placeholder="Suchen" />);
+  assert.match(bar, /aria-label="Filter a&quot;b entfernen"[\s\S]*aria-label="Filter none entfernen"/);
+  assert.match(bar, /value="lunge"/);
 });

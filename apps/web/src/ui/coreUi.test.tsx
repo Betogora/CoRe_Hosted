@@ -69,11 +69,10 @@ test("stat tile stands free as a definition list without frame or icon", () => {
   assert.doesNotMatch(markup, /border|rounded|shadow|<svg/);
 });
 
-test("empty state stands on a hairline surface with a free icon", () => {
+test("empty state stands centred on the page without a box", () => {
   const markup = renderToStaticMarkup(<EmptyState icon={Star} title="Noch keine Karten" body="Erstelle deine erste Karte." />);
-  assert.match(markup, /<section class="min-w-0 rounded-panel border border-core-border bg-core-surface p-7">/);
-  assert.doesNotMatch(markup, /border-dashed|rounded-round|bg-core-subtle/);
-  assert.match(markup, /<h3 class="core-heading-3 text-core-text">Noch keine Karten<\/h3>/);
+  assert.doesNotMatch(markup, /border|rounded-|bg-core-|shadow/);
+  assert.match(markup, /<h3 class="core-heading-3 text-core-text[^"]*">Noch keine Karten<\/h3>/);
 });
 
 test("action dialog exposes its accessible three-action contract", () => {

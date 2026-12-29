@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { prepareTextReplace, runCardBatch, type CardBatchDependencies } from "./cardBatchActions.ts";
 import { addCardVariant, createBasicNote, createCoreDeck } from "#core/coreModel.ts";
+import { anyTagSearch } from "#core/cardSearchQuery.ts";
 import type { Card, Note } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { openTestRepository } from "../../../tests/support/localReplica.ts";
@@ -10,9 +11,9 @@ import { openTestRepository } from "../../../tests/support/localReplica.ts";
 const CREATED_AT = "2026-11-01T00:00:00.000Z";
 const NOW = "2026-11-09T10:00:00.000Z";
 
-async function setup(count: number) {
+async function setup(count: number, tagsOf: (index: number) => string[] = () => []) {
   const graphs = Array.from({ length: count }, (_, index) => {
-    const created = createBasicNote("deck-a", `Frage ${index}`, `Antwort ${index}`, { reverse: true, createdAt: CREATED_AT });
+    const created = createBasicNote("deck-a", `Frage ${index}`, `Antwort ${index}`, { reverse: true, createdAt: CREATED_AT, tags: tagsOf(index) });
     const note: Note = { ...created.note, id: `note-${index}` };
     const cards: Card[] = created.cards.map((card) => ({ ...card, id: `card-${index}-${card.promptKey}`, noteId: note.id, deckId: card.promptKey === "forward" ? "deck-a" : "deck-b" }));
     return { note, cards };
@@ -141,4 +142,25 @@ test("Suchen und Ersetzen zeigt Felder und Vorschau, schreibt den Katalog neu un
 
   assert.deepEqual(await result.undo(), { restoredCount: 2, skippedCount: 0 });
   assert.equal((await repository.loadCardBody(forward[0]))?.note.content.fields[0].html, "Frage 0");
+});
+
+test("Umbenennen, Zusammenführen und Löschen treffen Tags mit Sonderzeichen und ein Tag „none“ samt Untertags", async () => {
+  const tags = [['a"b'], ["none"], ["None::x"], ["a(b)"], ["a\\b"], ["leech"], ["ab"], []];
+  const { repository, dependencies, forward } = await setup(tags.length, (index) => tags[index]);
+  const stored = async () => (await repository.loadCardBodies(forward)).map((body) => body!.note.content.tags);
+  const rename = async (from: string[], to: string | null) => (
+    runCardBatch(dependencies, await repository.listCardIds(["deck-a", "deck-b"], { query: anyTagSearch(from) }), { kind: "tag-rename", from, to })
+  );
+  for (const [index, [tag]] of tags.slice(0, 6).entries()) {
+    if (tag === "None::x") continue;
+    const renamed = await rename([tag], "Neu");
+    assert.deepEqual(await stored(), tags.map((own, position) => position === index ? ["Neu"] : tag === "none" && position === 2 ? ["Neu::x"] : own), tag);
+    await renamed.undo();
+    assert.deepEqual(await stored(), tags, `${tag} zurückgenommen`);
+  }
+  const merged = await rename(['a"b', "a(b)", "NONE"], 'Zusammen"geführt');
+  assert.deepEqual(await stored(), [['Zusammen"geführt'], ['Zusammen"geführt'], ['Zusammen"geführt::x'], ['Zusammen"geführt'], ["a\\b"], ["leech"], ["ab"], []]);
+  await merged.undo();
+  await rename(['a"b', "none", "a\\b"], null);
+  assert.deepEqual(await stored(), [[], [], [], ["a(b)"], [], ["leech"], ["ab"], []]);
 });

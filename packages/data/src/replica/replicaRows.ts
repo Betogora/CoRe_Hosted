@@ -78,6 +78,18 @@ export const BODY_IS_CURRENT = `c.resident > 0 AND c.body IS NOT NULL AND n.body
 
 const EMPTY_NOTE_FIELDS: CatalogNoteFields = { frontPreview: "", normalizedSearchText: "", sortText: "", marked: false, tagKeys: [], noteRevision: 1 };
 
+/**
+ * A search text ends with the content's tags, which `tag_keys` holds already: a line break in their place stands for
+ * them, as no search text contains one. Rows of earlier versions still hold the whole text.
+ */
+const TAGS_FOLLOW = "\n";
+function withoutTags(searchText: string, tagKeys: readonly string[]) {
+  const tags = tagKeys.join(" ");
+  return tags && (searchText === tags || searchText.endsWith(` ${tags}`)) ? `${searchText.slice(0, -tags.length)}${TAGS_FOLLOW}` : searchText;
+}
+/** `join` copies the text at once; the engine would assemble a concatenated one only in the first search, which then waits for it. */
+const withTags = (searchText: string, tagKeys: readonly string[]) => searchText.endsWith(TAGS_FOLLOW) ? [searchText.slice(0, -1), tagKeys.join(" ")].join("") : searchText;
+
 export function entryFromRow(row: SqlRow): CardCatalogEntry {
   const [id, deckId, noteId, due, state, reviewable, packed, revision, contentRevision, preview, sortText, marked, tagKeys, contentKind, noteTypeId, editedAt, searchText, searchFields] = row;
   const values = JSON.parse(packed as string) as unknown[];
@@ -88,13 +100,14 @@ export function entryFromRow(row: SqlRow): CardCatalogEntry {
     const value = values[index] ?? null;
     if (value !== null || !NEVER_NULL.has(field)) entry[field] = value;
   });
+  const tags: string[] = revision === null ? [] : JSON.parse(tagKeys as string);
   const fields: CatalogNoteFields = revision === null ? EMPTY_NOTE_FIELDS : {
     frontPreview: preview as string,
-    normalizedSearchText: searchText as string,
+    normalizedSearchText: withTags(searchText as string, tags),
     ...(searchFields === null ? {} : { searchFields: JSON.parse(searchFields as string) }),
     sortText: sortText as string,
     marked: marked === 1,
-    tagKeys: tagSearchKeys(JSON.parse(tagKeys as string)),
+    tagKeys: tagSearchKeys(tags),
     editedAt: editedAt as string | null,
     contentKind: (contentKind as string | null) ?? undefined,
     noteTypeId: noteTypeId as string | null,
@@ -191,11 +204,14 @@ function withoutParents(tagKeys: readonly string[]) {
   return tagKeys.filter((key) => !parents.has(key));
 }
 
-const noteColumns = (id: string, fields: CatalogNoteFields): SqlValue[] => [
-  id, fields.noteRevision ?? 1, fields.noteContentRevision ?? null, fields.frontPreview, fields.sortText.slice(0, 128), fields.marked ? 1 : 0,
-  JSON.stringify(withoutParents(fields.tagKeys)), fields.contentKind ?? null, fields.noteTypeId ?? null, fields.editedAt ?? null, fields.normalizedSearchText.slice(0, 4_000),
-  fields.searchFields ? JSON.stringify(fields.searchFields) : null,
-];
+const noteColumns = (id: string, fields: CatalogNoteFields): SqlValue[] => {
+  const tagKeys = withoutParents(fields.tagKeys);
+  return [
+    id, fields.noteRevision ?? 1, fields.noteContentRevision ?? null, fields.frontPreview, fields.sortText.slice(0, 128), fields.marked ? 1 : 0,
+    JSON.stringify(tagKeys), fields.contentKind ?? null, fields.noteTypeId ?? null, fields.editedAt ?? null, withoutTags(fields.normalizedSearchText.slice(0, 4_000), tagKeys),
+    fields.searchFields ? JSON.stringify(fields.searchFields) : null,
+  ];
+};
 
 /** Search and list fields of contents without their bodies. */
 export async function putNoteFields(session: SqlSession, notes: ReadonlyArray<{ id: string; fields: CatalogNoteFields }>) {

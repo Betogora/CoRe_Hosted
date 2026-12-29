@@ -42,10 +42,12 @@ export function CardSearchBar({ query, onQueryChange, decks, categories, advance
   hint?: React.ReactNode;
 }) {
   const [input, setInput] = React.useState(() => cardSearchText(query));
-  // A reset or a term written elsewhere changes the query; the field follows its text part. Typing already set both,
+  // A reset or a term written elsewhere changes the query; the field follows its text part and drops
+  // a removed term it still held. Typing already set both,
   // so the field is left alone then: even an unchanged state update would cost the list another commit.
   React.useEffect(() => {
-    if (cardSearchText(input) !== cardSearchText(query)) setInput(cardSearchText(query));
+    const written = cardSearchTerms(query);
+    if (cardSearchText(input) !== cardSearchText(query) || cardSearchTerms(input).some((term) => !written.includes(term))) setInput(cardSearchText(query));
     // Only a changed query moves the field; `input` is the one rendered with it.
   }, [query]);
   const terms = cardSearchTerms(query);
@@ -71,7 +73,7 @@ export function CardSearchBar({ query, onQueryChange, decks, categories, advance
             spellCheck={false}
             aria-describedby={hint ? "card-search-hint" : undefined}
             onChange={(event) => {
-              const next = withCardSearchText(query, event.target.value);
+              const next = withCardSearchText(query, event.target.value, input);
               setInput(next.input);
               onQueryChange(next.query);
             }}

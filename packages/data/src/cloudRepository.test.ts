@@ -8,6 +8,7 @@ import {
   deckToCloudRow,
   hydrateAccountCards,
   listAccountCardStudyStates,
+  listAccountTags,
   loadReimportTargets,
   recordAtomicReviews,
   reviewEventToCloudRow,
@@ -432,6 +433,31 @@ test("Lernstände ganzer Stapel kommen ohne Kartenkörper und seitenweise nach K
   assert.equal(requests.length, 2, "ohne Stapel entsteht keine Anfrage");
   const invalid = fakeCloudClient({ async rpc() { return { data: [{ ...row(0), stability: -1 }], error: null }; } });
   await assert.rejects(() => listAccountCardStudyStates(invalid, ["deck-a"]), { cause: /Lernstände/ });
+});
+
+test("das Tag-Verzeichnis lädt über die Zeilengrenze der Data API hinaus", async () => {
+  const directory = (count: number) => {
+    const ranges: number[][] = [];
+    const client = fakeCloudClient({
+      rpc(name: string) {
+        assert.equal(name, "list_account_tags");
+        return { range: async (from: number, to: number) => {
+          ranges.push([from, to]);
+          const rows = Array.from({ length: count }, (_, index) => ({ tag: `Tag ${index}`, note_count: 1, imported_count: 0 }));
+          return { data: rows.slice(from, Math.min(to + 1, from + 1_000)), error: null };
+        } };
+      },
+    });
+    return { client, ranges };
+  };
+
+  const large = directory(1_852);
+  const tags = await listAccountTags(large.client);
+  assert.equal(tags.length, 1_852);
+  assert.deepEqual(tags.at(-1), { tag: "Tag 1851", noteCount: 1, importedCount: 0 });
+  assert.deepEqual(large.ranges, [[0, 999], [1_000, 1_999]]);
+  assert.equal((await listAccountTags(directory(1_000).client)).length, 1_000);
+  assert.deepEqual(await listAccountTags(directory(0).client), []);
 });
 
 test("Reimport-Ziele liefern Inhalte, Karten mit Anki-Karten-ID und Vorlagen", async () => {

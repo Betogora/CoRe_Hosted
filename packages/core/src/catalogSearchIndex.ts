@@ -1,4 +1,4 @@
-import { matchesCardSearch, parseCardSearchQuery, searchesDuplicates, type CardSearchContext } from "./cardSearchQuery.ts";
+import { matchesCardSearch, parseCardSearchQuery, searchesDuplicates, type CardSearch, type CardSearchContext } from "./cardSearchQuery.ts";
 import { duplicateContents, groupDuplicates } from "./duplicateContents.ts";
 import type { CardTableSort } from "./libraryModel.ts";
 import { createMainThreadBudget } from "./mainThreadBudget.ts";
@@ -108,11 +108,11 @@ export function createCatalogSearchIndex() {
         move(previous, undefined);
       }
     },
-    async search(query: string, sort: CardTableSort, context?: CardSearchContext): Promise<ReadonlyMap<string, readonly CardCatalogEntry[]>> {
+    async search(query: CardSearch, sort: CardTableSort, context?: CardSearchContext): Promise<ReadonlyMap<string, readonly CardCatalogEntry[]>> {
       return (await matching(query, sort, context)).byDeck;
     },
     /** `deckIds` null means all decks. Any window is a slice of the cached result, so scrolling far needs no walk. */
-    async slice(query: string, sort: CardTableSort, context: CardSearchContext | undefined, deckIds: readonly string[] | null, offset: number, limit: number) {
+    async slice(query: CardSearch, sort: CardTableSort, context: CardSearchContext | undefined, deckIds: readonly string[] | null, offset: number, limit: number) {
       const result = await matching(query, sort, context);
       let list: readonly CardCatalogEntry[];
       if (deckIds === null) list = result.all;
@@ -129,7 +129,7 @@ export function createCatalogSearchIndex() {
       return { items: list.slice(offset, offset + limit), totalCount: list.length };
     },
   };
-  async function matching(query: string, sort: CardTableSort, context?: CardSearchContext) {
+  async function matching(query: CardSearch, sort: CardTableSort, context?: CardSearchContext) {
     const key = JSON.stringify([query, sort.field, sort.direction, context ?? null]);
     const search = parseCardSearchQuery(query, context);
     attempt: while (true) {

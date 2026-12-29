@@ -5,7 +5,8 @@ import { CardLibrary } from "./cardList/CardLibrary.tsx";
 import { DeckContent } from "./DeckContent.tsx";
 import { useDeckLeaveGuard } from "./useDeckLeaveGuard.tsx";
 
-export function DecksScreen(props: DecksScreenProps) {
+/** `onSearchAllCards` leaves an open deck content for the card list of the whole account. */
+export function DecksScreen({ onSearchAllCards, ...props }: DecksScreenProps & { onSearchAllCards: (query: string) => unknown }) {
   const { decks, contentDeckId = null, contentTab: requestedTab = "children", quiz, selectedCardId, onDraftStateChange } = props;
   const contentTab = selectedCardId ? "cards" : requestedTab === "quiz" && !quiz ? "children" : requestedTab;
   const contentPanelId = `${React.useId().replace(/:/g, "")}-deck-content`;
@@ -20,7 +21,7 @@ export function DecksScreen(props: DecksScreenProps) {
     <div className="relative grid min-w-0 gap-6">
       {contentDeckId ? <DeckContent {...props} {...shared} contentDeckId={contentDeckId} contentTab={contentTab} /> : null}
       {/* Stays mounted behind the other tabs, so search, sort and selection survive a tab change. */}
-      <CardLibrary {...props} {...shared} shown={!contentDeckId || contentTab === "cards"} />
+      <CardLibrary {...props} {...shared} onSearchAllCards={onSearchAllCards} shown={!contentDeckId || contentTab === "cards"} />
       {leaveDialog}
     </div>
   );

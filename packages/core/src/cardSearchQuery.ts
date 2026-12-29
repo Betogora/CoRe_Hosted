@@ -20,6 +20,10 @@ const DAY_MS = 86_400_000;
  * `"…"` quotes a phrase or a term with spaces (`"deck:Anatomie 1"`, `deck:"Anatomie 1"`). Every query becomes a list
  * of clauses that must all match; a clause is one term, or `{ kind: "any" }` with terms of which one must match.
  *
+ * `\"` is a quotation mark itself, as in Anki. Only backslashes right before a `"` escape (`\\"` is a backslash and
+ * a closing quote); any other stays text, so LaTeX is found as written. `tag:\none`, `tag:\leech` and `tag:\marked`
+ * name the tag instead of the state; Anki has no escape for them.
+ *
  * Terms relative to today or to the deck tree are resolved against a `CardSearchContext`, so the local search and
  * the cloud RPCs evaluate the same fixed bounds and deck ids.
  */
@@ -72,6 +76,9 @@ export interface CardSearchQuery {
   terms: CardSearchClause[];
 }
 
+/** As typed, or already parsed where no notation is needed. */
+export type CardSearch = string | CardSearchQuery;
+
 type SearchableEntry = Pick<CardCatalogEntry, "noteId" | "normalizedSearchText" | "searchFields" | "ankiFlag" | "tagKeys" | "leeched" | "marked" | "reviewable" | "scheduleState" | "maturityBand" | "dueAt" | "hasActiveVariants" | "deckId"
   | "createdAt" | "editedAt" | "contentKind" | "intervalDays" | "difficulty" | "reps" | "lapses"
   | "firstReviewedAt" | "lastAgainAt" | "lastHardAt" | "lastGoodAt" | "lastEasyAt" | "lastRescheduledAt" | "noteTypeId" | "hasOutdatedVariants" | "variantRefused" | "promptOrdinal" | "lastBuriedAt" | "lastUnburiedAt" | "durabilityDays">;
@@ -97,6 +104,29 @@ function dueRange(operator: string, days: number, context: CardSearchContext | u
   if (operator === ">=") return { from: dayBound(context, days), to: null };
   return { from: dayBound(context, days), to: dayBound(context, days + 1) };
 }
+
+/** Values of `tag:` that name a state of the card, with the backslashes that make them a tag. */
+const TAG_STATE = /^\\*(?:none|leech|marked)$/i;
+
+function writtenTerm(key: string, value: string): string {
+  const escaped = value.replace(/(\\*)"/g, '$1$1\\"');
+  return /[()]/.test(value) ? `${key}:"${escaped.replace(/\\+$/, "$&$&")}"` : `${key}:${escaped}`;
+}
+
+/** The term that finds exactly this tag with its subtags, whatever characters it holds. */
+export function tagSearchTerm(tag: string): string {
+  return writtenTerm("tag", TAG_STATE.test(tag) ? `\\${tag}` : tag);
+}
+
+/** The term that finds the note types of this name; every space is a `_`, which matches any one character. */
+export function noteTypeSearchTerm(name: string): string {
+  return writtenTerm("note", name.replace(/\s/g, "_"));
+}
+
+/** Finds the cards that carry at least one of the tags or a subtag of it. */
+export const anyTagSearch = (tags: readonly string[]): CardSearchQuery => (
+  { text: "", terms: [{ kind: "any", terms: tags.map((tag) => ({ kind: "tag", value: tag.toLowerCase(), negated: false })), negated: false }] }
+);
 
 function parseTerm(token: string, context?: CardSearchContext): CardSearchTerm | null {
   const field = /^(-?)([\p{L}\p{N}_]+):(.+)$/u.exec(token);
@@ -124,10 +154,10 @@ function parseTerm(token: string, context?: CardSearchContext): CardSearchTerm |
   const negated = match[1] === "-";
   const key = match[2].toLowerCase();
   if (key === "did") return { kind: "deck", ids: [...(context?.deckSubtrees?.[match[3]] ?? [match[3]])], negated };
-  if (key === "deck") return { kind: "deck", ids: [...(context?.deckMatches?.[match[3].toLocaleLowerCase("und")] ?? [])], negated };
+  if (key === "deck") return { kind: "deck", ids: [...(context?.deckMatches?.[match[3].toLowerCase()] ?? [])], negated };
   if (key === "mid") return { kind: "notetype", ids: [match[3]], negated };
-  if (key === "note") return { kind: "notetype", ids: [...(context?.noteTypeMatches?.[match[3].toLocaleLowerCase("und")] ?? [])], negated };
-  const value = match[3].toLocaleLowerCase("und");
+  if (key === "note") return { kind: "notetype", ids: [...(context?.noteTypeMatches?.[match[3].toLowerCase()] ?? [])], negated };
+  const value = match[3].toLowerCase();
   if (key === "flag") return /^[0-7]$/.test(value) ? { kind: "flag", value: Number(value), negated } : null;
   if (key === "has") return value === "variant" ? { kind: "variant", negated } : value === "outdated" ? { kind: "outdated", negated } : null;
   if (key === "is") {
@@ -141,6 +171,8 @@ function parseTerm(token: string, context?: CardSearchContext): CardSearchTerm |
     if (Object.hasOwn(CONTENT_FORMS, value)) return { kind: "form", value: CONTENT_FORMS[value], negated };
     return null;
   }
+  // One backslash off, so a tag `\none` can be written too.
+  if (TAG_STATE.test(value) && value.startsWith("\\")) return { kind: "tag", value: value.slice(1), negated };
   if (value === "none") return { kind: "tag-none", negated };
   if (value === "leech") return { kind: "leech", negated };
   if (value === "marked") return { kind: "marked", negated };
@@ -150,7 +182,7 @@ function parseTerm(token: string, context?: CardSearchContext): CardSearchTerm |
 interface Token {
   type: "atom" | "open" | "close" | "or";
   negated: boolean;
-  /** Atom text without quotes. */
+  /** Atom text without quotes and their escapes. */
   value: string;
   start: number;
   end: number;
@@ -158,6 +190,7 @@ interface Token {
 
 function tokenize(query: string): Token[] {
   const tokens: Token[] = [];
+  const quote = /(\\*)"/y;
   let index = 0;
   while (index < query.length) {
     if (/\s/.test(query[index])) { index += 1; continue; }
@@ -169,9 +202,17 @@ function tokenize(query: string): Token[] {
     let value = "";
     let quoted = false;
     while (index < query.length && (quoted || !/[\s()]/.test(query[index]))) {
-      if (query[index] === '"') quoted = !quoted;
-      else value += query[index];
-      index += 1;
+      quote.lastIndex = index;
+      const backslashes = quote.exec(query)?.[1].length;
+      if (backslashes === undefined) {
+        value += query[index];
+        index += 1;
+        continue;
+      }
+      value += "\\".repeat(backslashes >> 1);
+      if (backslashes % 2) value += '"';
+      else quoted = !quoted;
+      index += backslashes + 1;
     }
     const keyword = value.toLowerCase();
     if (!negated && keyword === "and" && query[start] !== '"') continue;
@@ -255,7 +296,8 @@ function clausesOf(node: SearchNode, negate: boolean, context?: CardSearchContex
   }, [[]]);
 }
 
-export function parseCardSearchQuery(query: unknown, context?: CardSearchContext): CardSearchQuery {
+export function parseCardSearchQuery(query: CardSearch | null | undefined, context?: CardSearchContext): CardSearchQuery {
+  if (typeof query === "object" && query) return query;
   let clauses: CardSearchTerm[][];
   try {
     clauses = clausesOf(searchTreeOf(parseSyntax(String(query ?? ""))), false, context);
@@ -285,7 +327,7 @@ export function cardSearchContextTerms(query: unknown): { deckIds: string[]; dec
     const match = /^(did|deck|note):(.+)$/i.exec(value);
     if (!match) continue;
     const key = match[1].toLowerCase() as keyof typeof found;
-    found[key].add(key === "did" ? match[2] : match[2].toLocaleLowerCase("und"));
+    found[key].add(key === "did" ? match[2] : match[2].toLowerCase());
   }
   return { deckIds: [...found.did], deckNames: [...found.deck], noteTypeNames: [...found.note] };
 }
@@ -433,17 +475,29 @@ function queryItems(query: string): QueryItem[] {
   });
 }
 
-const sameTerm = (left: string, right: string) => left.toLocaleLowerCase("und") === right.toLocaleLowerCase("und");
+const sameTerm = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
 
-/** Tri-state of one term in the query: `in` as written or within a menu group, `out` negated, `""` absent. */
-export function cardSearchTermState(query: string, term: string): "" | "in" | "out" {
+type CardSearchTermState = "" | "in" | "out";
+
+/** Reads the query once for the states of many terms: `in` as written or within a menu group, `out` negated, `""` absent. */
+export function cardSearchTermStates(query: string): (term: string) => CardSearchTermState {
+  const states = new Map<string, CardSearchTermState>();
+  // The first mention of a term decides.
+  const mention = (term: string, state: CardSearchTermState) => {
+    const key = term.toLowerCase();
+    if (!states.has(key)) states.set(key, state);
+  };
   for (const item of queryItems(String(query ?? ""))) {
-    if (item.kind === "term" && sameTerm(item.source, term)) return "in";
-    if (item.kind === "term" && sameTerm(item.source, `-${term}`)) return "out";
-    if (item.kind === "group" && !item.negated && item.members?.some((member) => sameTerm(member, term))) return "in";
+    if (item.kind === "term") {
+      mention(item.source, "in");
+      if (item.source.startsWith("-")) mention(item.source.slice(1), "out");
+    }
+    if (item.kind === "group" && !item.negated) item.members?.forEach((member) => mention(member, "in"));
   }
-  return "";
+  return (term) => states.get(term.toLowerCase()) ?? "";
 }
+
+export const cardSearchTermState = (query: string, term: string) => cardSearchTermStates(query)(term);
 
 /**
  * Sets one term to `in`, `out` or absent and keeps the text and every other term in place. With `siblings` (the terms
@@ -548,10 +602,18 @@ export function cardSearchGroupMembers(source: string): { members: string[]; neg
 
 /**
  * Typing into the search field: the query keeps its terms and takes the new text; a recognized term that the user
- * finished with a space (or that is followed by more words) becomes a term and leaves the field.
+ * finished with a space (or that is followed by more words) becomes a term and leaves the field. `held` is what the
+ * field contained before; its terms are replaced instead of kept beside the new ones.
  */
-export function withCardSearchText(query: string, input: string): { query: string; input: string } {
-  const finished = /\s$/.test(input);
+export function withCardSearchText(query: string, input: string, held = ""): { query: string; input: string } {
+  const spaced = /\s$/.test(input);
+  // A space inside open quotes belongs to the value.
+  const finished = spaced && (input.replace(/\\./g, "").match(/"/g)?.length ?? 0) % 2 === 0;
+  const committed = cardSearchTerms(query);
+  for (const term of cardSearchTerms(held)) {
+    const index = committed.lastIndexOf(term);
+    if (index >= 0) committed.splice(index, 1);
+  }
   const items = queryItems(input);
   // Text with `or` stays one expression in the field; promoting its terms would change what it means.
   const combined = items.some((item) => item.kind === "or");
@@ -559,8 +621,8 @@ export function withCardSearchText(query: string, input: string): { query: strin
   const terms = items.filter((_, index) => promoted[index]).map((item) => item.source);
   const rest = items.filter((_, index) => !promoted[index]).map((item) => item.source);
   return {
-    query: [...cardSearchTerms(query), ...terms, ...rest].join(" "),
-    input: rest.join(" ") + (finished && rest.length ? " " : ""),
+    query: [...committed, ...terms, ...rest].join(" "),
+    input: rest.join(" ") + (spaced && rest.length && !/\s$/.test(rest.at(-1)!) ? " " : ""),
   };
 }
 

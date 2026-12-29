@@ -223,9 +223,8 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
   `4dd2af7`).
 - Quizplanung im Prüfungsplaner (ADR-042); Entwurf in Commit `71a7892`
   (`codex/klausurplaner-design`).
-- Quiz-Feinschliff: Die Erstellung läuft weiter, wenn man Reiter oder Ansicht
-  verlässt (heute bricht sie ab); Ablauf und Auswertung füllen wie die übrigen
-  Stapelreiter die Breite, auf dem Telefon bleibt es kompakt.
+- Quiz-Feinschliff: Ablauf und Auswertung füllen wie die übrigen Stapelreiter
+  die Breite, auf dem Telefon bleibt es kompakt.
 - Simulator für das ganze Konto entfernen; stattdessen eine selbst klickbare
   Simulationskette je Karte für alle, Vorbild Flashka recherchieren (6.1).
 - Tageszahlen der Lernsitzung nach einem mitten in der Sitzung geänderten

@@ -1,7 +1,9 @@
 import React from "react";
-import { ArrowDown, ArrowUp, Layers, Pause, Search, Star } from "lucide-react";
+import { ArrowDown, ArrowUp, Pause, Search, Star } from "lucide-react";
 import type { CardTableSort, CardTableSortField } from "#core/libraryModel.ts";
 import type { CardCatalogEntry, NoteGraph } from "#core/workspaceReplica.ts";
+import type { Deck } from "#core/coreTypes.ts";
+import { DeckAppearanceIcon } from "../../ui/deckAppearance.tsx";
 import { FlagDot } from "../../ui/flagUi.tsx";
 import { CoreTag, EmptyState } from "../../ui/coreUi.tsx";
 import { CoreCheckbox } from "../../ui/formControls.tsx";
@@ -150,14 +152,14 @@ const CardTableRowView = React.memo(function CardTableRowView({ virtualKey, deck
   );
 });
 
-export function MatchingDecks({ groups, onOpen }: { groups: ReadonlyArray<{ id: string; path: string }>; onOpen: (deckId: string) => void }) {
+export function MatchingDecks({ groups, onOpen }: { groups: ReadonlyArray<{ id: string; path: string; deck: Deck }>; onOpen: (deckId: string) => void }) {
   if (!groups.length) return null;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-testid="card-search-matching-decks">
       <span className="mr-1 core-body text-core-muted">Passende Stapel</span>
       {groups.map((group) => (
         <button key={group.id} type="button" className="flex min-h-8 min-w-0 max-w-full items-center gap-1.5 rounded-inset bg-core-subtle px-2.5 core-body font-semibold text-core-text hover:bg-core-border" onClick={() => onOpen(group.id)}>
-          <Layers size={14} className="shrink-0 text-core-muted" aria-hidden="true" />
+          <DeckAppearanceIcon deck={group.deck} className="size-5 shrink-0" iconSize={14} style={{ backgroundColor: "transparent" }} />
           <span className="truncate">{group.path}</span>
         </button>
       ))}

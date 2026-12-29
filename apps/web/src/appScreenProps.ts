@@ -3,7 +3,7 @@ import type { DeckSettingsSaveScope, GlobalLearningSettingsSaveScope } from "#da
 import type { DecksCardPageRequest } from "#data/workspaceStore.ts";
 import type { SelectionVariantActions } from "./screens/cardList/VariantSelectionDialog.tsx";
 import type { DeckVariantActions } from "./ui/DeckOptionsMenu.tsx";
-import type { CardSearchContext } from "#core/cardSearchQuery.ts";
+import type { CardSearch, CardSearchContext } from "#core/cardSearchQuery.ts";
 import type { CardBatchAction, CardBatchResult, TextReplaceSession } from "#data/cardBatchActions.ts";
 import type { HitStudyOrder } from "#core/hitStudySession.ts";
 import type { Dispatch, SetStateAction } from "react";
@@ -98,7 +98,7 @@ export interface DecksScreenProps extends DeckTreeScreenProps {
   onLoadPracticeCards?: (cardIds: string[]) => Promise<Array<{ card: Card; note: Note }>>;
   /** Cards of the surplus duplicates among the hits of an `is:duplicate` search. */
   onListSurplusDuplicateIds?: (request: { deckIds: string[]; query: string; searchContext: CardSearchContext }) => Promise<string[]>;
-  onListHitCardIds?: (request: { deckIds: string[]; query: string; searchContext: CardSearchContext; sort?: CardTableSort }) => Promise<string[]>;
+  onListHitCardIds?: (request: { deckIds: string[]; query: CardSearch; searchContext: CardSearchContext; sort?: CardTableSort }) => Promise<string[]>;
   selectedDeckId: string | null;
   selectedCardId: string | null;
   cardEditorTab: CardEditorTab;

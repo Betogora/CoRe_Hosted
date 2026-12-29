@@ -484,6 +484,23 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
         measureTopLevelTarget();
       });
     };
+    document.addEventListener("scroll", scheduleMeasurement, true);
+    // A head hidden by scrolling slides back in at the drag start; its end position is the drop zone.
+    document.addEventListener("transitionend", scheduleMeasurement, true);
+    window.addEventListener("resize", scheduleMeasurement);
+    revealShellHeader();
+    scheduleMeasurement();
+    return () => {
+      document.removeEventListener("scroll", scheduleMeasurement, true);
+      document.removeEventListener("transitionend", scheduleMeasurement, true);
+      window.removeEventListener("resize", scheduleMeasurement);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [draggedDeckId, measureTopLevelTarget]);
+
+  // A layout effect, so Escape is heard as soon as the chip shows.
+  useBrowserLayoutEffect(() => {
+    if (!draggedDeckId) return undefined;
     // Before a sheet hears it: closing would take the dragged row, and with it the end of the drag, off the page.
     const cancelOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -492,21 +509,9 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
       suppressedClickDeckIdRef.current = draggedDeckId;
       clearDragState();
     };
-    document.addEventListener("scroll", scheduleMeasurement, true);
-    // A head hidden by scrolling slides back in at the drag start; its end position is the drop zone.
-    document.addEventListener("transitionend", scheduleMeasurement, true);
-    window.addEventListener("resize", scheduleMeasurement);
     window.addEventListener("keydown", cancelOnEscape, true);
-    revealShellHeader();
-    scheduleMeasurement();
-    return () => {
-      document.removeEventListener("scroll", scheduleMeasurement, true);
-      document.removeEventListener("transitionend", scheduleMeasurement, true);
-      window.removeEventListener("resize", scheduleMeasurement);
-      window.removeEventListener("keydown", cancelOnEscape, true);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, [draggedDeckId, measureTopLevelTarget]);
+    return () => window.removeEventListener("keydown", cancelOnEscape, true);
+  }, [draggedDeckId]);
 
   function deckDropIntent(targetDeckId: string | null): DropIntent {
     const drag = pointerDragRef.current;

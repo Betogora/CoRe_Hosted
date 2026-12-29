@@ -1,13 +1,13 @@
 import React from "react";
 import { examColor } from "./examPlanningUi.ts";
-import { CalendarCheck, Plus, RefreshCcw } from "lucide-react";
+import { Plus, RefreshCcw } from "lucide-react";
 import type { CoreMode, ExamDailyTask, ExamPlan, ExamPlanningSettings, StudyTimeCapacity } from "#core/coreTypes.ts";
 import { removeExamPlan, upsertExamPlan } from "#core/examPlanSettings.ts";
 import { getExamCurrentProgress } from "#core/examPlanning.ts";
 import { getLearningDayKey, getLearningTimeZone } from "#core/learningDay.ts";
 import { getGlobalSchedulerPreferences } from "#core/learningProfiles.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
-import { ActionDialog, EmptyState, PageHeader, SoftPanel } from "../ui/coreUi.tsx";
+import { ActionDialog, PageHeader, SoftPanel } from "../ui/coreUi.tsx";
 import { StatusMessage, useToast } from "../ui/feedbackUi.tsx";
 import { SectionHeader } from "../ui/SectionHeader.tsx";
 import { useShellActions } from "../ui/useShellActions.ts";
@@ -33,9 +33,10 @@ export interface ExamPlanningScreenProps {
   onLoadSummaryAvailability?: (deckId: string) => Promise<boolean>;
   onLoadLocalCardIds?: (cardIds: string[]) => Promise<string[]>;
   onDraftStateChange?: (dirty: boolean) => void;
+  onCreateDeck?: () => void;
 }
 
-export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSetDeckCoreMode, onSavePlanning, onSaveTasks, onStartUnit, onLoadSummaryAvailability, onLoadLocalCardIds, onDraftStateChange }: ExamPlanningScreenProps) {
+export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSetDeckCoreMode, onSavePlanning, onSaveTasks, onStartUnit, onLoadSummaryAvailability, onLoadLocalCardIds, onDraftStateChange, onCreateDeck }: ExamPlanningScreenProps) {
   const preferences = React.useMemo(() => getGlobalSchedulerPreferences(state.profile), [state.profile]);
   const deckSummaries = useWorkspaceValue((snapshot) => snapshot.deckSummaries);
   const [calendarDraft, setCalendarDraft] = React.useState<ExamPlanningSettings | null>(null);
@@ -49,10 +50,10 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSetDeckCo
   function leaveExam() { closedExamId.current = openExamId; setOpenExamId(null); }
   React.useLayoutEffect(() => {
     if (openExamId || !closedExamId.current) return;
-    // A deleted exam has no card left; focus moves to the next card or, with none left, to the list's own action.
+    // A deleted exam has no card left; focus moves to the next card or, with none left, to the action that plans the next.
     (document.querySelector<HTMLElement>(`[data-testid="exam-card-${CSS.escape(closedExamId.current)}"]`)
       ?? document.querySelector<HTMLElement>('[data-testid^="exam-card-"]:not(:disabled)')
-      ?? document.querySelector<HTMLElement>(".core-section-header:has(#exam-list-title) button:not(:disabled)"))?.focus();
+      ?? document.querySelector<HTMLElement>("[data-exam-first] button"))?.focus();
     closedExamId.current = null;
   }, [openExamId]);
   const [editorDirty, setEditorDirty] = React.useState(false);
@@ -72,7 +73,7 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSetDeckCo
   React.useEffect(() => { onDraftStateChange?.(dirty); }, [dirty, onDraftStateChange]);
   React.useEffect(() => () => onDraftStateChange?.(false), [onDraftStateChange]);
   const addDisabled = !state.decks.length || Boolean(calendarDraft) || saving;
-  const addInIsland = useShellActions(editing === "new" || exams.some((exam) => exam.id === openExamId) ? [] : [{ id: "exam-add", label: "Prüfung hinzufügen", icon: Plus, lead: true, disabled: addDisabled, onSelect: () => requestEditing("new") }]);
+  const addInIsland = useShellActions(editing === "new" || !exams.length || exams.some((exam) => exam.id === openExamId) ? [] : [{ id: "exam-add", label: "Prüfung hinzufügen", icon: Plus, lead: true, disabled: addDisabled, onSelect: () => requestEditing("new") }]);
   const sortedExams = exams.slice().sort((a, b) => Number(a.status !== "active") - Number(b.status !== "active") || a.examDate.localeCompare(b.examDate));
 
   async function restorePlan(deleted: { exam: ExamPlan; index: number; blocks: NonNullable<StudyTimeCapacity["timeBlocks"]>; tasks: NonNullable<ExamPlanningSettings["dailyTasks"]> }) {
@@ -184,7 +185,7 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSetDeckCo
     <div className="grid min-w-0 gap-6" data-testid="exam-planning-screen">
       <PageHeader
         title="Prüfungen"
-        action={addInIsland ? undefined : <ActionButton variant="primary" icon={Plus} className="max-sm:min-w-button max-sm:gap-0 max-sm:px-0 max-sm:[&>span]:sr-only" disabled={addDisabled} onClick={() => requestEditing("new")}>Prüfung hinzufügen</ActionButton>}
+        action={addInIsland || !exams.length ? undefined : <ActionButton variant="primary" icon={Plus} className="max-sm:min-w-button max-sm:gap-0 max-sm:px-0 max-sm:[&>span]:sr-only" disabled={addDisabled} onClick={() => requestEditing("new")}>Prüfung hinzufügen</ActionButton>}
       />
       {actionError ? <StatusMessage tone="error" announce="assertive">{actionError}</StatusMessage> : null}
       {error ? (
@@ -192,19 +193,19 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSetDeckCo
           {error} <button type="button" className="font-semibold underline underline-offset-4" onClick={reload}>Erneut laden</button>
         </StatusMessage>
       ) : null}
+      {exams.length === 0 ? (
+        <section className="dashboard-poster exam-first" data-tone="fog" data-exam-first>
+          <h3>{state.decks.length ? "Noch keine Prüfung geplant" : "Noch kein Stapel vorhanden"}</h3>
+          {state.decks.length
+            ? <ActionButton variant="primary" icon={Plus} aria-label="Prüfung planen" disabled={addDisabled} onClick={() => requestEditing("new")}><span className="max-sm:hidden">Prüfung planen</span><span className="max-[359px]:hidden sm:hidden">Planen</span></ActionButton>
+            : <ActionButton variant="primary" icon={Plus} aria-label="Karten erstellen" onClick={onCreateDeck}><span className="max-sm:hidden">Karten erstellen</span><span className="max-[359px]:hidden sm:hidden">Erstellen</span></ActionButton>}
+        </section>
+      ) : null}
       <ExamCalendar exams={exams} capacity={capacity} forecast={current ? forecast : null} decks={state.decks} today={civilToday} busy={busy} disabled={saving || Boolean(editing)} onChange={(nextExams, nextCapacity) => setCalendarDraft({ ...preferences.examPlanning, exams: nextExams, capacity: nextCapacity })} />
       {calendarDraft ? <SoftPanel className="grid gap-3 p-5"><p className="core-heading-3 text-core-text">Ungespeicherte Kalenderänderungen</p><div className="flex flex-wrap gap-3"><ActionButton variant="primary" loading={saving} disabled={saving} onClick={async () => { if (await save(calendarDraft)) setCalendarDraft(null); }}>Speichern</ActionButton><ActionButton variant="secondary" disabled={saving} onClick={() => setCalendarDraft(null)}>Verwerfen</ActionButton></div></SoftPanel> : null}
-      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-2">
+      {exams.length > 0 ? <div className="grid min-w-0 items-start gap-6 xl:grid-cols-2">
       <div className="grid min-w-0 gap-4">
-      <SectionHeader level={3} id="exam-list-title" title="Deine Prüfungen" action={exams.length === 0 || forecast ? <>{exams.length === 0 ? <IconButton label="Erste Prüfung planen" icon={Plus} disabled={addDisabled} onClick={() => requestEditing("new")} /> : null}{forecast ? <IconButton label="Plan neu berechnen" icon={RefreshCcw} variant="ghost" disabled={busy} onClick={reload} /> : null}</> : undefined} />
-      {exams.length === 0 ? (
-        <EmptyState
-          icon={CalendarCheck}
-          title="Noch keine Prüfung geplant"
-          body={state.decks.length ? "Trage eine Prüfung ein. Im Kalender siehst du dann, wann du welche Karten lernst." : "Erstelle oder importiere zuerst einen Stapel."}
-        />
-      ) : (
-        <>
+      <SectionHeader level={3} id="exam-list-title" title="Deine Prüfungen" action={forecast ? <IconButton label="Plan neu berechnen" icon={RefreshCcw} variant="ghost" disabled={busy} onClick={reload} /> : undefined} />
           {busy && !forecast ? <p role="status" className="core-body text-core-muted">Plan wird berechnet …</p> : null}
 
           <section className="grid min-w-0 gap-4" aria-labelledby="exam-list-title">
@@ -213,11 +214,9 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSetDeckCo
               <ActionButton variant="secondary" icon={Plus} className="min-h-16 w-full justify-start rounded-panel border-dashed px-6 py-4" disabled={addDisabled} onClick={() => requestEditing("new")}>Weitere Prüfung planen</ActionButton>
             </div>
           </section>
-        </>
-      )}
       </div>
-          {(today || offline) && !calendarDraft && exams.length > 0 ? <div data-testid="exam-today"><ExamDashboardWidget state={state} now={now} planning={planning} onLoad={onLoadPlanningData} onStart={onStartUnit} onLoadSummaryAvailability={onLoadSummaryAvailability} onLoadLocalCardIds={onLoadLocalCardIds} onSaveTasks={onSaveTasks} /></div> : null}
-      </div>
+          {(today || offline) && !calendarDraft ? <div data-testid="exam-today"><ExamDashboardWidget state={state} now={now} planning={planning} onLoad={onLoadPlanningData} onStart={onStartUnit} onLoadSummaryAvailability={onLoadSummaryAvailability} onLoadLocalCardIds={onLoadLocalCardIds} onSaveTasks={onSaveTasks} /></div> : null}
+      </div> : null}
       {dialogs}
     </div>
   );

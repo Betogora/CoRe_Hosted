@@ -1,4 +1,4 @@
-import type { CardSearchContext } from "#core/cardSearchQuery.ts";
+import type { CardSearch, CardSearchContext } from "#core/cardSearchQuery.ts";
 import type { CloudCatalogPage } from "./cloudRepository.ts";
 import type { NoteTypeSource } from "#core/apkgNoteTranslation.ts";
 import type { Card, CardStudyState, CoreMode, Deck, DeckSettings, ImportVerificationRepairScope, ImportVerificationScope, Note, Profile, ReviewEvent } from "#core/coreTypes.ts";
@@ -177,7 +177,7 @@ export interface WorkspaceRepository {
 
   prepareCardSearch: () => Promise<void>;
   loadCatalogEntries: (cardIds: readonly string[]) => Promise<Map<string, CardCatalogEntry>>;
-  listCardIds: (scope: readonly string[], options?: { query?: string; searchContext?: CardSearchContext; sort?: CardTableSort }) => Promise<string[]>;
+  listCardIds: (scope: readonly string[], options?: { query?: CardSearch; searchContext?: CardSearchContext; sort?: CardTableSort }) => Promise<string[]>;
   listSurplusDuplicateIds: (scope: readonly string[], options: { query: string; searchContext?: CardSearchContext }) => Promise<string[]>;
   listCardPage(scope: string | readonly string[], request?: CardPageRequest & { selectedCardId?: string | null }): Promise<{
     selected: (NoteGraph & { cardId: string }) | null;

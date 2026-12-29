@@ -36,6 +36,7 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 | `useImportSession.ts`, `apkgImportSession.ts` | flüchtige APKG-Importsitzung bis zum Kontowechsel, Warnung beim Schließen und Hinweis auf eine unterbrochene Übernahme |
 | `useCardVariantBatch.ts` | der eine app-weite Variantenlauf und seine Rückmeldung |
 | `useLearningContent.ts` | Zusammenfassungen, Quiz und Quellkarten des angemeldeten Kontos erzeugen und laden, Beispielstapel; entsteht in `App.tsx`, damit kein Bildschirm diese Dateien vorlädt |
+| `learningGenerations.ts`, `useLearningGeneration.ts` | laufende KI-Erstellungen der Reiter Zusammenfassungen, Mind Map und Quiz, unabhängig vom geöffneten Bildschirm, samt Übergabe an den Reiter und Meldung |
 | `useVariantStock.ts` | Variantenvorrat der ersten Karten jedes Stapels außerhalb der Sitzung, größer für den geöffneten |
 
 ### Befehle

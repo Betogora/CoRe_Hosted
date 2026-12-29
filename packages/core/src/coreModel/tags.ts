@@ -36,24 +36,51 @@ export function normalizeTags(tags: unknown): string[] {
   return result;
 }
 
-export function renameTag(tags: readonly string[], from: string, to: string | null): readonly string[] {
-  const fromKey = tagKey(normalizeTag(from));
-  const matches = (tag: string) => tagKey(tag) === fromKey || tagKey(tag).startsWith(`${fromKey}::`);
-  if (!tags.some(matches)) return tags;
-  // Untouched tags first, so a merge keeps the spelling the content already has.
-  const renamed = to === null ? [] : tags.filter(matches).map((tag) => `${to}${tag.slice(fromKey.length)}`);
-  return normalizeTags([...tags.filter((tag) => !matches(tag)), ...renamed]);
+/** The entry of `from` that covers the tag as itself or a parent; the most specific one wins. */
+export function coveringTag(tag: string, from: readonly string[]): string | null {
+  const key = tagKey(tag);
+  let covering: string | null = null;
+  for (const candidate of from) {
+    const candidateKey = tagKey(candidate);
+    if ((key === candidateKey || key.startsWith(`${candidateKey}::`)) && candidate.length > (covering?.length ?? 0)) covering = candidate;
+  }
+  return covering;
 }
 
-/** Search keys of a note's tags: each tag and all its `::` parents, lower case (`private.tag_search_keys`). */
+export function renameTags(tags: readonly string[], from: readonly string[], to: string | null): readonly string[] {
+  const names = from.map(normalizeTag);
+  const kept: string[] = [], renamed: string[] = [];
+  for (const tag of tags) {
+    const covering = coveringTag(tag, names);
+    if (covering === null) kept.push(tag);
+    else if (to !== null) renamed.push(`${to}${tag.slice(covering.length)}`);
+  }
+  // Untouched tags first, so a merge keeps the spelling the content already has.
+  return kept.length === tags.length ? tags : normalizeTags([...kept, ...renamed]);
+}
+
+const searchKeysByTag = new Map<string, readonly string[]>();
+
+/** The tag and all its `::` parents, lower case; the topmost parent comes first. */
+function searchKeysOfTag(tag: string): readonly string[] {
+  const key = tagKey(tag);
+  let keys = searchKeysByTag.get(key);
+  if (!keys) {
+    const parents: string[] = [];
+    for (let end = key.indexOf("::"); end !== -1; end = key.indexOf("::", end + 2)) parents.push(key.slice(0, end));
+    searchKeysByTag.set(key, keys = [...parents, key]);
+  }
+  return keys;
+}
+
+/**
+ * Search keys of a note's tags: each tag and all its `::` parents, lower case (`private.tag_search_keys`). The search
+ * index holds them for every card, so cards with the same tag share its strings; own copies took a third of its memory.
+ */
 export function tagSearchKeys(tags: readonly string[]): string[] {
   const keys = new Set<string>();
-  for (const tag of tags) {
-    const key = tagKey(tag);
-    for (let end = key.indexOf("::"); end !== -1; end = key.indexOf("::", end + 2)) keys.add(key.slice(0, end));
-    keys.add(key);
-  }
-  return [...keys].sort();
+  for (const tag of tags) for (const key of searchKeysOfTag(tag)) keys.add(key);
+  return [...keys];
 }
 
 export function splitAnkiSystemTags(tags: readonly string[]): { tags: string[]; marked: boolean; leech: boolean } {

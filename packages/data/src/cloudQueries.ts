@@ -7,6 +7,7 @@ interface CloudError { code?: string; message?: string }
 interface CloudResponse { data: unknown; error: CloudError | null }
 interface CloudRequest extends PromiseLike<CloudResponse> {
   abortSignal(signal: AbortSignal): PromiseLike<CloudResponse>;
+  range(from: number, to: number): PromiseLike<CloudResponse>;
 }
 interface CloudQuery extends CloudRequest {
   select(columns?: string): CloudQuery;

@@ -11,15 +11,21 @@ export const DASHBOARD_WIDGETS = [
   { id: "decks", title: "Angepinnte Stapel", description: "Angepinnte Stapel sofort lernen.", width: "small" },
   { id: "todos", title: "To-dos", description: "Eigene Aufgaben und die aus dem Planer.", width: "small" },
   { id: "heatmap", title: "Lernaktivität", description: "Wann du gelernt hast und was ansteht.", width: "small" },
+  { id: "retention", title: "Erinnerungsquote", description: "Wie viel du bei Wiederholungen noch weißt.", width: "small" },
+  { id: "study-time", title: "Lernzeit", description: "Wie lange du in den letzten 7 Tagen gelernt hast.", width: "small" },
+  { id: "hard-cards", title: "Schwierige Karten", description: "Karten, die du oft vergisst, sofort lernen.", width: "small" },
 ] as const;
 export type DashboardWidgetId = typeof DASHBOARD_WIDGETS[number]["id"];
 /** `color` is the tile colour chosen in the editor; heatmap and timer keep their own browser-local colour instead. */
 export interface DashboardWidget { id: DashboardWidgetId; color?: string }
+/** Added later and only on request: start pages that exist keep their layout. */
+const OPTIONAL_WIDGETS: ReadonlySet<string> = new Set(["retention", "study-time", "hard-cards"]);
+export const defaultDashboardWidgets = (): DashboardWidget[] => DASHBOARD_WIDGETS.filter(({ id }) => !OPTIONAL_WIDGETS.has(id)).map(({ id }) => ({ id }));
 interface DashboardTodo { id: string; text: string; done: boolean }
 export interface DashboardPreferences { widgets: DashboardWidget[]; todos: DashboardTodo[] }
 
 export function normalizeDashboardPreferences(value: unknown): DashboardPreferences {
-  const defaults = { widgets: DASHBOARD_WIDGETS.map(({ id }) => ({ id })), todos: [] };
+  const defaults = { widgets: defaultDashboardWidgets(), todos: [] };
   if (!value || typeof value !== "object") return defaults;
   const data = value as Record<string, unknown>;
   const seen = new Set<string>();

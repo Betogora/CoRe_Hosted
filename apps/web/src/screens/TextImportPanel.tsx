@@ -16,8 +16,6 @@ import {
   type TextImportOptions,
 } from "#core/textImport.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
-import { SoftPanel } from "../ui/coreUi.tsx";
-import { MetricRow } from "../ui/MetricRow.tsx";
 import { CoreSelect, DeckSelect } from "../ui/selectUi.tsx";
 import { useUnloadWarning } from "../useUnloadWarning.ts";
 import { IMPORT_COLUMNS, ImportSamplePreview } from "./ApkgImportPanel.tsx";
@@ -125,12 +123,8 @@ export function TextImportPreview({ parsed, fileName, decks, listDeckContents, o
   }
 
   return (
-    <div className={`grid items-start gap-4 ${samples.length ? IMPORT_COLUMNS : ""}`}>
-      <SoftPanel className="grid gap-6 p-4 sm:p-6" aria-busy={importing || undefined}>
-        <MetricRow aria-label="Inhalt der Datei" items={[
-          { label: "Zeilen", value: parsed.rows.length.toLocaleString("de-DE") },
-          { label: "Trennzeichen", value: SEPARATOR_LABELS[parsed.separator] ?? `„${parsed.separator}“` },
-        ]} />
+    <div className={`grid items-start gap-x-10 gap-y-8 ${samples.length ? IMPORT_COLUMNS : ""}`}>
+      <section className="grid min-w-0 content-start gap-6" aria-busy={importing || undefined}>
 
         <div className="grid gap-4 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           {decks.length > 0 ? (
@@ -188,7 +182,7 @@ export function TextImportPreview({ parsed, fileName, decks, listDeckContents, o
         <ActionButton type="button" variant="primary" icon={Database} className="w-full sm:max-lg:w-auto sm:max-lg:justify-self-end" loading={importing} disabled={!canImport} onClick={() => void runImport()}>
           {plan ? `${plan.cardCount.toLocaleString("de-DE")} ${plan.cardCount === 1 ? "Karte" : "Karten"} importieren` : "Karten importieren"}
         </ActionButton>
-      </SoftPanel>
+      </section>
 
       {samples.length > 0 ? <ImportSamplePreview className="lg:sticky lg:top-[var(--shell-sticky-top)]" samples={samples} urlsBySha1={NO_SAMPLE_MEDIA} /> : null}
     </div>
@@ -218,7 +212,7 @@ export function TextImportPanel({ file, onChooseOtherFile, onDraftStateChange, .
 
   return (
     <div className="grid gap-4">
-      <ImportFileCard file={file} data-testid="text-import-file" action={<ActionButton type="button" variant="secondary" aria-label="Andere Datei auswählen" disabled={importing} onClick={onChooseOtherFile}>Andere Datei</ActionButton>}>
+      <ImportFileCard file={file} detail={read && "parsed" in read ? `${read.parsed.rows.length.toLocaleString("de-DE")} ${read.parsed.rows.length === 1 ? "Zeile" : "Zeilen"}, Trennzeichen: ${SEPARATOR_LABELS[read.parsed.separator] ?? `„${read.parsed.separator}“`}` : undefined} data-testid="text-import-file" action={<ActionButton type="button" variant="secondary" aria-label="Andere Datei auswählen" disabled={importing} onClick={onChooseOtherFile}>Andere Datei</ActionButton>}>
         {read && "error" in read ? <p className="core-status-error mt-4 core-body" role="alert">{read.error}</p> : null}
       </ImportFileCard>
       {read && "parsed" in read ? <TextImportPreview parsed={read.parsed} fileName={file.name} onImportingChange={setImporting} {...previewProps} /> : null}

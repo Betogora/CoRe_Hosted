@@ -32,11 +32,14 @@ export function aiQuotaMonth({ resetsAt }: Pick<AiQuotaStatus, "resetsAt">) {
   };
 }
 
-export function aiQuotaText(status: AiQuotaStatus, feature: AiFeature, block: AiQuotaBlock) {
-  if (block.reason === AI_NOT_IN_PLAN) return `${NOT_IN_PLAN[feature]} gibt es ab ${AI_PLAN_NAMES[block.from]}. Du hast ${AI_PLAN_NAMES[status.plan]}.`;
+/** Why the plan does not cover the order, and what the account has or gets instead. */
+export function aiQuotaMessage(status: AiQuotaStatus, feature: AiFeature, block: AiQuotaBlock) {
+  if (block.reason === AI_NOT_IN_PLAN) return { reason: `${NOT_IN_PLAN[feature]} gibt es ab ${AI_PLAN_NAMES[block.from]}.`, detail: `Du hast ${AI_PLAN_NAMES[status.plan]}.` };
   const { month, next } = aiQuotaMonth(status);
-  return `Deine ${block.limit.toLocaleString("de-DE")} ${FEATURE_NOUNS[feature]} für ${month} sind aufgebraucht. Ab ${next} gibt es neue.`;
+  return { reason: `Deine ${block.limit.toLocaleString("de-DE")} ${FEATURE_NOUNS[feature]} für ${month} sind aufgebraucht.`, detail: `Ab ${next} gibt es neue.` };
 }
+
+const aiQuotaText = (...args: Parameters<typeof aiQuotaMessage>) => Object.values(aiQuotaMessage(...args)).join(" ");
 
 /** For actions without a place for the notice: says why the plan does not cover the order. */
 export function allowsAiOrder({ status, openPlan }: AiPlanAccess, feature: AiFeature, showToast: (message: string, options: ToastOptions) => void) {

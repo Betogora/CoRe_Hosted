@@ -1,24 +1,33 @@
 import React from "react";
-import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, FileText, Loader2, Minus, Plus, Scan, Search } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Loader2, Minus, Plus, Search } from "lucide-react";
 import { loadPdfJs } from "../pdfRuntime.ts";
 import { findPdfMatches, type PdfItemRange, type PdfMatch, type PdfTextItem } from "../pdfSearch.ts";
 import { normalizePdfSelectionText } from "../pdfSelection.ts";
 import type { TransientSourceDocument } from "../documentModel.ts";
 import { CloseButton, IconButton } from "./actionUi.tsx";
+import { CoreTooltip } from "./tooltipUi.tsx";
 
 const MIN_ZOOM = 0.7;
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 0.1;
 const PAGE_HORIZONTAL_PADDING = 32;
 
+/** Moves only the document. `scrollIntoView` would also scroll the page and carry the controls out of sight. */
+function scrollDocumentTo(target: Element | null | undefined, block: "start" | "center") {
+  const container = target?.closest(".core-pdf-scroll");
+  if (!target || !container) return;
+  const outer = container.getBoundingClientRect(), inner = target.getBoundingClientRect();
+  const left = inner.left < outer.left ? inner.left - outer.left : inner.right > outer.right ? inner.right - outer.right : 0;
+  container.scrollBy({ top: inner.top - outer.top - (block === "center" ? (outer.height - inner.height) / 2 : 0), left: block === "center" ? left : 0, behavior: "instant" });
+}
+
 function clampZoom(value: number) {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 10) / 10));
 }
 
-export function getPdfPageWindow(pageCount: number, currentPage: number) {
-  const firstPage = Math.max(1, currentPage - 2);
-  const lastPage = Math.min(pageCount, currentPage + 2);
-  return { firstPage, lastPage };
+/** The pages in view and one on each side. */
+export function getPdfPageWindow(pageCount: number, firstVisible: number, lastVisible: number) {
+  return { firstPage: Math.max(1, firstVisible - 1), lastPage: Math.min(pageCount, lastVisible + 1) };
 }
 
 interface PdfPageEntry {
@@ -77,19 +86,20 @@ function pdfErrorMessage(error: { name?: string } | null) {
   return "Das PDF konnte nicht angezeigt werden.";
 }
 
-function PdfPage({ entry, pdfjs, scale, matches, reveal }: {
+function PdfPage({ entry, pdfjs, scale, matches, reveal, revealedRef }: {
   entry: PdfPageEntry & { page: any };
   pdfjs: PdfRuntime;
   scale: number;
   matches: readonly PageMatchRange[];
   /** Changes whenever the current hit, on this page, should scroll into view; 0 while it lies elsewhere. */
   reveal: number;
+  /** The last value shown, kept above the pages because they come and go while scrolling. */
+  revealedRef: React.RefObject<number>;
 }) {
   const shellRef = React.useRef<HTMLDivElement>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const textLayerRef = React.useRef<HTMLDivElement>(null);
   const renderedTextRef = React.useRef<{ textDivs: HTMLElement[]; textContentItemsStr: string[] } | null>(null);
-  const revealedRef = React.useRef(0);
   const [textVersion, setTextVersion] = React.useState(0);
   const viewport = React.useMemo(() => entry.page.getViewport({ scale }), [entry.page, scale]);
 
@@ -149,8 +159,8 @@ function PdfPage({ entry, pdfjs, scale, matches, reveal }: {
     const current = reveal && reveal !== revealedRef.current ? shellRef.current?.querySelector('mark[data-current="true"]') : null;
     if (!current) return;
     revealedRef.current = reveal;
-    current.scrollIntoView({ block: "center", inline: "nearest" });
-  }, [matches, reveal, textVersion]);
+    scrollDocumentTo(current, "center");
+  }, [matches, reveal, revealedRef, textVersion]);
 
   return (
     <div
@@ -166,13 +176,21 @@ function PdfPage({ entry, pdfjs, scale, matches, reveal }: {
   );
 }
 
+/** A long name gives way in the middle, so its ending stays readable. */
+export function SourceFileName({ name }: { name: string }) {
+  const split = Math.max(0, name.length - 12);
+  return <CoreTooltip label={name}><p className="core-pdf-title core-pdf-name"><span className="sr-only">{name}</span><span aria-hidden="true">{name.slice(0, split)}</span><span aria-hidden="true">{name.slice(split)}</span></p></CoreTooltip>;
+}
+
 interface PdfDocumentViewerProps {
   document: TransientSourceDocument;
   src: string;
   onSelection?: (text: string) => void;
+  /** Sits beside the search, for example to replace the file. */
+  action?: React.ReactNode;
 }
 
-export function PdfDocumentViewer({ document, src, onSelection }: PdfDocumentViewerProps) {
+export function PdfDocumentViewer({ document, src, onSelection, action }: PdfDocumentViewerProps) {
   const rootRef = React.useRef<HTMLDivElement>(null);
   const viewerRef = React.useRef<HTMLDivElement>(null);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
@@ -180,6 +198,11 @@ export function PdfDocumentViewer({ document, src, onSelection }: PdfDocumentVie
   /** The text of every page, also the ones not rendered, read once per document for the search. */
   const pageTextsRef = React.useRef<{ pdf: unknown; texts: Promise<PdfTextItem[][]> } | null>(null);
   const currentPageRef = React.useRef(1);
+  const revealedRef = React.useRef(0);
+  /** The page asked for; near the end it may not reach the top edge, yet it is the current one until the reader scrolls. */
+  const jumpedToRef = React.useRef<number | null>(null);
+  /** The page at the top edge and how much of it, as a share, is already above. */
+  const readingPositionRef = React.useRef({ page: 1, offset: 0 });
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchFocus, setSearchFocus] = React.useState(0);
   const [query, setQuery] = React.useState("");
@@ -194,6 +217,9 @@ export function PdfDocumentViewer({ document, src, onSelection }: PdfDocumentVie
   const [pages, setPages] = React.useState<PdfPageEntry[]>([]);
   const [containerWidth, setContainerWidth] = React.useState(640);
   const [currentPage, setCurrentPage] = React.useState(1);
+  const [visiblePages, setVisiblePages] = React.useState({ first: 1, last: 1 });
+  /** The page number being typed; null shows the page in view. */
+  const [pageDraft, setPageDraft] = React.useState<string | null>(null);
   const [zoom, setZoom] = React.useState(1);
   const [status, setStatus] = React.useState("loading");
   const [errorMessage, setErrorMessage] = React.useState("");
@@ -221,6 +247,8 @@ export function PdfDocumentViewer({ document, src, onSelection }: PdfDocumentVie
     setPages([]);
     setPdfDocument(null);
     setCurrentPage(1);
+    setVisiblePages({ first: 1, last: 1 });
+    readingPositionRef.current = { page: 1, offset: 0 };
 
     async function loadDocument() {
       const runtime = await loadPdfJs();
@@ -256,10 +284,24 @@ export function PdfDocumentViewer({ document, src, onSelection }: PdfDocumentVie
     };
   }, [src]);
 
+  // A loaded page replaces its placeholder element, so every change of the pages observes anew.
+  React.useEffect(() => {
+    if (!scrollElement || pages.length === 0 || typeof IntersectionObserver === "undefined") return undefined;
+    const inView = new Set<number>();
+    const observer = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) inView[isIntersecting ? "add" : "delete"](Number((target as HTMLElement).dataset.pdfPageNumber));
+      if (!inView.size) return;
+      const first = Math.min(...inView), last = Math.max(...inView);
+      setVisiblePages((current) => current.first === first && current.last === last ? current : { first, last });
+    }, { root: scrollElement });
+    viewerRef.current?.querySelectorAll("[data-pdf-page-number]").forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [pages, scrollElement]);
+
   React.useEffect(() => {
     if (!pdfDocument || pages.length === 0) return undefined;
     let disposed = false;
-    const { firstPage, lastPage } = getPdfPageWindow(pages.length, currentPage);
+    const { firstPage, lastPage } = getPdfPageWindow(pages.length, visiblePages.first, visiblePages.last);
     const missingPageNumbers = pages
       .filter((entry) => entry.pageNumber >= firstPage && entry.pageNumber <= lastPage && !entry.page)
       .map((entry) => entry.pageNumber);
@@ -283,7 +325,7 @@ export function PdfDocumentViewer({ document, src, onSelection }: PdfDocumentVie
       if (!disposed) console.error("PDF-Seitenfenster konnte nicht geladen werden.", error);
     });
     return () => { disposed = true; };
-  }, [currentPage, pdfDocument, pages.length]);
+  }, [pdfDocument, pages.length, visiblePages]);
 
   React.useEffect(() => {
     if (!scrollElement || pages.length === 0) return undefined;
@@ -292,13 +334,15 @@ export function PdfDocumentViewer({ document, src, onSelection }: PdfDocumentVie
       frame = null;
       const containerRect = scrollElement.getBoundingClientRect();
       const target = containerRect.top + Math.min(120, containerRect.height * 0.25);
-      let closest = { pageNumber: 1, distance: Number.POSITIVE_INFINITY };
-      viewerRef.current?.querySelectorAll<HTMLElement>("[data-pdf-page-number]").forEach((element) => {
-        const rect = element.getBoundingClientRect();
-        const distance = Math.abs(rect.top - target);
-        if (distance < closest.distance) closest = { pageNumber: Number(element.dataset.pdfPageNumber), distance };
-      });
-      if (Number.isFinite(closest.pageNumber)) setCurrentPage(closest.pageNumber);
+      const elements = [...viewerRef.current?.querySelectorAll<HTMLElement>("[data-pdf-page-number]") ?? []];
+      const atEnd = scrollElement.scrollTop > 0 && scrollElement.scrollTop + scrollElement.clientHeight >= scrollElement.scrollHeight - 2;
+      const inView = (atEnd ? undefined : elements.filter((element) => element.getBoundingClientRect().top <= target).at(-1)) ?? elements.at(atEnd ? -1 : 0);
+      if (!inView) return;
+      const top = elements.filter((element) => element.getBoundingClientRect().top <= containerRect.top).at(-1) ?? elements[0];
+      const rect = top.getBoundingClientRect();
+      readingPositionRef.current = { page: Number(top.dataset.pdfPageNumber), offset: (containerRect.top - rect.top) / rect.height };
+      setCurrentPage(jumpedToRef.current ?? Number(inView.dataset.pdfPageNumber));
+      jumpedToRef.current = null;
     };
     const onScroll = () => {
       if (frame == null) frame = window.requestAnimationFrame(updateCurrentPage);
@@ -313,13 +357,23 @@ export function PdfDocumentViewer({ document, src, onSelection }: PdfDocumentVie
 
   currentPageRef.current = currentPage;
 
+  // Another scale resizes every page above; the passage being read stays at the top edge.
+  React.useLayoutEffect(() => {
+    const { page, offset } = readingPositionRef.current;
+    const element = viewerRef.current?.querySelector(`[data-pdf-page-number="${page}"]`);
+    if (!scrollElement || !element || (page === 1 && offset <= 0)) return;
+    const rect = element.getBoundingClientRect();
+    scrollElement.scrollBy({ top: rect.top + offset * rect.height - scrollElement.getBoundingClientRect().top, behavior: "instant" });
+  }, [containerWidth, scrollElement, zoom]);
+
   const showMatch = React.useCallback((found: PdfMatch[], index: number) => {
     const match = found[index];
     if (!match) return;
     setCurrentMatch(index);
     setReveal((value) => value + 1);
+    jumpedToRef.current = null;
     setCurrentPage(match.page);
-    viewerRef.current?.querySelector(`[data-pdf-page-number="${match.page}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (match.page !== currentPageRef.current) scrollDocumentTo(viewerRef.current?.querySelector(`[data-pdf-page-number="${match.page}"]`), "start");
   }, []);
 
   React.useEffect(() => {
@@ -408,9 +462,19 @@ export function PdfDocumentViewer({ document, src, onSelection }: PdfDocumentVie
   const searchCount = !query.trim() ? "" : searching ? "Suche läuft …" : matches.length ? `${currentMatch + 1} von ${matches.length}` : "Keine Treffer";
 
   function goToPage(pageNumber: number) {
+    if (!pages.length) return;
     const nextPage = Math.min(pages.length, Math.max(1, pageNumber));
-    viewerRef.current?.querySelector(`[data-pdf-page-number="${nextPage}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const before = scrollElement?.scrollTop;
+    scrollDocumentTo(viewerRef.current?.querySelector(`[data-pdf-page-number="${nextPage}"]`), "start");
+    // Without a scroll no event follows that would clear it.
+    jumpedToRef.current = scrollElement?.scrollTop === before ? null : nextPage;
     setCurrentPage(nextPage);
+  }
+
+  function submitPage() {
+    const page = Number(pageDraft);
+    setPageDraft(null);
+    if (page) goToPage(page);
   }
 
   function captureSelection() {
@@ -427,80 +491,87 @@ export function PdfDocumentViewer({ document, src, onSelection }: PdfDocumentVie
 
   const pageCount = pages.length;
 
-  return (
-    <div ref={rootRef} className="min-h-[40rem] overflow-hidden rounded-panel border border-core-border bg-core-subtle" data-testid="pdf-document-viewer">
-      <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-core-border bg-core-surface px-4 py-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-control bg-core-subtle text-core-action">
-            <FileText size={18} aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate core-body font-semibold text-core-text">{document?.fileName ?? "PDF"}</p>
-            <p className="truncate core-caption font-medium text-core-muted" role="status" aria-live="polite">
-              {status === "ready" ? `Seite ${currentPage} von ${pageCount}` : status === "loading" ? "PDF wird geladen." : "PDF nicht verfügbar."}
-            </p>
-          </div>
-        </div>
+  const ready = status === "ready";
+  const showSearch = searchOpen && ready;
+  const pageControls = (
+    <div className="core-pdf-group" role="group" aria-label="Seite">
+      <IconButton type="button" variant="ghost" icon={ChevronLeft} label="Vorherige PDF-Seite" aria-disabled={!ready || currentPage <= 1} onClick={() => { if (currentPage > 1) goToPage(currentPage - 1); }} />
+      <label className="core-pdf-page-field">
+        <input
+          aria-label="PDF-Seite"
+          inputMode="numeric"
+          disabled={!ready}
+          style={{ width: `${Math.max(2, String(pageCount).length) + 1.5}ch` }}
+          value={pageDraft ?? (pageCount ? String(currentPage) : "–")}
+          onFocus={(event) => event.target.select()}
+          onChange={(event) => setPageDraft(event.target.value.replace(/\D/g, ""))}
+          onBlur={() => submitPage()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") { event.preventDefault(); const field = event.currentTarget; submitPage(); requestAnimationFrame(() => field.select()); }
+            if (event.key === "Escape" && pageDraft !== null) { event.preventDefault(); event.stopPropagation(); setPageDraft(null); }
+          }}
+        />
+        <span aria-hidden="true">/ {pageCount || "–"}</span>
+      </label>
+      <IconButton type="button" variant="ghost" icon={ChevronRight} label="Nächste PDF-Seite" aria-disabled={!ready || currentPage >= pageCount} onClick={() => { if (currentPage < pageCount) goToPage(currentPage + 1); }} />
+    </div>
+  );
+  const zoomControls = (
+    <div className="core-pdf-group" role="group" aria-label="Zoom">
+      <IconButton type="button" variant="ghost" icon={Minus} label="PDF verkleinern" aria-disabled={!ready || zoom <= MIN_ZOOM} onClick={() => setZoom((value) => clampZoom(value - ZOOM_STEP))} />
+      <CoreTooltip label="An Breite anpassen"><button type="button" onClick={() => setZoom(1)} aria-disabled={!ready || zoom === 1} className="core-action-ghost core-pdf-zoom" data-changed={zoom !== 1 || undefined} aria-label={`Zoom ${Math.round(zoom * 100)} %, an Breite anpassen`}>{Math.round(zoom * 100)} %</button></CoreTooltip>
+      <IconButton type="button" variant="ghost" icon={Plus} label="PDF vergrößern" aria-disabled={!ready || zoom >= MAX_ZOOM} onClick={() => setZoom((value) => clampZoom(value + ZOOM_STEP))} />
+    </div>
+  );
 
-        <div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="PDF-Navigation">
-          <button type="button" onClick={openSearch} disabled={status !== "ready"} className="core-pdf-control" aria-label="Im PDF suchen" aria-keyshortcuts="Control+F Meta+F" aria-expanded={searchOpen}>
+  return (
+    <div ref={rootRef} className="core-pdf" data-testid="pdf-document-viewer">
+      <p className="sr-only" role="status" aria-live="polite">{ready ? `Seite ${currentPage} von ${pageCount}` : status === "loading" ? "PDF wird geladen." : "PDF nicht verfügbar."}</p>
+      <div className="core-pdf-head" data-searching={showSearch || undefined}>
+        {showSearch ? (
+          <div className="core-pdf-title core-pdf-search" role="search" data-testid="pdf-search">
             <Search size={16} aria-hidden="true" />
-          </button>
-          <span className="mx-1 h-6 w-px bg-core-border" aria-hidden="true" />
-          <button type="button" onClick={() => goToPage(currentPage - 1)} disabled={status !== "ready" || currentPage <= 1} className="core-pdf-control" aria-label="Vorherige PDF-Seite">
-            <ChevronLeft size={17} aria-hidden="true" />
-          </button>
-          <span className="min-w-16 text-center core-caption font-semibold text-core-secondary" aria-hidden="true">{pageCount ? `${currentPage}/${pageCount}` : "–"}</span>
-          <button type="button" onClick={() => goToPage(currentPage + 1)} disabled={status !== "ready" || currentPage >= pageCount} className="core-pdf-control" aria-label="Nächste PDF-Seite">
-            <ChevronRight size={17} aria-hidden="true" />
-          </button>
-          <span className="mx-1 h-6 w-px bg-core-border" aria-hidden="true" />
-          <button type="button" onClick={() => setZoom((value) => clampZoom(value - ZOOM_STEP))} disabled={status !== "ready" || zoom <= MIN_ZOOM} className="core-pdf-control" aria-label="PDF verkleinern">
-            <Minus size={16} aria-hidden="true" />
-          </button>
-          <button type="button" onClick={() => setZoom(1)} disabled={status !== "ready" || zoom === 1} className="core-pdf-control min-w-16 px-2" aria-label="PDF an Breite anpassen">
-            <Scan size={15} aria-hidden="true" />
-            {Math.round(zoom * 100)}%
-          </button>
-          <button type="button" onClick={() => setZoom((value) => clampZoom(value + ZOOM_STEP))} disabled={status !== "ready" || zoom >= MAX_ZOOM} className="core-pdf-control" aria-label="PDF vergrößern">
-            <Plus size={16} aria-hidden="true" />
-          </button>
-        </div>
+            <input
+              ref={searchInputRef}
+              value={query}
+              placeholder="Im PDF suchen"
+              aria-label="Im PDF suchen"
+              aria-describedby={searchCountId}
+              autoComplete="off"
+              enterKeyHint="search"
+              spellCheck={false}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  stepMatch(event.shiftKey ? -1 : 1);
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  closeSearch();
+                }
+              }}
+            />
+            <span id={searchCountId} role="status" aria-live="polite" data-testid="pdf-search-count">{searchCount}</span>
+          </div>
+        ) : <SourceFileName name={document?.fileName ?? "PDF"} />}
+        {showSearch ? (
+          <div className="core-pdf-group core-pdf-actions" role="group" aria-label="Treffer">
+            <IconButton type="button" label="Vorheriger Treffer" icon={ChevronUp} variant="ghost" disabled={!matches.length} onClick={() => stepMatch(-1)} />
+            <IconButton type="button" label="Nächster Treffer" icon={ChevronDown} variant="ghost" disabled={!matches.length} onClick={() => stepMatch(1)} />
+            <CloseButton label="Suche schließen" onClick={closeSearch} />
+          </div>
+        ) : (
+          <div className="core-pdf-group core-pdf-actions">
+            <CoreTooltip label="Im PDF suchen (Strg+F)"><IconButton type="button" variant="ghost" icon={Search} label="Im PDF suchen" aria-keyshortcuts="Control+F Meta+F" disabled={!ready} onClick={openSearch} /></CoreTooltip>
+            {action}
+          </div>
+        )}
+        <div className="core-pdf-navigation">{pageControls}{zoomControls}</div>
       </div>
 
-      {searchOpen && status === "ready" ? (
-        <div className="flex min-w-0 items-center gap-2 border-b border-core-border bg-core-surface px-4 py-2" role="search" data-testid="pdf-search">
-          <input
-            ref={searchInputRef}
-            className="core-field min-w-0 flex-1"
-            value={query}
-            placeholder="Im PDF suchen"
-            aria-label="Im PDF suchen"
-            aria-describedby={searchCountId}
-            autoComplete="off"
-            enterKeyHint="search"
-            spellCheck={false}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                stepMatch(event.shiftKey ? -1 : 1);
-              } else if (event.key === "Escape") {
-                event.preventDefault();
-                event.stopPropagation();
-                closeSearch();
-              }
-            }}
-          />
-          <span id={searchCountId} className="min-w-16 text-center core-caption font-semibold tabular-nums text-core-secondary" role="status" aria-live="polite" data-testid="pdf-search-count">{searchCount}</span>
-          <IconButton type="button" label="Vorheriger Treffer" icon={ChevronUp} variant="ghost" disabled={!matches.length} onClick={() => stepMatch(-1)} />
-          <IconButton type="button" label="Nächster Treffer" icon={ChevronDown} variant="ghost" disabled={!matches.length} onClick={() => stepMatch(1)} />
-          <CloseButton label="Suche schließen" onClick={closeSearch} />
-        </div>
-      ) : null}
-
       {status === "error" ? (
-        <div className="grid min-h-[37rem] place-items-center px-6 text-center" role="alert">
+        <div className="grid min-h-[20rem] place-items-center px-6 text-center" role="alert">
           <div className="max-w-md">
             <AlertCircle className="mx-auto text-core-danger" size={28} aria-hidden="true" />
             <p className="mt-3 font-semibold text-core-text">{errorMessage}</p>
@@ -510,21 +581,21 @@ export function PdfDocumentViewer({ document, src, onSelection }: PdfDocumentVie
       ) : (
         <div
           ref={setScrollElement}
-          className="core-pdf-scroll min-h-[37rem]"
+          className="core-pdf-scroll"
           onPointerUp={captureSelection}
           onKeyUp={captureSelection}
           tabIndex={0}
           aria-label="PDF-Dokument"
         >
           {status === "loading" ? (
-            <div className="grid min-h-[37rem] place-items-center core-body font-medium text-core-muted">
+            <div className="grid min-h-[20rem] place-items-center core-body font-medium text-core-muted">
               <span className="inline-flex items-center gap-2"><Loader2 className="animate-spin" size={18} aria-hidden="true" />PDF wird geladen.</span>
             </div>
           ) : (
             <div ref={viewerRef} className="core-pdf-pages">
               {pages.map((entry) => {
                 const scale = pageScale(entry, containerWidth, zoom);
-                if (pdfjs && entry.page) return <PdfPage key={entry.pageNumber} entry={entry as PdfPageEntry & { page: any }} pdfjs={pdfjs} scale={scale} matches={pageMatches.get(entry.pageNumber) ?? NO_MATCHES} reveal={currentMatchPage === entry.pageNumber ? reveal : 0} />;
+                if (pdfjs && entry.page) return <PdfPage key={entry.pageNumber} entry={entry as PdfPageEntry & { page: any }} pdfjs={pdfjs} scale={scale} matches={pageMatches.get(entry.pageNumber) ?? NO_MATCHES} reveal={currentMatchPage === entry.pageNumber ? reveal : 0} revealedRef={revealedRef} />;
                 return (
                   <div
                     key={entry.pageNumber}

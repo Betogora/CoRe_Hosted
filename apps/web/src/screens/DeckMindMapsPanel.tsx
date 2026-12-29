@@ -10,7 +10,7 @@ import { createLatestSaver } from "../latestSaver.ts";
 import { textToCardHtml } from "#core/richText.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
 import { useAiQuotaNotice } from "../ui/AiQuotaNotice.tsx";
-import { ActionDialog, CoreIconSegmentedControl, CoreSegmentedControl, SoftPanel } from "../ui/coreUi.tsx";
+import { ActionDialog, CoreIconSegmentedControl, CoreSegmentedControl } from "../ui/coreUi.tsx";
 import { ColorSwatchRow } from "../ui/ColorPicker.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
 import { CoreCheckbox, CoreSlider } from "../ui/formControls.tsx";
@@ -20,6 +20,7 @@ import { EditorToolbar, EditorToolbarContext } from "../ui/EditorToolbar.tsx";
 import { CoreSelect } from "../ui/selectUi.tsx";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
 import { useSaveShortcut } from "../ui/useSaveShortcut.ts";
+import { useLearningGeneration } from "../useLearningGeneration.ts";
 import { useUnloadWarning } from "../useUnloadWarning.ts";
 
 interface DeckMindMapsPanelProps { deck: Deck; userId: string; cloud?: SupabaseClient | null; onGenerateSummary?: (input: SummaryGenerationInput, signal: AbortSignal) => Promise<SummaryGenerationResult>; onDraftStateChange: (guard: CardDraftGuard | null) => void; }
@@ -57,9 +58,8 @@ function stageTransform(v: Viewport) { return `translate(${v.x}px, ${v.y}px) sca
 function inkPoints(points: readonly MindMapPoint[]) { return points.map((p) => `${p.x},${p.y}`).join(" "); }
 
 export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummary, onDraftStateChange }: DeckMindMapsPanelProps) {
-  const [generationScope, setGenerationScope] = React.useState<SummarySettings["scope"]>("tree"), [generating, setGenerating] = React.useState(false);
-  const quotaNotice = useAiQuotaNotice("summaries", generating);
-  const generationRef = React.useRef<AbortController | null>(null), [replaceRequest, setReplaceRequest] = React.useState<{ summary: LearningSummary; cards: number } | null>(null);
+  const [generationScope, setGenerationScope] = React.useState<SummarySettings["scope"]>("tree");
+  const [replaceRequest, setReplaceRequest] = React.useState<{ summary: LearningSummary; cards: number } | null>(null);
   const [summaries, setSummaries] = React.useState<LearningSummary[]>([]), [summaryId, setSummaryId] = React.useState("");
   const [loading, setLoading] = React.useState(true), [loadError, setLoadError] = React.useState(""), [retry, setRetry] = React.useState(0);
   const [draft, setDraft] = React.useState<LearningMindMap | null>(null), [saved, setSaved] = React.useState<LearningMindMap | null>(null);
@@ -79,6 +79,12 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
   const imageUrlsRef = React.useRef(new Map<string, string>()), loadingImageIds = React.useRef(new Set<string>()), [, setImageUrlVersion] = React.useState(0);
   const savedRef = React.useRef(saved), [saveFailed, setSaveFailed] = React.useState(false), lastSaveRef = React.useRef<{ unsynced: boolean; overwritten: boolean } | null>(null);
   const account = React.useMemo(() => ({ userId, cloud }), [userId, cloud]);
+  const generation = useLearningGeneration<SummarySettings["scope"], LearningSummary>({
+    userId, deckId: deck.id, tab: "mind-map", deckName: deck.name, ready: !loading && draft !== null, fallbackError: "Die KI hat keine brauchbare Zusammenfassung geliefert. Versuche es erneut.",
+    onDone(stored) { setSummaries((items) => [stored, ...items.filter((item) => item.id !== stored.id)]); setSummaryId(stored.id); buildFromSummary(stored); },
+    onFailed(message, scope) { setGenerationScope(scope); setCreateFromSummary(true); setError(message); },
+  });
+  const generating = generation.running !== null, quotaNotice = useAiQuotaNotice("summaries", generating);
   savedRef.current = saved;
   const [createFromSummary, setCreateFromSummary] = React.useState(false), [sourceOpen, setSourceOpen] = React.useState(false);
   const [cardTextTools, setCardTextTools] = React.useState<HTMLDivElement | null>(null), [freeTextTools, setFreeTextTools] = React.useState<HTMLDivElement | null>(null);
@@ -135,7 +141,6 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
   React.useEffect(() => () => { for (const url of imageUrlsRef.current.values()) URL.revokeObjectURL(url); imageUrlsRef.current.clear(); }, [userId]);
   React.useEffect(() => { onDraftStateChange(dirty || readingImages ? { focus: () => canvasRef.current?.focus(), save: persist } : null); }, [dirty, readingImages, persist, onDraftStateChange]);
   React.useEffect(() => () => onDraftStateChange(null), [onDraftStateChange]);
-  React.useEffect(() => () => generationRef.current?.abort(), []);
   React.useEffect(() => { textSessionRef.current = null; }, [editing]);
   // A narrow row scrolls; the controls of another tool start at its beginning again.
   React.useEffect(() => { toolsRef.current?.scrollTo({ left: 0 }); }, [mode, designTool]);
@@ -183,18 +188,15 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
     if (tree && tree.edited && mode === "auto") { setReplaceRequest({ summary, cards: tree.cards }); return; }
     run(() => { const next = tree && mode !== "beside" ? replaceMindMapFromSummary(current, tree.sourceId, summary) : addMindMapFromSummary(current, summary); update(next); setCreateFromSummary(false); setEditing(null); requestAnimationFrame(() => fit(next)); });
   }
-  async function generateSummaryAndMap() {
-    if (!onGenerateSummary || generationRef.current) return;
-    const controller = new AbortController(); generationRef.current = controller; setGenerating(true); setError(""); setNotice("");
-    try {
-      const title = deck.name.trim().slice(0, 120) || "Zusammenfassung", settings = { ...createSummarySettings(), scope: generationScope };
-      const result = await onGenerateSummary({ deckId: deck.id, title, settings, source: null }, controller.signal);
-      if (controller.signal.aborted) return;
-      const { saved: stored } = await saveLearningSummary(account, { ...createLearningSummary(deck.id, title, settings), ...result });
-      if (controller.signal.aborted) return;
-      setSummaries((items) => [stored, ...items]); setSummaryId(stored.id); buildFromSummary(stored);
-    } catch (cause: unknown) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Die KI hat keine brauchbare Zusammenfassung geliefert. Versuche es erneut."); }
-    finally { if (generationRef.current === controller) { generationRef.current = null; setGenerating(false); } }
+  function generateSummaryAndMap() {
+    if (!onGenerateSummary) return;
+    setError(""); setNotice("");
+    const title = deck.name.trim().slice(0, 120) || "Zusammenfassung", settings = { ...createSummarySettings(), scope: generationScope };
+    generation.start(generationScope, async (signal) => {
+      const result = await onGenerateSummary({ deckId: deck.id, title, settings, source: null }, signal);
+      signal.throwIfAborted();
+      return (await saveLearningSummary(account, { ...createLearningSummary(deck.id, title, settings), ...result })).saved;
+    });
   }
   function fit(map = draftRef.current) {
     const canvas = canvasRef.current; if (!canvas || !map) return;
@@ -393,6 +395,17 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
   const nodeById = new Map(draft.nodes.map((n) => [n.id, n]));
   const endpoint = (id: string): { id: string; rect: MindMapRect } | undefined => { const n = nodeById.get(id); return n ? { id: n.id, rect: mindMapNodeRect(n, n.id === editing || n.id === expanded) } : undefined; };
   const selectedSummary = summaries.find((s) => s.id === summaryId), selectedTree = createFromSummary && selectedSummary ? mindMapSummaryTree(draft, selectedSummary.id) : null;
+  const sourceShown = createFromSummary || generating;
+  const sourceTools = !sourceShown ? null : summaries.length && !generating ? <div className="core-editor-tool-group core-mindmap-source-tools" role="group" aria-label="Mindmap aus Zusammenfassung">
+    {summaries.length > 1 ? <CoreSelect className="w-full sm:w-auto sm:max-w-xs" ariaLabel="Zusammenfassung für Mindmap" value={summaryId} options={summaries.map((s) => ({ value: s.id, label: s.title }))} onValueChange={setSummaryId}/> : <p className="core-body min-w-0 break-words px-2">Aus „{summaries[0].title}“</p>}
+    <ActionButton variant="primary" disabled={!selectedSummary} onClick={() => { if (selectedSummary) buildFromSummary(selectedSummary); }}>{selectedTree ? "Neu erstellen" : "Mindmap erstellen"}</ActionButton>
+  </div> : quotaNotice || !onGenerateSummary ? null : <div className="core-editor-tool-group core-mindmap-source-tools" role="group" aria-label="Mindmap mit KI erstellen">
+    <ActionButton className="min-w-0 max-w-full whitespace-normal [text-wrap:balance] [&>span]:text-left" variant="primary" icon={Sparkles} loading={generating} onClick={generateSummaryAndMap}>Zusammenfassung und Mindmap erstellen</ActionButton>
+    <CoreCheckbox label="Unterstapel einbeziehen" checked={(generation.running ?? generationScope) === "tree"} disabled={generating} onCheckedChange={(checked) => setGenerationScope(checked ? "tree" : "deck")}/>
+    {generating && <ActionButton variant="secondary" disabled={generation.cancelling} onClick={generation.cancel}>KI-Erstellung abbrechen</ActionButton>}
+  </div>;
+  const sourceNotice = !sourceShown ? null : generating ? <StatusMessage tone="info" announce="polite">{generation.cancelling ? "Wird abgebrochen …" : "Zusammenfassung wird erstellt …"}</StatusMessage>
+    : summaries.length ? null : quotaNotice ? quotaNotice : onGenerateSummary ? null : <p className="core-body">Erstelle zuerst eine Zusammenfassung.</p>;
   return <section className={`core-mindmap-panel min-w-0${fullscreen ? " is-fullscreen" : ""}`} data-testid="deck-mindmaps-panel" aria-label="Mindmaps" aria-busy={busy || readingImages}>
     {error && <div className="grid gap-2"><StatusMessage tone="error" announce="assertive">{error}</StatusMessage>{saveFailed && <ActionButton variant="secondary" onClick={() => { setError(""); void persist(); }}>Erneut speichern</ActionButton>}</div>}
     {readingImages && <StatusMessage tone="info" announce="polite">Bilder werden geladen …</StatusMessage>}
@@ -402,7 +415,7 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
         <div className="core-mindmap-fixed-actions">
           <ActionButton variant="secondary" icon={Plus} disabled={draft.nodes.length >= MIND_MAP_LIMITS.nodes} onClick={() => addNode("root")}>Stichwort</ActionButton>
           <ActionButton variant="secondary" icon={StickyNote} disabled={draft.nodes.length >= MIND_MAP_LIMITS.nodes} onClick={() => addNode("root", "text")}>Textfeld</ActionButton>
-          {(summaries.length > 0 || onGenerateSummary) && <ActionButton className="core-mindmap-source-action" variant="secondary" icon={summaries.length ? FileText : Sparkles} disabled={generating} aria-expanded={createFromSummary} onClick={() => setCreateFromSummary(!createFromSummary)}>{summaries.length ? "Aus Zusammenfassung" : "Mit KI erstellen"}</ActionButton>}
+          {(summaries.length > 0 || onGenerateSummary) && <ActionButton className="core-mindmap-source-action" variant="secondary" icon={summaries.length ? FileText : Sparkles} disabled={generating} aria-expanded={createFromSummary || generating} onClick={() => setCreateFromSummary(!createFromSummary)}>{summaries.length ? "Aus Zusammenfassung" : "Mit KI erstellen"}</ActionButton>}
           <CoreTooltip label="Fläche leeren"><IconButton variant="destructive-quiet" icon={Trash2} label="Fläche leeren" disabled={!draft.nodes.length && !draft.strokes.length} onClick={() => setConfirmClear(true)}/></CoreTooltip>
         </div></>}
         actions={<CoreTooltip label={fullscreen ? "Vollbild beenden" : "Vollbild"}><IconButton variant="ghost" icon={fullscreen ? Minimize2 : Maximize2} label={fullscreen ? "Vollbild beenden" : "Vollbild"} aria-pressed={fullscreen} onClick={() => setFullscreen(!fullscreen)}/></CoreTooltip>}>
@@ -411,6 +424,7 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
               <CoreTooltip label={`Rückgängig (${MOD}+Z)`}><IconButton variant="ghost" icon={Undo2} label="Rückgängig" aria-keyshortcuts="Control+Z Meta+Z" disabled={!history.past.length} onClick={() => travel("past")}/></CoreTooltip>
               <CoreTooltip label={`Wiederholen (${MOD}+Y)`}><IconButton variant="ghost" icon={Redo2} label="Wiederholen" aria-keyshortcuts="Control+Y Meta+Shift+Z" disabled={!history.future.length} onClick={() => travel("future")}/></CoreTooltip>
             </div>
+            {sourceTools}
             {mode === "connect" && <>
               <div className="core-editor-tool-group"><CoreSegmentedControl ariaLabel="Verbindungslinien" value={draft.connectionColor} onValueChange={(connectionColor) => update({ ...draft, connectionColor })} options={[{ value: "gray", label: "Graue Linien" }, { value: "node", label: "Kastenfarben" }]}/></div>
               <p className="core-editor-tool-group core-caption text-core-muted" role="status">{linkFrom ? "Wähle nun die zweite Karte." : "Wähle zwei Karten zum Verbinden oder Trennen."}</p>
@@ -425,19 +439,7 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
         </EditorToolbarContext>
         <div ref={setCardTextTools} className="core-editor-toolbar-context core-mindmap-text-toolbar"/>
       </EditorToolbar>
-      {createFromSummary && <SoftPanel className="grid gap-3 p-4" aria-label="Mindmap aus Zusammenfassung">
-        {summaries.length ? <div className="flex min-w-0 flex-wrap items-center gap-3">
-          {summaries.length > 1 ? <CoreSelect className="w-full sm:w-auto sm:max-w-xs" ariaLabel="Zusammenfassung für Mindmap" value={summaryId} options={summaries.map((s) => ({ value: s.id, label: s.title }))} onValueChange={setSummaryId}/> : <p className="core-body min-w-0 break-words">Aus „{summaries[0].title}“</p>}
-          <ActionButton variant="primary" disabled={!selectedSummary} onClick={() => { if (selectedSummary) buildFromSummary(selectedSummary); }}>{selectedTree ? "Neu erstellen" : "Mindmap erstellen"}</ActionButton>
-        </div> : quotaNotice ? quotaNotice : onGenerateSummary ? <>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-            <ActionButton className="min-w-0 max-w-full whitespace-normal [text-wrap:balance] [&>span]:text-left" variant="primary" icon={Sparkles} loading={generating} onClick={() => void generateSummaryAndMap()}>Zusammenfassung und Mindmap erstellen</ActionButton>
-            <CoreCheckbox label="Unterstapel einbeziehen" checked={generationScope === "tree"} disabled={generating} onCheckedChange={(checked) => setGenerationScope(checked ? "tree" : "deck")}/>
-            {generating && <ActionButton variant="secondary" onClick={() => generationRef.current?.abort()}>KI-Erstellung abbrechen</ActionButton>}
-          </div>
-          {generating && <StatusMessage tone="info" announce="polite">Zusammenfassung wird erstellt …</StatusMessage>}
-        </> : <p className="core-body">Erstelle zuerst eine Zusammenfassung.</p>}
-      </SoftPanel>}
+      {sourceNotice && <section className="grid gap-3" aria-label="Mindmap aus Zusammenfassung">{sourceNotice}</section>}
       <div className="core-mindmap-canvas rounded-panel border border-core-border" ref={canvasRef} data-testid="mindmap-canvas" data-tool={mode === "design" ? designTool : mode} tabIndex={0} aria-label="Unendliche Mindmap-Fläche" onPointerDown={(e) => startGesture(e)} onPointerMove={moveGesture} onPointerUp={(e) => finishGesture(e)} onPointerCancel={(e) => finishGesture(e, true)} onDoubleClick={(e) => { if (e.target === e.currentTarget && mode === "idle") addNode("root", "keyword", worldPoint({ x: e.clientX, y: e.clientY })); }} onKeyDown={handleKeyDown} style={{ backgroundPosition: `${viewportRef.current.x}px ${viewportRef.current.y}px`, backgroundSize: `${Math.max(16, 24 * viewport.zoom)}px ${Math.max(16, 24 * viewport.zoom)}px` }}>
         <div ref={stageRef} className="core-mindmap-stage" style={{ transform: stageTransform(viewportRef.current) }}>
           {draft.boundaries.map((item) => { const r = mindMapBoundaryRect(draft, item); return <div key={item.id} role="button" tabIndex={0} aria-label={`Umrandung „${item.label || "Ohne Titel"}“ auswählen`} data-testid="mindmap-boundary" className={`core-mindmap-boundary shape-${item.shape}${selection.kind === "boundary" && primary === item.id ? " is-selected" : ""}`} style={{ left: r.x, top: r.y, width: r.width, height: r.height, borderColor: item.shape === "ellipse" ? "transparent" : inkColor(item.color), borderWidth: item.strokeWidth ?? 2, background: item.shape === "ellipse" ? "transparent" : `color-mix(in srgb, ${inkColor(item.fillColor)} ${(item.opacity ?? 0.08) * 100}%, transparent)` }} onPointerDown={(e) => startGesture(e, { kind: "boundary", id: item.id })} onClick={() => { select("boundary", item.id); setMode("edit"); }} onKeyDown={(e) => { if (e.key === "Enter") { select("boundary", item.id); setMode("edit"); } }} onContextMenu={(e) => { e.preventDefault(); select("boundary", item.id); setMode("edit"); }}>{item.shape === "ellipse" && <svg className="core-mindmap-boundary-ellipse" viewBox={`0 0 ${r.width} ${r.height}`} preserveAspectRatio="none" aria-hidden="true"><ellipse cx={r.width / 2} cy={r.height / 2} rx={r.width / 2 - (item.strokeWidth ?? 2)} ry={r.height / 2 - (item.strokeWidth ?? 2)} fill={inkColor(item.fillColor)} fillOpacity={item.opacity ?? 0.08} stroke={inkColor(item.color)} strokeWidth={item.strokeWidth ?? 2}/></svg>}{item.label && <span className="core-mindmap-group-label">{item.label}</span>}</div>; })}

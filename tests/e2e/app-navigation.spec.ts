@@ -41,8 +41,8 @@ test("[Vertrag: Navigation] auf dem Telefon trägt die Insel die Aktionen des Ta
   const content = page.getByRole("region", { name: "Seiteninhalt", exact: true });
 
   await page.goto("/pruefungen");
-  await expect(content.getByRole("button", { name: "Prüfung hinzufügen", exact: true })).toHaveCount(0);
-  await inIsland("Prüfung hinzufügen").click();
+  await expect(inIsland("Prüfung hinzufügen")).toHaveCount(0);
+  await content.getByRole("button", { name: "Prüfung planen", exact: true }).click();
   await expect(page.getByTestId("exam-plan-inspector")).toBeVisible();
   await expect(inIsland("Prüfung hinzufügen")).toHaveCount(0);
 
@@ -72,8 +72,8 @@ test("[Vertrag: Navigation] auf dem Telefon trägt die Insel die Aktionen des Ta
 test("[Vertrag: Navigation] scheitert das Nachladen der Insel, behalten die Seiten ihre Aktionen", async ({ page }) => {
   await page.route("**/IslandActions*", (route) => route.abort());
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/pruefungen");
-  await expect(page.getByRole("region", { name: "Seiteninhalt", exact: true }).getByRole("button", { name: "Prüfung hinzufügen", exact: true })).toBeVisible();
+  await page.goto("/kartenstapel");
+  await expect(page.getByRole("region", { name: "Seiteninhalt", exact: true }).getByRole("button", { name: "Lerneinstellungen", exact: true })).toBeVisible();
 });
 
 test("[Vertrag: Navigation] die Marke der Kommandoleiste folgt dem aktiven Ziel auch nach dem Nachladen des Erstellen-Menüs", async ({ page }) => {
