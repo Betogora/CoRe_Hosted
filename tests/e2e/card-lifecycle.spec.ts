@@ -709,6 +709,8 @@ test("[Vertrag: Duplikate als Suchfilter, Überzählige auswählen; Tags verwalt
   await manager.getByRole("textbox", { name: "Neuer Name" }).fill("Geo::Doppelt");
   await manager.getByRole("button", { name: "Umbenennen", exact: true }).click();
   await expect(page.getByText("Tag bei 1 Karte umbenannt")).toBeVisible();
+  // The imported catalog brings its own „geo“, under which the renamed tag files itself.
+  await manager.getByRole("button", { name: /^geo, aufklappen$/i }).click();
   await expect(manager.locator('li[data-tag="Geo::Doppelt"]')).toBeVisible();
   await expect.poll(tagsOf).toEqual(["Geo::Doppelt"]);
   // The undo toast covers the dialog's close button and pauses while the dialog is open, so the dialog closes by key.

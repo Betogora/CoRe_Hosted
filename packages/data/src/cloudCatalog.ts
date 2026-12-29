@@ -1,8 +1,9 @@
 import type { Deck } from "#core/coreTypes.ts";
+import type { TagDirectoryEntry } from "#core/tagDirectory.ts";
 import type { CardCatalogEntry, DeckStudySummary, NoteIndexEntry } from "#core/workspaceReplica.ts";
 import { catalogMayGoOn } from "./catalogPriority.ts";
 import type { CloudClient } from "./cloudQueries.ts";
-import { invalidCloudResponse, requireJsonRecord, validateCatalogDeltaRows, type ReplicatedNoteTypeSource } from "./cloudRepositoryValidation.ts";
+import { invalidCloudResponse, requireJsonRecord, validateAccountTagRows, validateCatalogDeltaRows, type ReplicatedNoteTypeSource } from "./cloudRepositoryValidation.ts";
 
 // Contents come before cards, so the cards of a page find the contents of the same page.
 const CATALOG_TABLES = ["decks", "note_type_sources", "notes", "cards", "deck_study_summaries"] as const;
@@ -133,4 +134,18 @@ export async function listStudyCatalog(client: CloudClient, deckIds: string[], c
     const columns = Object.keys(rows[0] ?? {});
     return { table, entities: await validateCatalogDeltaRows(table, { columns, values: rows.map((row) => columns.map((column) => row[column])) }), cursor };
   }));
+}
+
+/** `max_rows` of the Data API: it cuts longer answers off without an error. */
+const DATA_API_MAX_ROWS = 1_000;
+
+export async function listAccountTags(client: CloudClient) {
+  const tags: TagDirectoryEntry[] = [];
+  for (;;) {
+    const { data, error } = await client.rpc("list_account_tags").range(tags.length, tags.length + DATA_API_MAX_ROWS - 1);
+    if (error) throw error;
+    const page = validateAccountTagRows(data ?? []);
+    tags.push(...page);
+    if (page.length < DATA_API_MAX_ROWS) return tags;
+  }
 }

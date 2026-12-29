@@ -166,6 +166,19 @@ test("Escape bricht das Ziehen aus dem Blatt ab, und Drehen schließt das Blatt"
   await page.mouse.up();
   await expect(sheet).toBeVisible();
 
+  // Escape in the moment the chip appears, before the next frame.
+  await page.evaluate(() => new MutationObserver((_, observer) => {
+    if (!document.querySelector("[data-testid='drag-chip']")) return;
+    observer.disconnect();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  }).observe(document.body, { childList: true, subtree: true }));
+  await page.mouse.move(source.x + 60, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(source.x + 90, source.y + source.height / 2 + 30);
+  await page.mouse.up();
+  await expect(page.getByTestId("drag-chip")).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(sheet).toHaveCount(0);
   await tile.getByRole("button", { name: /Unterstapel von Welt-Hauptstädte anzeigen$/ }).click();
