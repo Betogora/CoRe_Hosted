@@ -50,6 +50,12 @@ test("deck settings normalize appearance defaults and fallbacks", () => {
   assert.deepEqual(custom.appearance, { iconKey: "brain", iconColor: "#abcdef" });
 });
 
+test("only a stored true turns the automatic sounds of a deck on", () => {
+  assert.equal(createDefaultDeckSettings().autoplaySounds, false);
+  assert.equal(createDefaultDeckSettings({ autoplaySounds: true }).autoplaySounds, true);
+  for (const stored of [undefined, null, "true", 1]) assert.equal(createDefaultDeckSettings({ autoplaySounds: stored }).autoplaySounds, false);
+});
+
 test("manuelles Basic mit Rückseite erzeugt zwei volle Karten", () => {
   const deck = createCoreDeck({ name: "Biologie" });
   const { note, cards } = createNote({ deckId: deck.id, content: createManualNoteContent({ kind: "basic-reversed", front: "ATP", back: "Energieträger" }) });

@@ -137,3 +137,28 @@ test("Stapeleinstellungen kommen je Einstellung zusammen, bei derselben gilt die
   assert.equal(result(false).name, "Dort");
   assert.deepEqual(result(false).deckSettings, { ...deck.deckSettings, appearance: { icon: "book" }, newCardsPerDay: 7 });
 });
+
+test("eine noch nicht gespeicherte Ton-Einstellung zählt als aus und überschreibt kein Einschalten auf einem anderen Gerät", () => {
+  const deck = createCoreDeck({ name: "Stapel" });
+  const { autoplaySounds: _, ...storedSettings } = deck.deckSettings;
+  const stored = { ...deck, deckSettings: storedSettings as typeof deck.deckSettings };
+  const on = { ...deck, deckSettings: { ...deck.deckSettings, autoplaySounds: true } };
+  const setting = "setting:autoplaySounds";
+  assert.deepEqual(changedFields("decks", stored, deck), {});
+  assert.deepEqual(changedFields("decks", deck, stored), {});
+
+  const appearance = { ...deck.deckSettings.appearance, iconColor: "#123456" };
+  const local = { ...deck, deckSettings: { ...deck.deckSettings, appearance, newCardsPerDay: 7 } };
+  const base = changedFields("decks", stored, local);
+  assert.deepEqual(Object.keys(base).sort(), ["setting:appearance", "setting:newCardsPerDay"]);
+  const { merged } = mergeEntity("decks", { base, local, remote: on, localIsNewer: true });
+  assert.deepEqual(merged.deckSettings, { ...local.deckSettings, autoplaySounds: true });
+
+  const turnedOn = changedFields("decks", stored, on);
+  assert.deepEqual(turnedOn, { [setting]: false });
+  assert.equal(mergeEntity("decks", { base: turnedOn, local: on, remote: stored, localIsNewer: false }).merged.deckSettings.autoplaySounds, true);
+
+  const turnedOff = changedFields("decks", on, deck);
+  assert.deepEqual(turnedOff, { [setting]: true });
+  assert.equal(mergeEntity("decks", { base: turnedOff, local: deck, remote: { ...on, name: "Dort" }, localIsNewer: false }).merged.deckSettings.autoplaySounds, false);
+});

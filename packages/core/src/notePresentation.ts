@@ -364,7 +364,7 @@ export async function renderNoteSpeech(note: Note, card: Card, side: "question" 
   let spoken: string;
   if (template) {
     const ast = layoutAst(source!, template);
-    const context = { ...questionContext({ note, card, source: source!, template, deckName, typedAnswer: undefined }), side, solved: side === "answer", spoken: true };
+    const context = { ...questionContext({ note, card, source: source!, template, deckName, typedAnswer: undefined, typed: null }), side, solved: side === "answer", spoken: true };
     spoken = expandSide(ast.front, context) + (side === "answer" ? expandSide(ast.back, { ...context, shown: new Set(), deletion: false, typedCloze: null }) : "");
   } else {
     const { interaction, fields, speech } = note.content;
@@ -430,6 +430,7 @@ const LAYOUT_CLOZE_CSS = ".cloze{-webkit-box-decoration-break:clone;box-decorati
 const APP_PART_CSS = `
   .core-typed-comparison{display:grid;gap:.625rem;padding:.75rem 1rem;border-radius:.875rem;background:var(--core-danger-surface);box-shadow:inset 0 0 0 2px var(--core-danger)}
   .core-typed-comparison[data-correct="true"]{background:var(--core-success-surface);box-shadow:inset 0 0 0 2px var(--core-success)}
+  .core-typed-cloze{margin:1.25rem 0}
   .core-typed-comparison p{display:grid;gap:.125rem;margin:0}
   .core-typed-label{color:color-mix(in srgb,var(--core-text-muted) 60%,var(--core-text));font-size:.875rem;font-weight:600}
   .core-typed-value{font-size:1.125rem;font-weight:600;letter-spacing:.02em}
@@ -487,6 +488,8 @@ function themeVariables(theme: NotePresentationTheme) {
 
 type LayoutTemplate = NoteTypeSource["templates"][number];
 type LayoutSide = "question" | "answer";
+/** The deletion that `{{type:cloze:Field}}` asks for by keyboard; `comparison` is empty until something was typed. */
+interface TypedCloze { fieldId: string; comparison: string }
 interface LayoutContext {
   fields: Map<string, NoteField>; special: Record<string, string>; side: LayoutSide; ordinal: number; typedAnswer: string | undefined;
   ignoresAccents: boolean;
@@ -503,8 +506,9 @@ interface LayoutContext {
   deletion: boolean;
   /** Expands to the markup of Anki's page, which the template's scripts expect. */
   page: boolean;
-  /** What becomes of `{{type:cloze:}}`, which has no input in CoRe; null until one is met. */
+  /** What becomes of `{{type:cloze:}}`, whose input stands below the card; null until one is met. */
   typedCloze: "hidden" | "shown" | null;
+  typed: TypedCloze | null;
 }
 /** The CoRe design's expansion: `cloze` leaves the deletions of a cloze text to the renderer, null outside of cloze contents. */
 interface CoreContext extends LayoutContext {
@@ -573,6 +577,8 @@ const ANSWER_MARK = "\uE000";
 /** Stands for the picture with its masks, and for an option or solution, which the app shows itself. */
 const PICTURE_MARK = "\uE001";
 const OPTION_MARK = "\uE002";
+/** Follows the solved sentence whose deletion was typed. */
+const SENTENCE_MARK = "\uE008";
 const BLOCK_TAG = /(<\/?(?:br|div|hr|li|ol|p|section|table|tbody|td|tr|ul|h[1-6])\b[^>]*>)/i;
 /** Equal elements in a row hold the places a script fills with options. */
 const PLACEHOLDERS = /(<(\w+)\b[^>]*>([^<>]+)<\/\2>)(?:\s*\1)+/g;
@@ -727,8 +733,14 @@ function onlyClozes(value: string, context: Pick<LayoutContext, "ordinal" | "sid
   return texts;
 }
 
-const pageTypeIn = (value: string, context: LayoutContext) =>
-  context.solved ? `<code id=typeans>${escapeHtml(typedText(value))}</code>` : `<center><input type=text id=typeans ${TYPE_IN_ATTRIBUTE}></center>`;
+/** What a learner types for the deletions of a card: like Anki, equal ones once and others in a row. */
+function clozeSolution(html: string, ordinal: number): string {
+  const texts = onlyClozes(sanitizeNoteHtml(html), { ordinal, side: "answer" }).map((text) => typedText(withoutSpoken(text))).filter(Boolean);
+  return new Set(texts).size === 1 ? texts[0] : texts.join(", ");
+}
+
+const pageTypeIn = (solution: string, context: LayoutContext) =>
+  context.solved ? `<code id=typeans>${escapeHtml(solution)}</code>` : `<center><input type=text id=typeans ${TYPE_IN_ATTRIBUTE}></center>`;
 
 function layoutFilter(value: string, filter: string, name: string, context: LayoutContext) {
   // On Anki's page the plain text is markup again, so a script can take a field as JSON.
@@ -757,7 +769,7 @@ function layoutFilter(value: string, filter: string, name: string, context: Layo
     return emptyField(value) ? "" : isCoreContext(context) ? hintHtml(name, value) : `<details><summary>${escapeHtml(name)}</summary>${value}</details>`;
   }
   if (filter === "type") {
-    if (context.page) return pageTypeIn(value, context);
+    if (context.page) return pageTypeIn(typedText(value), context);
     if (!context.solved) return "";
     return context.typedAnswer !== undefined ? typedComparisonHtml(typedText(value), context.typedAnswer, context.ignoresAccents) : isCoreContext(context) && context.cloze ? "" : value;
   }
@@ -852,10 +864,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         const typedCloze = node.filters.includes("type") && node.filters.includes("cloze");
         if (typedCloze && context.typedCloze !== "shown") {
           context.typedCloze = "hidden";
-          if (context.page) {
-            const solution = renderClozes(value(node.fieldId, node.sourceName), context.ordinal, "answer", false, "", "page");
-            html += pageTypeIn([...solution.matchAll(/<span class="cloze"[^>]*>([\s\S]*?)<\/span>/g)].map(([, text]) => text).join(", "), context);
-          }
+          if (context.page) html += pageTypeIn(clozeSolution(value(node.fieldId, node.sourceName), context.ordinal), context);
           continue;
         }
         const role = core?.fields.get(node.fieldId)?.role ?? "";
@@ -892,6 +901,10 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
           && html.lastIndexOf("<details") <= html.lastIndexOf("</details");
         const start = html.length;
         html += inTag ? escapeHtml(notePlainText(filtered)) : hinted ? hintHtml(node.sourceName, filtered) : filtered;
+        if (context.side === "answer" && node.fieldId === context.typed?.fieldId && node.filters.includes("cloze") && !inTag && hasCloze(shown, context.ordinal)) {
+          if (context.page) html += typedCloze ? pageTypeIn(clozeSolution(shown, context.ordinal), context) : "";
+          else if (!folded()) html += SENTENCE_MARK;
+        }
         if (!inTag) values.push({ start, end: html.length, role: context.fields.get(node.fieldId)?.role });
       }
     }
@@ -908,10 +921,25 @@ function expandSide(nodes: SafeTemplateAstNode[], context: LayoutContext | CoreC
   return expandLayout(nodes, context);
 }
 
+const sentences = (nodes: SafeTemplateAstNode[], fieldId: string): number => nodes.reduce((count, node) =>
+  count + (node.kind === "conditional" ? sentences(node.children, fieldId) : Number(node.kind === "field" && node.fieldId === fieldId && node.filters.includes("cloze"))), 0);
+/** A template can set the whole sentence as a formula, which would take the comparison in. */
+const markBehindFormula = (html: string) => html.replace(MATH, (formula) => formula.includes(SENTENCE_MARK) ? formula.replaceAll(SENTENCE_MARK, "") + SENTENCE_MARK : formula);
+const SENTENCE_END = /^(?:[\s.,;:!?)\]]|<\/(?:a|b|em|font|h[1-6]|i|mark|p|small|span|strong|u)>)*/i;
+/** Puts the comparison of a typed deletion below its sentence, or at the end where the back shows none. */
+function withClozeComparison(html: string, typed: TypedCloze | null): string {
+  if (!typed) return html;
+  const [sentence, ...others] = markBehindFormula(html).split(SENTENCE_MARK);
+  const rest = others.join("");
+  if (!typed.comparison) return sentence + rest;
+  const end = SENTENCE_END.exec(rest)![0];
+  return sentence + end + typed.comparison + rest.slice(end.length).replace(/^(?:\s|&nbsp;|<br\b[^<>]*>|<span class="core-gap"> <\/span>)+/i, "");
+}
+
 /** `{{type:nc:Field}}` takes an answer without its accents. */
 const ignoresAccents = ({ front, back }: LayoutTemplate) => /\{\{[^{}]*\btype:\s*nc:/.test(front + back);
 
-interface TemplateCard { note: Note; card: Card; source: NoteTypeSource; template: LayoutTemplate; deckName: string; typedAnswer: string | undefined }
+interface TemplateCard { note: Note; card: Card; source: NoteTypeSource; template: LayoutTemplate; deckName: string; typedAnswer: string | undefined; typed: TypedCloze | null }
 
 /** Anki's card number: the deletion number of a cloze card, otherwise the template's; `{{cloze:}}` and `{{#c2}}` use it. */
 function cardNumber({ card, template }: TemplateCard) {
@@ -924,7 +952,7 @@ function cardNumber({ card, template }: TemplateCard) {
 const sortedTags = (tags: string[]) => tags.every((tag, index) => !index || tags[index - 1].toLowerCase() <= tag.toLowerCase()) ? tags : tags.map((tag) => [tag.toLowerCase(), tag]).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, tag]) => tag);
 
 function questionContext(input: TemplateCard, page = false): LayoutContext {
-  const { note, card, source, template, deckName, typedAnswer } = input;
+  const { note, card, source, template, deckName, typedAnswer, typed } = input;
   const ordinal = cardNumber(input);
   return {
     fields: new Map(note.content.fields.map((field) => [field.id, field])),
@@ -935,7 +963,8 @@ function questionContext(input: TemplateCard, page = false): LayoutContext {
     },
     side: "question",
     ordinal,
-    typedAnswer,
+    // On the back of a typed deletion every other input would compare the same answer again.
+    typedAnswer: typed ? undefined : typedAnswer,
     ignoresAccents: typedAnswer !== undefined && ignoresAccents(template),
     clozes: layoutCss(source).clozes,
     choice: note.content.interaction.kind === "choice",
@@ -945,7 +974,29 @@ function questionContext(input: TemplateCard, page = false): LayoutContext {
     deletion: false,
     page,
     typedCloze: null,
+    typed,
   };
+}
+
+/** Null unless the question of a cloze card shows `{{type:cloze:Field}}` as its first input, which decides as in Anki, and there is text to type. */
+function typedClozeOf(input: TemplateCard): TypedCloze | null {
+  const { note, source, template, typedAnswer } = input;
+  if (note.content.interaction.kind !== "cloze" || !/\{\{[^{}]*\btype\s*:/.test(template.front)) return null;
+  const { fields, special, ordinal } = questionContext(input);
+  const firstInput = (nodes: SafeTemplateAstNode[]): SafeTemplateAstNode & { kind: "field" } | null => {
+    for (const node of nodes) {
+      if (node.kind === "field" && node.filters[0] === "type") return node;
+      if (node.kind !== "conditional") continue;
+      const value = (node.fieldId.startsWith("special:") ? special[node.sourceName] : fields.get(node.fieldId)?.html) ?? "";
+      const found = emptyField(value) === node.inverted && firstInput(node.children);
+      if (found) return found;
+    }
+    return null;
+  };
+  const node = firstInput(coreTemplate(source, template).wholeFront);
+  const solution = node?.filters.includes("cloze") ? clozeSolution(fields.get(node.fieldId)?.html ?? "", ordinal) : "";
+  if (!node || !solution) return null;
+  return { fieldId: node.fieldId, comparison: typedAnswer === undefined ? "" : `<div class="core-typed-cloze">${typedComparisonHtml(solution, typedAnswer, node.filters.includes("nc"))}</div>` };
 }
 
 /** Fields added in CoRe's editor have no place in the template; a reverse card answers the forward card's additional questions. */
@@ -1014,7 +1065,8 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   // Of the front only what stands around the text is repeated.
   if (replacesFront) answerContext.special = { ...context.special, FrontSide: expandLayout(front, { ...context, cloze: "skip", shown: new Set() }) };
   let answer = expandSide(back, answerContext);
-  if (replacesFront) answer = (cloze ? answerContext.deletion : answer.includes(PICTURE_MARK)) ? answer + addedText : question + answer;
+  if (replacesFront) answer = (cloze ? answerContext.deletion : answer.includes(PICTURE_MARK)) ? answer + addedText : question + (input.typed ? SENTENCE_MARK : "") + answer;
+  if (cloze) answer = withClozeComparison(answer, input.typed);
   if (answer.includes("<details")) answer = answer.replace(/<details\b[^>]*>\s*<summary\b[^>]*>\s*<\/summary>\s*<\/details>/gi, "");
   const withheld = [...context.withheld].filter((id) => !answerContext.shown.has(id));
   const extras = [...fields([...new Set([...unasked([...concealed.front, ...concealed.back]), ...withheld])]).filter((field) => !hints.includes(field)), ...fields(unasked(inTags)).filter((field) => scripted || field.role === "source"),
@@ -1041,7 +1093,10 @@ function expandSides(input: TemplateCard, side: LayoutSide, page = false): { que
   // Only a question without any of the answer steps back: neither one with a deletion nor with the solution of an input.
   const asksOnly = !page && source.kind === 0 && input.note.content.interaction.kind === "reveal" && question === FrontSide ? ASKED_MARK : "";
   const back: LayoutContext = { ...context, side: "answer", solved: true, special: { ...context.special, FrontSide: FrontSide + asksOnly }, shown: new Set(), deletion: false, typedCloze: null };
-  const answer = expandSide(ast.back, back);
+  // Below a sentence that the back hides the comparison would be hidden too; then it stands at the end.
+  if (!page && back.typed && sentences(ast.back, back.typed.fieldId) !== sentences(coreTemplate(source, template).back, back.typed.fieldId)) back.typed = null;
+  const expanded = expandSide(ast.back, back);
+  const answer = page ? expanded : withClozeComparison(expanded, input.typed);
   // A back that shows none of the question would leave the answer without it; one that shows a part does so on purpose.
   const asked = [...context.shown].filter((id) => context.fields.has(id));
   if (page || source.kind !== 0 || !asked.length || ["special:FrontSide", ...asked].some((id) => back.shown.has(id))) return { question, answer };
@@ -1067,6 +1122,7 @@ async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css
   const body = markFigures(coreInlineStyles(markAsked(rendered), base, note.content.fields));
   const interaction = note.content.interaction;
   if (interaction.kind === "reveal" && interaction.prompts.find((prompt) => prompt.key === card.promptKey)?.typeInFieldId) interactions.add("typed-answer");
+  if (request.typed) interactions.add("typed-answer");
   if (/<details\b/i.test(body)) interactions.add("hint");
   if (note.content.speech.length) interactions.add("tts");
   if (/<audio\b/i.test(body)) interactions.add("audio");
@@ -1090,18 +1146,29 @@ async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css
   };
 }
 
-/** Anki's comparison of the typed answer, in sanitized HTML; the ends are searched by hand, because a card may hold millions of characters. */
-function withComparison(html: string, typedAnswer: string, ignoresAccents: boolean) {
+/** Replaces Anki's places for the typed answer in sanitized HTML; the ends are searched by hand, because a card may hold millions of characters. */
+function replaceTypedCodes(html: string, comparison: (solution: string) => string) {
   let result = "";
   let at = 0;
   for (const code of html.matchAll(/<code\b[^<>]*\sid="typeans"[^<>]*>/g)) {
     if (code.index < at) continue;
     const end = html.indexOf("</code>", code.index);
     if (end < 0) break;
-    result += html.slice(at, code.index) + typedComparisonHtml(notePlainText(html.slice(code.index, end)), typedAnswer, ignoresAccents);
+    result += html.slice(at, code.index) + comparison(html.slice(code.index, end));
     at = end + "</code>".length;
   }
   return result + html.slice(at);
+}
+
+/** The comparison of a page after its scripts, which never see what was typed. */
+function withPageComparison(html: string, { side, typed, typedAnswer, template }: LayoutRequest) {
+  if (!typed) return typedAnswer === undefined ? html : replaceTypedCodes(html, (code) => typedComparisonHtml(notePlainText(code), typedAnswer, ignoresAccents(template)));
+  // Anki's markup of a gap holds its solution for the scripts, which are done here.
+  if (side === "question") return html.replace(/\sdata-cloze="[^"]*"(?=[^<>]*>)/g, "");
+  // The last place is the back's own; one before it comes from a repeated front.
+  const [first, ...others] = markBehindFormula(replaceTypedCodes(html, () => SENTENCE_MARK)).split(SENTENCE_MARK);
+  const last = others.pop() ?? "";
+  return first + others.join("") + typed.comparison + last;
 }
 
 const PAGE_PART = /[^<>]+|<\/?[a-z][^\s<>"'=/]*(?:\s+[^\s<>"'=]+(?:=(?:"[^"<>]*"|'[^'<>]*'|[^\s<>"']+))?){0,100}\s*\/?>/gi;
@@ -1144,7 +1211,7 @@ function askedPage({ question, answer }: Record<LayoutSide, { html: string }>, {
 
 /** The card after its own scripts, null when they cannot run here or leave nothing to see. */
 async function renderScripted(request: LayoutRequest, scripts: CardScripts): Promise<NotePresentationResult | null> {
-  const { side, theme, typedAnswer, source } = request;
+  const { side, theme, source } = request;
   const expanded = expandSides(request, "answer", true);
   const sound = (html: string) => withoutSpoken(html).replace(/\[sound:([^[\]\r\n]+)\]/gi, (_match, name: string) => `<a class="replay-button soundLink" href="#" ${SOUND_ATTRIBUTE}="${escapeHtml(name.trim())}"><svg class="playImage" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="M56.502,32.301l-37.502,20.101l0.329,-40.804l37.173,20.703Z"/></svg></a>`);
   const style = `<style>${source.css}</style>`;
@@ -1181,7 +1248,7 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
     const found = file(wanted) ?? (written.has(wanted) ? wanted : null);
     return found ? `[sound:${found}]` : "<audio controls></audio>";
   });
-  return layoutFrame(request, typedAnswer === undefined ? sounds : withComparison(sounds, typedAnswer, ignoresAccents(request.template)), { css, media, late: page.late, body: sanitizeScriptedAttributes(page.body, file), root: sanitizeScriptedAttributes(page.root, file) });
+  return layoutFrame(request, withPageComparison(sounds, request), { css, media, late: page.late, body: sanitizeScriptedAttributes(page.body, file), root: sanitizeScriptedAttributes(page.root, file) });
 }
 
 interface CardRequest {
@@ -1198,7 +1265,8 @@ async function renderCardWith({ note, card, side, surface, theme, mathCss = "", 
   if (card.noteId !== note.id) throw new Error("Die Karte gehört zu einem anderen Inhalt.");
   const diagnostics: TemplateDiagnostic[] = [];
   const template = ownTemplate(note, card, noteTypeSource);
-  const input = template && { mathJax, note, card, source: noteTypeSource!, template, deckName, typedAnswer };
+  const plain = template && { note, card, source: noteTypeSource!, template, deckName, typedAnswer, typed: null };
+  const input = plain && { ...plain, mathJax, typed: typedClozeOf(plain) };
   if (input && scripts && showsOwnTemplate(note.translator?.id) && needsScript(input.template)) {
     const scripted = await renderScripted({ ...input, side, surface, theme, mathCss }, scripts);
     if (scripted) return scripted;
@@ -1248,6 +1316,7 @@ async function renderCardWith({ note, card, side, surface, theme, mathCss = "", 
     const header = notePlainText(html(content.fields.find((field) => field.role === "prompt" && field.html.trim())?.html ?? ""));
     return occlusionHtml(interaction, ordinal, side, header ? `${header} – Bild mit verdeckten Bereichen` : "Bild mit verdeckten Bereichen");
   };
+  if (input?.typed) interactions.add("typed-answer");
   const own = input && showsTemplateTexts(note.translator?.id) && expandCoreTemplate(input, side, theme.colors["success-surface"]);
   if (own) {
     const files = shownMedia(note, noteTypeSource);
@@ -1278,8 +1347,10 @@ async function renderCardWith({ note, card, side, surface, theme, mathCss = "", 
       : fieldsHtml([field])).join("") : "";
   } else {
     question = fieldsHtml(content.fields.filter((field) => field.role === "prompt"));
-    if (interaction.kind === "cloze") answer = question;
-    else if (interaction.kind === "image-occlusion") {
+    if (interaction.kind === "cloze") {
+      if (side === "answer") question += input?.typed?.comparison ?? "";
+      answer = question;
+    } else if (interaction.kind === "image-occlusion") {
       question += picture();
       answer = question;
     }

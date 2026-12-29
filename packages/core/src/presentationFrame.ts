@@ -75,6 +75,12 @@ export function placeSounds(srcdoc: string): string {
   return srcdoc.slice(0, body) + SOUND_PLACE_CSS + html;
 }
 
+/** Anki's names for the ground and text of its window, which templates and pasted dictionary entries refer to. Any value of the author's wins. */
+const ANKI_COLORS = ":where(:root){--canvas:#ffffff;--fg:#020202}:where(:root.nightMode){--canvas:#2c2c2c;--fg:#fcfcfc}";
+
+/** Rules for a dark or light device follow CoRe's theme, as they do for scripts: Safari would ask the device, whose setting may differ. */
+const themeMedia = (css: string, theme: CoreTheme) => css.replace(/\(\s*prefers-color-scheme\s*:\s*(dark|light)\s*\)/gi, (_match, wanted: string) => wanted.toLowerCase() === theme ? "(min-width:0)" : "(max-width:0)");
+
 /**
  * `cardClass` marks the original layout of an imported card: body and root carry Anki's `card`/`nightMode` classes and
  * the template's CSS brings its own typography. Anki's `#qa` around the card keeps a `.card` with a flex or grid layout
@@ -93,7 +99,7 @@ export function buildSrcdoc(html: string, css: string, theme: CoreTheme, reviewS
   const night = theme === "dark" ? "nightMode night_mode" : "";
   const typography = cardClass
     // What Anki's own styles set below the template's, because templates count on it, in CoRe's typography. MathJax fits formulas to the x-height of the text.
-    ? `html{font-size:93.75%}html,body{overflow-wrap:break-word}body{margin:20px;background-position:top;background-size:cover;background-repeat:no-repeat;background-attachment:fixed}a{color:${theme === "dark" ? "#bfdbfe;color:light-dark(#1d4ed8,#bfdbfe)" : "#1d4ed8"};text-decoration:none}li{text-align:start}pre{text-align:left}#qa .katex{font-size:2.262ex}${ORIGINAL_LAYOUT_TYPOGRAPHY}`
+    ? `${ANKI_COLORS}html{font-size:93.75%}html,body{overflow-wrap:break-word}body{margin:20px;background-position:top;background-size:cover;background-repeat:no-repeat;background-attachment:fixed}a{color:${theme === "dark" ? "#bfdbfe;color:light-dark(#1d4ed8,#bfdbfe)" : "#1d4ed8"};text-decoration:none}li{text-align:start}pre{text-align:left}#qa .katex{font-size:2.262ex}${ORIGINAL_LAYOUT_TYPOGRAPHY}`
     : `body{padding:clamp(1rem,3vw,2rem);font-size:1.25rem}p{margin:0 0 .75rem}p:last-child{margin-bottom:0}ul,ol{margin:.75rem 0;padding-inline-start:1.5rem}li+li{margin-top:.375rem}strong,b{font-weight:600}.core-card-answer-separator{height:1px;margin:1.25rem auto;max-width:12rem;border:0;background:${separator}}.core-field-separator{height:.75rem}`;
   // The original layout keeps the template's card background up to the frame's rounded edge: a reserved scrollbar
   // gutter would leave an unpainted strip there, and the content-sized review frame never scrolls anyway.
@@ -106,7 +112,7 @@ export function buildSrcdoc(html: string, css: string, theme: CoreTheme, reviewS
   };
   const rootClass = cardClass ? attributes(night, around?.root) : "";
   const bodyClass = cardClass ? attributes([cardClass, night].filter(Boolean).join(" "), around?.body) : "";
-  return `<!doctype html><html${rootClass}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; connect-src 'none'; font-src data: blob:; form-action 'none'; frame-src 'none'; img-src data: blob:; media-src data: blob:; object-src 'none'; script-src 'none'; style-src 'unsafe-inline'"><meta name="color-scheme" content="${theme}"><style>:root{color-scheme:${theme}}${scrollbar}${selection}${ZOOMABLE_IMAGE}{cursor:zoom-in}html,body{margin:0;max-width:100%;overflow-wrap:anywhere}body{box-sizing:border-box;background:${background};color:${foreground};font-family:"Manrope Variable",Manrope,ui-sans-serif,system-ui,sans-serif;font-size:1rem;line-height:1.5}${typography}:where(img,video){height:auto;max-width:100%;max-height:var(--core-media-max-height,none);object-fit:contain}${PICTURE_CSS}${css}${reviewOverrides}</style></head><body${bodyClass}>${cardClass ? `<div id="qa">${html}</div>` : html}</body></html>`;
+  return `<!doctype html><html${rootClass}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; connect-src 'none'; font-src data: blob:; form-action 'none'; frame-src 'none'; img-src data: blob:; media-src data: blob:; object-src 'none'; script-src 'none'; style-src 'unsafe-inline'"><meta name="color-scheme" content="${theme}"><style>:root{color-scheme:${theme}}${scrollbar}${selection}${ZOOMABLE_IMAGE}{cursor:zoom-in}html,body{margin:0;max-width:100%;overflow-wrap:anywhere}body{box-sizing:border-box;background:${background};color:${foreground};font-family:"Manrope Variable",Manrope,ui-sans-serif,system-ui,sans-serif;font-size:1rem;line-height:1.5}${typography}:where(img,video){height:auto;max-width:100%;max-height:var(--core-media-max-height,none);object-fit:contain}${PICTURE_CSS}${cardClass ? themeMedia(css, theme) : css}${reviewOverrides}</style></head><body${bodyClass}>${cardClass ? `<div id="qa">${html}</div>` : html}</body></html>`;
 }
 
 const WINDOW_LENGTH = /(?<![\w.#-])(-?\d{0,9}\.?\d{1,9})([sdl]?vh|vmin|vmax)\b/gi;
