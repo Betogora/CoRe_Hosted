@@ -1,3 +1,4 @@
+import { assertAnkiPackageSize } from "#core/apkgImportInternal.ts";
 import { makeId } from "#core/ids.ts";
 import type { ImportSample } from "#core/apkgImportGraph.ts";
 import type { ApkgTranslationReport } from "#core/apkgNoteTranslation.ts";
@@ -13,7 +14,6 @@ import {
 } from "./apkgImportWorkerProtocol.ts";
 import type { ImportGraph, ImportMediaFile } from "#data/workspaceRepository.ts";
 
-export { ANKI_PACKAGE_MAX_BYTES } from "#core/apkgImportInternal.ts";
 export type { ImportSample } from "#core/apkgImportGraph.ts";
 export type { NoteTypeSource } from "#core/apkgNoteTranslation.ts";
 
@@ -150,6 +150,7 @@ export async function createApkgImportPreview(
   file: Blob & { name: string; size: number },
   { onStep = () => {}, signal }: { onStep?: (step: string) => void; signal?: AbortSignal } = {},
 ): Promise<ApkgImportPreview> {
+  assertAnkiPackageSize(file);
   if (!canUseWorker() && typeof window !== "undefined") throw importStopped("kein Web Worker");
   const { descriptor, commitGraph } = canUseWorker()
     ? await translateInWorker(file as File, onStep, signal)

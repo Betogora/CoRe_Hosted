@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronRight, FileText, Layers, ListChecks, Network, Play, type LucideIcon } from "lucide-react";
+import { ChevronRight, FileText, Layers, ListChecks, Play, type LucideIcon } from "lucide-react";
 import type { DecksScreenProps } from "../appScreenProps.ts";
 import type { DeckContentTab } from "../appNavigation.ts";
 import { createDeckLibraryModel } from "#core/libraryModel.ts";
@@ -86,7 +86,7 @@ export function DeckContent({ decks, learningContentAccount = null, onGenerateSu
   ) : contentTab === "mind-map" ? (
     contentDeck ? <React.Suspense fallback={CONTENT_TAB_LOADING}><DeckMindMapsPanel key={`${learningContentAccount?.userId ?? contentDeck.ownerId}:${contentDeck.id}`} deck={contentDeck}
       userId={learningContentAccount?.userId ?? contentDeck.ownerId} cloud={learningContentAccount?.cloud ?? null} onGenerateSummary={onGenerateSummary} onDraftStateChange={onDraftStateChange} /></React.Suspense>
-      : <EmptyState icon={Network} title="Stapel nicht gefunden" body="Er wurde gelöscht oder gehört zu einem anderen Konto." />
+      : <EmptyState icon={Layers} title="Stapel nicht gefunden" body="Er wurde gelöscht oder gehört zu einem anderen Konto." />
   ) : contentTab === "quiz" && quiz ? (
     contentDeck ? <React.Suspense fallback={CONTENT_TAB_LOADING}><DeckQuizPanel key={`${quiz.account.userId}:${contentDeck.id}`} deck={contentDeck} treeDecks={libraryDecks} decks={decks} {...quiz} onDraftStateChange={onDraftStateChange} /></React.Suspense>
       : <EmptyState icon={ListChecks} title="Stapel nicht gefunden" body="Er wurde gelöscht oder gehört zu einem anderen Konto." />

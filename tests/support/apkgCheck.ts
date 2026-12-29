@@ -9,7 +9,7 @@ import { visibleTemplate } from "#core/safeTemplate.ts";
 import { noteText } from "#data/replica/replicaRows.ts";
 import { accountFile, createTestDevice, createTestImportGraph, openTestRepository } from "./localReplica.ts";
 
-const THEME: NotePresentationTheme = { mode: "light", colors: { surface: "#ffffff", "surface-muted": "#edf1f6", text: "#181d25", "text-muted": "#667492", border: "#d5dbe5", "border-interactive": "#6f7e9e", success: "#177a4c", "success-surface": "#d8f1e1", danger: "#b3261e", "danger-surface": "#fbe0dc" } };
+const THEME: NotePresentationTheme = { mode: "light", colors: { surface: "#ffffff", "surface-muted": "#edf1f6", text: "#181d25", "text-muted": "#667492", border: "#d5dbe5", "border-interactive": "#6f7e9e", success: "#177a4c", "success-surface": "#d8f1e1", danger: "#b3261e", "danger-surface": "#fbe0dc", "action-primary": "#003049", "action-soft": "#dcebf3" } };
 
 /** One defect of an imported package; `subject` names the note or card by its Anki id. */
 export interface ApkgFinding { problem: string; notetype: string; subject: string; detail: string }

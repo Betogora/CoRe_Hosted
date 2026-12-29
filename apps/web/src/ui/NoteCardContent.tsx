@@ -1,8 +1,8 @@
 import React from "react";
-import { Volume2 } from "lucide-react";
+import { Eye, Volume2 } from "lucide-react";
 import type { Card, Note } from "#core/coreTypes.ts";
-import { resolvePresentationMedia } from "#core/presentationFrame.ts";
-import { DRAWN_FORMULA_CSS, formulasUnavailable, NOTE_THEME_COLORS, noteHasMath, notePlainText, renderCard, renderNoteChoiceOptions, renderNoteSpeech, type NotePresentationResult, type NotePresentationTheme, type SpokenText } from "#core/notePresentation.ts";
+import { hasVeiledOption, resolvePresentationMedia, unveilOptionPictures } from "#core/presentationFrame.ts";
+import { DRAWN_FORMULA_CSS, formulasUnavailable, NOTE_THEME_COLORS, noteHasMath, noteMayBlur, notePlainText, renderCard, renderNoteChoiceOptions, renderNoteSpeech, type NotePresentationResult, type NotePresentationTheme, type SpokenText } from "#core/notePresentation.ts";
 import { ActionButton } from "./actionUi.tsx";
 import { ChoiceOptionList } from "./ChoiceOptionList.tsx";
 import { StatusMessage } from "./feedbackUi.tsx";
@@ -60,7 +60,7 @@ type BundleEntry = { layout: NoteLayoutSource; promise: Promise<CardBundle>; val
 const NO_EVENTS: CardScriptEvent[] = [];
 
 const noteTypeSourceFor = (note: Note, layout: NoteLayoutSource) =>
-  readsTemplate(note.translator?.id) && note.noteTypeSourceId ? layout.loadNoteTypeSource(note.noteTypeSourceId).catch(() => null) : null;
+  (readsTemplate(note.translator?.id) || noteMayBlur(note)) && note.noteTypeSourceId ? layout.loadNoteTypeSource(note.noteTypeSourceId).catch(() => null) : null;
 // Rendered sides per content object: a prefetched card shows at once, and a variant (its own object) never mixes up.
 const bundleCache = new WeakMap<Note, Map<string, BundleEntry>>();
 
@@ -77,7 +77,7 @@ function cardBundle(note: Note, card: Card, surface: NonNullable<NoteCardContent
     const scripts = createCardScripts(shownMedia(note, noteTypeSource), card, layout.loadMediaText);
     const side = (side: "question" | "answer") => renderCard({ note, card, side, surface, theme, mathCss, noteTypeSource, deckName, scripts: scripts.after(NO_EVENTS) });
     const [question, answer, options, questionSpeech, answerSpeech] = await Promise.all([
-      side("question"), side("answer"), renderNoteChoiceOptions(note, theme), renderNoteSpeech(note, card, "question", theme, noteTypeSource, deckName), renderNoteSpeech(note, card, "answer", theme, noteTypeSource, deckName),
+      side("question"), side("answer"), renderNoteChoiceOptions(note, theme, noteTypeSource), renderNoteSpeech(note, card, "question", theme, noteTypeSource, deckName), renderNoteSpeech(note, card, "answer", theme, noteTypeSource, deckName),
     ]);
     return { question, answer, options, speech: { question: questionSpeech, answer: answerSpeech }, mathCss, scripts };
   })();
@@ -193,6 +193,8 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   const [clicks, setClicks] = React.useState({ reps, events: NO_EVENTS });
   const events = clicks.reps === reps ? clicks.events : NO_EVENTS;
   const clicking = React.useRef(false);
+  // As for the pictures of the frames, one showing only.
+  const [unveiledOptions, setUnveiledOptions] = React.useState<number | null>(null);
   // At most one answer frame is prepared, per card: a new card starts a new body.
   const [answerAhead, setAnswerAhead] = React.useState<AnswerAhead>("none");
   const [questionLoaded, setQuestionLoaded] = React.useState(false);
@@ -261,6 +263,8 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   const oneFrame = interaction.kind === "cloze" || interaction.kind === "image-occlusion" || surface !== "review" || original;
   const diagnostics = [...presentation.question.diagnostics, ...(answerResult?.diagnostics ?? [])].filter((item, index, all) => all.findIndex((candidate) => candidate.code === item.code && candidate.detail === item.detail) === index);
   const speech = presentation.speech[revealed ? "answer" : "question"];
+  const veilsOptions = !concealed && unveiledOptions !== reps && presentation.options.some(({ html }) => hasVeiledOption(html));
+  const shownOption = (html: string) => unveiledOptions === reps ? unveilOptionPictures(html) : html;
   const frameProps = { surface: "review" as const, mediaUrls };
   const prepared = preparedAnswerFrame(answerAhead, revealed, oneFrame);
   const questionFrame = !(concealed && mayPlayMedia(presentation.question));
@@ -287,7 +291,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
 
   return <div {...host} className={`${host.className} ${column}`.trim()}>
     {presentation.mathCss && interaction.kind === "choice" && !concealed ? <style>{presentation.mathCss + DRAWN_FORMULA_CSS}</style> : null}
-    {(oneFrame && prepared === "shown") || !questionFrame ? null : <CardPresentationSurface {...frameProps} presentation={oneFrame && answerResult ? answerResult : presentation.question} title={concealed ? "Nächste Karte" : oneFrame && answerResult ? "Aufgedeckte Karte" : "Frage"} concealed={concealed} showing={`${reps}:${oneFrame && answerResult ? "answer" : "question"}`} scrollTargetId={original && answerResult && surface === "review" ? "answer" : undefined} onAction={oneFrame && answerResult ? onAction("answer", answerResult) : onAction("question", presentation.question)} onLoad={() => setQuestionLoaded(true)} />}
+    {(oneFrame && prepared === "shown") || !questionFrame ? null : <CardPresentationSurface {...frameProps} presentation={oneFrame && answerResult ? answerResult : presentation.question} title={concealed ? "Nächste Karte" : oneFrame && answerResult ? "Aufgedeckte Karte" : "Frage"} concealed={concealed} showing={`${reps}:${oneFrame && answerResult ? "answer" : "question"}`} asked={!oneFrame && Boolean(answerResult) && (interaction.kind === "choice" || !isEmptyAnswer(answerResult!))} scrollTargetId={original && answerResult && surface === "review" ? "answer" : undefined} onAction={oneFrame && answerResult ? onAction("answer", answerResult) : onAction("question", presentation.question)} onLoad={() => setQuestionLoaded(true)} />}
 
     {typeIn && !revealed && !concealed ? <div className="grid gap-2">
       <label className="core-field-label" htmlFor={`typed-${card.id}`}>Antwort eingeben</label>
@@ -296,10 +300,11 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
         onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); onReveal(); } }} />
     </div> : null}
 
+    {veilsOptions ? <ActionButton variant="secondary" icon={Eye} className="justify-self-start" onClick={() => setUnveiledOptions(reps)}>Unscharfe Bilder zeigen</ActionButton> : null}
     {interaction.kind === "choice" && !concealed ? <ChoiceOptionList mode={interaction.mode} revealed={revealed} answers={selected}
       options={interaction.options.map((option) => ({
         id: option.id, correct: option.correct, label: notePlainText(option.html),
-        html: resolvePresentationMedia(presentation.options.find((item) => item.id === option.id)?.html ?? "", mediaUrls).replace(/\s(?:src|poster)="(?!data:|blob:)[^"]*"/gi, ""),
+        html: resolvePresentationMedia(shownOption(presentation.options.find((item) => item.id === option.id)?.html ?? ""), mediaUrls).replace(/\s(?:src|poster)="(?!data:|blob:)[^"]*"/gi, ""),
       }))}
       onAnswersChange={(answers) => {
         setSelected(answers);

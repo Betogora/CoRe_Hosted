@@ -97,9 +97,19 @@ export interface ApkgNotetypeReport {
   fieldRoles: Record<string, FieldRole>;
   /** Fields that keep no visible role in the review and remain editor-only notes. */
   unmappedFields: string[];
+  /** Of those, the ones that never touch a review, as no template names them. */
+  editorOnlyFields: string[];
+  addedCards: number;
+  droppedCards: number;
   missingMedia: string[];
   study: Record<StudyMigration, number>;
   layout: "original" | "core";
+}
+
+export interface ApkgImportWarning {
+  message: string;
+  /** Names of the note types it comes from. */
+  notetypes: string[];
 }
 
 export interface ApkgTranslationReport {
@@ -114,7 +124,7 @@ export interface ApkgTranslationReport {
   droppedCards: number;
   reviewHistory: { skipped: number; unmapped: number; duplicates: number };
   missingMedia: string[];
-  warnings: string[];
+  warnings: ApkgImportWarning[];
   errors: string[];
 }
 
@@ -378,6 +388,12 @@ function scriptedFieldNames(model: AnkiModel): Set<string> {
   const source = templateSource(model);
   const elsewhere = fieldNames(fieldUses(source.replace(/<script\b[\s\S]*?<\/script>/gi, "")));
   return new Set([...fieldNames(scriptFieldUses(source))].filter((name) => !elsewhere.has(name)));
+}
+
+/** The `note` fields no template names: a named one steers the card as a condition, in a script or in a tag, or stands on it. */
+function editorOnlyFields(model: AnkiModel, roles: Record<string, FieldRole>): string[] {
+  const named = fieldNames((templateSource(model).match(/\{\{[^{}]+\}\}/g) ?? []).map((tag) => tag.replace(/^\{\{\s*[#^/]/, "{{")));
+  return model.fields.filter((name) => roles[name] === "note" && !named.has(name.trim()));
 }
 
 /** A field that only sets something for a script, such as `Shuffle: true`, holds no content of the note. */
@@ -1208,6 +1224,9 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
         untranslatableNotes: 0,
         fieldRoles: plan.fieldRoles,
         unmappedFields: Object.entries(plan.fieldRoles).filter(([, role]) => role === "note").map(([name]) => name),
+        editorOnlyFields: editorOnlyFields(model, plan.fieldRoles),
+        addedCards: 0,
+        droppedCards: 0,
         missingMedia: layoutNames.filter((name) => !name.includes("{{") && !media.byName.has(name)),
         study: { "fsrs-memory-state": 0, "revlog-replay": 0, "classic-state": 0, new: 0 },
         layout,
@@ -1308,11 +1327,14 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
       const note: Note = { ...created.note, marked };
       const firstCardIndex = cards.length;
       const ankiCardByKey = new Map(ankiCards.map((card) => [keyOf(Number(card.ord ?? 0)), card]));
-      droppedCards += ankiCards.filter((card) => !created.cards.some((candidate) => candidate.promptKey === keyOf(Number(card.ord ?? 0)))).length;
+      const dropped = ankiCards.filter((card) => !created.cards.some((candidate) => candidate.promptKey === keyOf(Number(card.ord ?? 0)))).length;
+      droppedCards += dropped;
+      entry.report.droppedCards += dropped;
       for (const card of created.cards) {
         const ankiCard = ankiCardByKey.get(card.promptKey);
         if (!ankiCard) {
           addedCards += 1;
+          entry.report.addedCards += 1;
           entry.report.study.new += 1;
           cards.push(card);
           continue;
@@ -1393,7 +1415,7 @@ export function mergeTranslations(
       notetypes.set(report.ankiNotetypeId, { ...report, study: { ...report.study } });
       continue;
     }
-    for (const count of ["notes", "cards", "fallbackNotes", "untranslatableNotes"] as const) known[count] += report[count];
+    for (const count of ["notes", "cards", "fallbackNotes", "untranslatableNotes", "addedCards", "droppedCards"] as const) known[count] += report[count];
     for (const migration of Object.keys(known.study) as StudyMigration[]) known.study[migration] += report.study[migration];
     known.missingMedia = [...new Set([...known.missingMedia, ...report.missingMedia])];
   }
@@ -1404,11 +1426,14 @@ export function mergeTranslations(
   const mediaFiles = [...mediaResolver(pkg.media.files).canonical].filter((file) => usedMedia.has(file.name));
   const missingMedia = [...new Set([...notetypes.values()].flatMap((report) => report.missingMedia))].sort();
   const [notes, cards, addedCards, droppedCards] = [total((part) => part.noteCount), total((part) => part.cardCount), total((part) => part.addedCards), total((part) => part.droppedCards)];
-  const warnings: string[] = [];
-  if (droppedCards) warnings.push(droppedCards === 1 ? "1 Karte ohne Frage wurde nicht übernommen." : `${droppedCards} Karten ohne Frage wurden nicht übernommen.`);
-  if (addedCards) warnings.push(addedCards === 1 ? "1 fehlende Karte wurde ergänzt." : `${addedCards} fehlende Karten wurden ergänzt.`);
   const untranslatableNotes = [...notetypes.values()].reduce((sum, report) => sum + report.untranslatableNotes, 0);
-  if (untranslatableNotes) warnings.push(untranslatableNotes === 1 ? "1 leere Notiz wurde übersprungen." : `${untranslatableNotes} leere Notizen wurden übersprungen.`);
+  const warning = (key: "droppedCards" | "addedCards" | "untranslatableNotes", count: number, one: string, many: string): ApkgImportWarning[] =>
+    count ? [{ message: count === 1 ? `1 ${one}` : `${count.toLocaleString("de-DE")} ${many}`, notetypes: [...new Set([...notetypes.values()].filter((report) => report[key]).map((report) => report.name))] }] : [];
+  const warnings = [
+    ...warning("droppedCards", droppedCards, "Karte ohne Frage wurde nicht übernommen.", "Karten ohne Frage wurden nicht übernommen."),
+    ...warning("addedCards", addedCards, "fehlende Karte wurde ergänzt.", "fehlende Karten wurden ergänzt."),
+    ...warning("untranslatableNotes", untranslatableNotes, "leere Notiz wurde übersprungen.", "leere Notizen wurden übersprungen."),
+  ];
   return {
     decks,
     mediaFiles,

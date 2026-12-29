@@ -3,13 +3,13 @@ import type { CardScripts, CardScriptSides } from "./cardScriptProtocol.ts";
 import test from "node:test";
 import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import type { NoteContent, NoteField, OcclusionShape } from "./coreTypes.ts";
-import { createNote } from "./coreModel.ts";
+import { createBasicNote, createNote } from "./coreModel.ts";
 import { colorContrast } from "./colorMath.ts";
 import { sanitizeNoteHtml, sanitizeStyledNoteHtml } from "./htmlSafety.ts";
-import { resolvePresentationMedia } from "./presentationFrame.ts";
-import { compareTypedAnswer, evaluateNoteChoice, notePlainText, renderCard, renderNoteChoiceOptions, renderNoteSpeech, type NotePresentationTheme } from "./notePresentation.ts";
+import { hasVeiledOption, resolvePresentationMedia, unveilOptionPictures } from "./presentationFrame.ts";
+import { compareTypedAnswer, evaluateNoteChoice, noteMayBlur, notePlainText, renderCard, renderNoteChoiceOptions, renderNoteSpeech, type NotePresentationTheme } from "./notePresentation.ts";
 
-const theme: NotePresentationTheme = { mode: "light", colors: { surface: "#ffffff", "surface-muted": "#edf1f6", text: "#181d25", "text-muted": "#667492", border: "#d5dbe5", "border-interactive": "#6f7e9e", success: "#d6a3d2", "success-surface": "#f5e8f4", danger: "#e28b68", "danger-surface": "#f8e2d9" } };
+const theme: NotePresentationTheme = { mode: "light", colors: { surface: "#ffffff", "surface-muted": "#edf1f6", text: "#181d25", "text-muted": "#667492", border: "#d5dbe5", "border-interactive": "#6f7e9e", success: "#d6a3d2", "success-surface": "#f5e8f4", danger: "#e28b68", "danger-surface": "#f8e2d9", "action-primary": "#003049", "action-soft": "#dcebf3" } };
 const field = (id: string, role: NoteField["role"], html: string): NoteField => ({ id, name: id, role, html });
 function content(interaction: NoteContent["interaction"], fields = [field("front", "prompt", "Frage"), field("back", "answer", "Antwort")]): NoteContent {
   return { schemaVersion: 1, fields, interaction, tags: [], speech: [] };
@@ -211,6 +211,27 @@ test("Lücken im Exponenten, Index und Bruch einer Formel werden verdeckt und au
   }
 });
 
+test("Eine Lücke in einer Formel hat unabhängig von der Lösung dieselbe Höhe, ohne Klammern und in beiden Setzern", async () => {
+  const show = (tex: string, side: "question" | "answer" = "question") => render(content({ kind: "cloze" }, [field("Text", "prompt", `\\(${tex}\\)`)]), side, "cloze:1");
+  const boxes = (html: string) => [...html.matchAll(/<span class="[^"]*stretchy colorbox[^"]*" style="height:([\d.]+)em/g)].map(([, height]) => Number(height));
+  const gaps = await show(String.raw`x^{{c1::2}} + \frac{{c1::b}}{2} = {{c1::\int_0^1 y}} + {{c1::z::Summe}}`);
+  assert.deepEqual(gaps.diagnostics, []);
+  // The strut and the edges; the first two count in the smaller size of an exponent. Dots alone would leave a strip of half the height.
+  assert.deepEqual(boxes(bodyOf(gaps)).map((height) => height.toFixed(1)), ["1.7", "1.7", "1.4", "1.4"]);
+  assert.equal(gaps.accessibleText.replace(/\s/g, ""), "x^…+…/2=…+Summe");
+  assert.doesNotMatch(gaps.srcdoc, /\\int/);
+  for (const tex of [String.raw`\ce{2H2 + {{c1::O2}} -> 2H2O}`, String.raw`\text{wenn {{c1::a}} gilt}`]) {
+    const { diagnostics, srcdoc } = await show(tex);
+    assert.deepEqual(diagnostics, []);
+    assert.equal(boxes(srcdoc).length, 1, tex);
+  }
+
+  const drawn = bodyOf(await show(String.raw`\unicode{x3B1}^{{c1::2}}={{c1::b::Wert}}`));
+  assert.match(drawn, /<svg [\s\S]*data-c="2026"/);
+  assert.doesNotMatch(drawn, /data-c="5C"/, "MathJax zeigt den Befehl nicht als Text");
+  assert.doesNotMatch(bodyOf(await show(String.raw`x^{{c1::2}} = {{c1::b}}`, "answer")), /katex-rule|vcenter/, "gelöste Formeln bleiben, wie sie sind");
+});
+
 test("Formeln, die Anki setzt, gelingen auch mit Lücken über Spalten, align in der Zeile, Matrizen aus Plain TeX und Sonderzeichen in \\text", async () => {
   const value = content({ kind: "cloze" }, [field("Text", "prompt", [
     String.raw`\[\begin{align} a = {{c1:: & b\\ + & c }} \end{align}\]`, String.raw`\(\begin{align} x &= y \end{align}\)`, String.raw`\(\pmatrix{1&0\\0&1}\)`, String.raw`\(2 \times 3 \ \)`,
@@ -236,6 +257,25 @@ test("Vorlesen gibt weder aktive Lückenantworten noch interne Notizfelder preis
   const broken = createNote({ content: value, deckId: "deck" });
   const brokenQuestion = await renderCard({ note: broken.note, card: broken.cards[0], side: "question", surface: "review", theme });
   assert.doesNotMatch(brokenQuestion.accessibleText, /Insulin/);
+});
+
+test("Vorlesen nennt auch die Lücke einer Formel, mit Hinweis in Klammern; das Bild der Formel bleibt ohne sie", async () => {
+  const speak = async (html: string, side: "question" | "answer") => {
+    const value = content({ kind: "cloze" }, [field("Text", "prompt", html)]);
+    value.speech = [{ fieldId: "Text", language: "de-DE" }];
+    const { note, cards } = createNote({ content: value, deckId: "deck" });
+    const card = cards.find((item) => item.promptKey === "cloze:1")!;
+    return { text: (await renderNoteSpeech(note, card, side, theme)).map((item) => item.text).join("|").replace(/\s/g, ""), shown: (await renderCard({ note, card, side, surface: "review", theme })).accessibleText.replace(/\s/g, "") };
+  };
+  assert.deepEqual(await speak("\\(a={{c1::b+c}}\\)", "question"), { text: "a=Lücke", shown: "a=…" });
+  assert.deepEqual(await speak("\\(a={{c1::b+c::Summe}}\\)", "question"), { text: "a=[Summe]", shown: "a=Summe" });
+  assert.equal((await speak("\\(x^{{c1::2::a_b & 10%}}\\)", "question")).text, "x^([a_b&10%])");
+  for (const html of ["\\(a={{c1::b+c}}\\)", "\\(a={{c1::b+c::Summe}}\\)"]) assert.equal((await speak(html, "answer")).text, "a=b+c");
+  // MathJax draws what KaTeX cannot, and names it by its source.
+  assert.match((await speak("\\(\\unicode{x3B1}={{c1::b}}\\)", "question")).text, /=Lücke$/);
+  // The author's own signs are no gap, neither beside one nor in the solution.
+  assert.equal((await speak("Reihe … [n] \\([k]+\\ldots+{{c1::b}}\\)", "question")).text, "Reihe…[n][k]+…+Lücke");
+  assert.equal((await speak("{{c1::Herz::Organ}} und {{c1::Hirn}}", "question")).text, "[Organ]undLücke");
 });
 
 test("Was KaTeX nicht setzt, zeichnet Ankis MathJax: ohne Adressen und Schriften, unbekannte Befehle rot, mit den Lücken und Definitionen der Karte", async () => {
@@ -284,9 +324,9 @@ test("MathML steht als Formel da und liest sich mit Hochzahl und Bruchstrich", a
 
 test("Vorlesen folgt der Vorlage: Tempo, Stimmen, nur die Lücke, feste Texte und ganze Blöcke", async () => {
   const fields: Array<[string, NoteField["role"]]> = [["Text", "prompt"], ["Extra", "extra"]];
-  const speak = async (front: string, back: string, side: "question" | "answer") => {
+  const speak = async (front: string, back: string, side: "question" | "answer", text = "Das {{c1::Herz}} pumpt {{c2::Blut}}") => {
     const source = layoutSource(["Text", "Extra"], front, back, { kind: 1 });
-    const { note, card } = layoutNote(["Das {{c1::Herz}} pumpt {{c2::Blut}}", "Muskel"], { fields, interaction: { kind: "cloze" }, promptKey: "cloze:1" });
+    const { note, card } = layoutNote([text, "Muskel"], { fields, interaction: { kind: "cloze" }, promptKey: "cloze:1" });
     return renderNoteSpeech(note, card, side, theme, source);
   };
   const front = '<div class="c">{{cloze:Text}}</div>{{tts de_DE voices=Apple_Anna,Microsoft_Hedda speed=1.5:cloze:Text}}';
@@ -294,6 +334,7 @@ test("Vorlesen folgt der Vorlage: Tempo, Stimmen, nur die Lücke, feste Texte un
     [{ language: "de-DE", speed: 1.5, voices: ["Apple_Anna", "Microsoft_Hedda"], label: "Text", text: "Das Lücke pumpt Blut" }]);
   assert.deepEqual((await speak(front, "{{FrontSide}}{{tts de_DE:cloze-only:Text}}[anki:tts lang=en_US]heart: {{Extra}}[/anki:tts]", "answer")).slice(1).map(({ language, speed, text }) => [language, speed, text]),
     [["de-DE", 1, "Herz"], ["en-US", 1, "heart: Muskel"]]);
+  for (const [text, heard] of [["\\(a={{c1::b+c}}\\)", "a=Lücke"], ["\\(a={{c1::b+c::Summe}}\\)", "a=[Summe]"]]) assert.equal((await speak(front, "", "question", text))[0].text.replace(/\s/g, ""), heard);
 });
 
 test("Vorlesen übersteht fremde Angaben im Block und liest die Frage einer Auswahlvorlage", async () => {
@@ -464,6 +505,38 @@ test("Karten mit Scripts: ein eingebettetes Video wird erst nach den Scripts ein
   assert.match(body, /data-core-link="https:\/\/autor\.example\/\?q=129"[^>]*>Webinhalt auf autor\.example öffnen/);
 });
 
+test("Einfache Karten und Optionen verhüllen Bilder der Klasse blur, auch wenn ihr Notiztyp fehlt", async () => {
+  const image = '<img class="blur" src="wunde.png" style="filter:none !important"/>';
+  const fields: NoteContent["fields"] = [{ id: "f0", name: "Frage", role: "prompt", html: `Diagnose?${image}` }, { id: "f1", name: "Antwort", role: "answer", html: `Ulkus${image}` }];
+  const blurring = (css: string) => layoutSource(["Frage", "Antwort"], "{{Frage}}", "{{Antwort}}", { css });
+  const basic = createNote({ content: content({ kind: "reveal", prompts: [{ key: "forward", name: "Karte 1", instruction: "", questionFieldIds: ["f0"], answerFieldIds: ["f1"], requires: null, typeInFieldId: null }] }, fields), deckId: "deck" });
+  const imported = { ...basic.note, noteTypeSourceId: "vorlage", translator: { id: "anki-basic", version: 2 } };
+  assert.equal(noteMayBlur(imported), true);
+  assert.equal(noteMayBlur(createBasicNote("deck", "blur <b>Bild</b>", "<img src=\"a.png\">").note), false);
+  for (const surface of ["review", "preview", "management"] as const) for (const side of ["question", "answer"] as const) {
+    const show = async (source: ReturnType<typeof blurring> | null, note: typeof basic.note = imported) => (await renderCard({ note, card: basic.cards[0], side, surface, theme, noteTypeSource: source })).srcdoc;
+    const known = await show(blurring("img.blur{filter:blur(22px)}img.blur:hover{filter:none!important}"));
+    assert.match(known, /<style>[^]*@layer core-veil\{img\[data-core-veil\]\{filter:blur\(22px\)!important/);
+    assert.doesNotMatch(known, /style="[^"]*!/);
+    const pictures = (srcdoc: string, veiled: boolean) => (srcdoc.match(/<img\b[^>]*>/g) ?? []).filter((tag) => tag.includes("data-core-veil") === veiled).length;
+    assert.ok(pictures(known, true) > 0);
+    assert.equal(pictures(known, false), 0);
+    assert.match(await show(null), /img\[data-core-veil\]\{filter:blur\(20px\)!important/);
+    assert.doesNotMatch(await show(blurring(".blur{color:gray}")), /data-core-veil/);
+    assert.doesNotMatch(await show(null, basic.note), /data-core-veil/);
+  }
+
+  const { note } = createNote({ content: content({ kind: "choice", mode: "single", options: [{ id: "a", html: `Befund ${image}`, correct: true }, { id: "b", html: "Keiner", correct: false }] }), deckId: "deck" });
+  const choice = { ...note, noteTypeSourceId: "vorlage", translator: { id: "multiple-choice-for-anki", version: 3 } };
+  const [veiled, plain] = await renderNoteChoiceOptions(choice, theme, blurring("img.blur{filter:blur(22px)}"));
+  assert.match(veiled.html, /<img data-core-veil="" style="filter:blur\(22px\);[^"]*"/);
+  assert.equal(hasVeiledOption(veiled.html), true);
+  assert.equal(hasVeiledOption(plain.html), false);
+  assert.doesNotMatch(unveilOptionPictures(veiled.html), /data-core-veil|blur\(/);
+  assert.equal(hasVeiledOption((await renderNoteChoiceOptions(choice, theme))[0].html), true);
+  assert.equal(hasVeiledOption((await renderNoteChoiceOptions(note, theme))[0].html), false);
+});
+
 test("Bilder der Klasse blur bleiben verhüllt, wenn die Vorlage sie so meint, in jeder Darstellung", async () => {
   const image = '<img src="pk0129.png" class="blur">';
   const veiled = /<img [^>]*class="blur[^"]*"[^>]* data-core-veil="" role="button" tabindex="0" aria-label="Unscharfes Bild zeigen">/;
@@ -498,7 +571,7 @@ test("Zusätze tragen die Überschrift des Autors, nicht doppelt und nicht über
 test("Karten mit Scripts: das Ergebnis der Scripts erscheint im Originallayout, ohne eines bleibt der Weg ohne Scripts", async () => {
   const shown = await renderScripted('<div id="ziel">129 <button data-core-target="0">Prüfen</button></div>', { styles: [".ziel{color:red}"], body: { class: "card card1 fertig" } });
   assert.deepEqual([shown.layout, shown.scripted], ["original", true]);
-  assert.match(shown.body, /<body class="card card1 fertig">[\s\S]*<button data-core-target="0">Prüfen<\/button>/);
+  assert.match(shown.body, /<body class="card card1 fertig">[\s\S]*<button data-core-target="0"[^>]*>Prüfen<\/button>/);
   assert.match(shown.srcdoc, /\.ziel\{color:red\}/);
   assert.match(shown.asked[0].question, /<setting id="art">eins<\/setting>129/);
   for (const result of [await renderScripted("", { result: null }), await renderScripted("  "), await renderScripted("x", { translator: "multiple-choice-for-anki" })]) {
@@ -658,16 +731,16 @@ test("Die Antwort im Originallayout zeigt die Frage: auch über einen Add-on-Fil
     const { srcdoc } = await renderLayout(layoutSource(POKEMON_NAMES, front, back), pokemon, "answer");
     return srcdoc.slice(srcdoc.indexOf("<body"));
   };
-  const question = /<p class="f">\?\?\?<\/p>/g;
+  const question = /<p data-core-asked="" class="f">\?\?\?<\/p>/g;
   const filtered = await answer("{{edit::FrontSide}}<hr id=answer>{{edit::Name}}");
   assert.equal(filtered.match(question)?.length, 1);
   assert.match(filtered, /<hr id="answer" ?\/?>Karpador/);
   const bare = await answer('<div class="name">{{Name}}</div>');
-  assert.match(bare, /<p class="f">\?\?\?<\/p><hr id="answer" ?\/?><div class="name">Karpador<\/div>/);
+  assert.match(bare, /<p data-core-asked="" class="f">\?\?\?<\/p><hr id="answer" ?\/?><div class="name">Karpador<\/div>/);
   const ownMarker = await answer("<hr id=answer>{{Name}}");
   assert.equal(ownMarker.match(/id="?answer/g)?.length, 1);
   assert.equal(ownMarker.match(question)?.length, 1);
-  assert.doesNotMatch(await answer("<b>{{Nummer}}</b>: {{Name}}"), question, "eine Rückseite, die die Frage selbst zeigt, bleibt unverändert");
+  assert.doesNotMatch(await answer("<b>{{Nummer}}</b>: {{Name}}"), /<p\b[^>]*class="f"/, "eine Rückseite, die die Frage selbst zeigt, bleibt unverändert");
   assert.doesNotMatch(await answer("{{Name}}", "{{FrontSide}}{{Nummer}}"), /undefined/);
 });
 
@@ -687,9 +760,10 @@ test("Originallayout folgt Ankis Bedingungen, Filtern und Sonderfeldern", async 
   assert.match(answer.srcdoc, /\.core-typed-comparison\{/);
 });
 
-test("Lücken im Originallayout tragen Ankis Klasse cloze", async () => {
+test("Lücken im Originallayout: die Gestaltung des Autors behält Ankis Klasse cloze, ohne eine gilt die von CoRe", async () => {
   const fields: Array<[string, NoteField["role"]]> = [["Text", "prompt"], ["Extra", "extra"]];
-  const source = layoutSource(["Text", "Extra"], '<div class="c">{{cloze:Text}}</div>', '<div class="c">{{cloze:Text}}</div><div class="e">{{Extra}}</div>', { kind: 1 });
+  const styled = (css?: string) => layoutSource(["Text", "Extra"], '<div class="c">{{cloze:Text}}</div>', '<div class="c">{{cloze:Text}}</div><div class="e">{{Extra}}</div>', { kind: 1, css });
+  const source = styled(".meta{color:#555}.cloze{font-weight:bold;color:#c0392b}");
   const values = ["{{c1::Paris}} liegt an der {{c2::Seine}}.", "Hauptstadt"];
   const question = await renderLayout(source, values, "question", { fields, interaction: { kind: "cloze" }, promptKey: "cloze:1" });
   assert.match(question.srcdoc, /<div class="c"><span class="cloze">\[…\]<\/span> liegt an der Seine\.<\/div>/);
@@ -697,6 +771,26 @@ test("Lücken im Originallayout tragen Ankis Klasse cloze", async () => {
   const answer = await renderLayout(source, values, "answer", { fields, interaction: { kind: "cloze" }, promptKey: "cloze:2" });
   assert.match(answer.srcdoc, /Paris liegt an der <span class="cloze">Seine<\/span>\./);
   assert.match(answer.srcdoc, /<body class="card card2">/);
+  // Anki's own bold blue, which every new note type starts with, is no choice of the author's.
+  for (const css of [undefined, ".meta{color:#555}.cloze { font-weight: bold; color: blue; }.nightMode .cloze{color:lightblue}"]) {
+    const [asked, solved] = [await renderLayout(styled(css), values, "question", { fields, interaction: { kind: "cloze" }, promptKey: "cloze:1" }), await renderLayout(styled(css), values, "answer", { fields, interaction: { kind: "cloze" }, promptKey: "cloze:2" })];
+    assert.match(asked.srcdoc, /<div class="c"><mark class="core-active-cloze core-cloze-asked core-cloze-empty"><span class="core-cloze-edge">\[<\/span>…<span class="core-cloze-edge">\]<\/span><\/mark> liegt an der Seine\.<\/div>/);
+    assert.equal(asked.accessibleText, "[…] liegt an der Seine.");
+    assert.doesNotMatch(asked.srcdoc, /Paris/);
+    assert.match(solved.srcdoc, /Paris liegt an der <mark class="core-active-cloze">Seine<\/mark>\./);
+  }
+});
+
+test("Lücken: gefragt in Blau, gelöst in Grün, auch in Formeln, und die Lücke verrät die Länge der Lösung nicht", async () => {
+  const value = content({ kind: "cloze" }, [field("Text", "prompt", "{{c1::Rom}} und {{c1::Konstantinopel}}, \\(a = {{c1::b}}\\)")]);
+  const [asked, solved] = [await render(value, "question"), await render(value, "answer")];
+  const body = asked.srcdoc.slice(asked.srcdoc.indexOf("<body"));
+  assert.equal(body.match(/<mark class="core-active-cloze core-cloze-asked core-cloze-empty">/g)?.length, 2);
+  assert.doesNotMatch(body, /Rom|Konstantinopel/);
+  assert.match(body, /background-color:#dcebf3/);
+  assert.doesNotMatch(body, /core-cloze-solved|#f5e8f4/);
+  assert.match(solved.srcdoc.slice(solved.srcdoc.indexOf("<body")), /background-color:#f5e8f4/);
+  assert.doesNotMatch(solved.srcdoc, /<mark class="[^"]*core-cloze-asked/);
 });
 
 test("Originallayout wie in Anki: {{cloze:Extra}} nur mit eigener Lücke, {{#cN}} je Karte, &nbsp; nicht leer, [sound:] ohne Furigana", async () => {
@@ -708,21 +802,28 @@ test("Originallayout wie in Anki: {{cloze:Extra}} nur mit eigener Lücke, {{#cN}
   assert.match(first.srcdoc, /<div class="x"><\/div>/);
   assert.doesNotMatch(first.srcdoc, /zweite Karte/);
   assert.match(first.srcdoc, /<p class="n">Notiz<\/p>/);
-  assert.match(first.srcdoc, /<ruby>川<rt>かわ<\/rt><\/ruby><audio class="core-sound" controls preload="none" src="fluss\.mp3"><\/audio>/);
+  assert.match(first.srcdoc, /<ruby>川<rt>かわ<\/rt><\/ruby><audio controls preload="none" src="fluss\.mp3"><\/audio>/);
   const second = await renderLayout(source, values, "question", { fields, interaction: { kind: "cloze" }, promptKey: "cloze:2" });
-  assert.match(second.srcdoc, /<div class="x"><span class="cloze">\[…\]<\/span>/);
+  assert.match(second.srcdoc, /<div class="x"><mark class="core-active-cloze core-cloze-asked core-cloze-empty"><span class="core-cloze-edge">\[<\/span>…<span class="core-cloze-edge">\]<\/span><\/mark>/);
   assert.match(second.srcdoc, /<p>zweite Karte<\/p>/);
   const basic: NoteContent["interaction"] = { kind: "reveal", prompts: [{ key: "anki-0", name: "Karte 1", instruction: "", questionFieldIds: ["f0"], answerFieldIds: ["f1"], requires: null, typeInFieldId: null }] };
   const basicCloze = await renderLayout(layoutSource(["Text", "Ort"], '<div class="c">{{cloze:Text}}</div>', "{{FrontSide}}<hr id=answer>{{Ort}}"), ["{{c1::Paris}} liegt an der Seine.", "Frankreich"], "question", { fields: [["Text", "prompt"], ["Ort", "answer"]], interaction: basic, promptKey: "anki-0" });
-  assert.match(basicCloze.srcdoc, /<div class="c"><span class="cloze">\[…\]<\/span> liegt an der Seine\.<\/div>/, "ein normaler Notiztyp nutzt die Vorlagennummer");
+  assert.match(basicCloze.srcdoc, /<div class="c"><mark class="core-active-cloze core-cloze-asked core-cloze-empty"><span class="core-cloze-edge">\[<\/span>…<span class="core-cloze-edge">\]<\/span><\/mark> liegt an der Seine\.<\/div>/, "ein normaler Notiztyp nutzt die Vorlagennummer");
 });
 
-test("Das Originallayout steht in Ankis Kartenrahmen mit dessen Rand, Grundschrift und Zeilenhöhe und behält das Gerüst der Vorlage", async () => {
+test("Das Originallayout steht in Ankis Kartenrahmen mit dessen Rand und CoRes Grundschrift und behält das Gerüst der Vorlage", async () => {
   const source = layoutSource(["Karte", "Name"], '<main class="front ort">{{Name}}{{Karte}}</main>', "{{Name}}", { css: ".card{display:flex} .front.ort .ziel{display:none}" });
   const question = await renderLayout(source, ['<svg viewBox="0 0 9 9"><path class="ziel" d="M0 0L9 9"/></svg>', "Merton"], "question", { fields: [["Karte", "prompt"], ["Name", "prompt"]], interaction: asks(["f0", "f1"], []) });
   assert.equal(question.layout, "original");
   assert.match(question.srcdoc, /<body class="card card1"><div id="qa"><main class="front ort">Merton<svg viewbox="0 0 9 9"><path class="ziel"/);
-  assert.match(question.srcdoc, /html\{font-size:93\.75%\}.*body\{margin:20px;font-family:initial;line-height:normal;/);
+  assert.match(question.srcdoc, /html\{font-size:93\.75%\}.*body\{margin:20px;.*body\{font-family:"Manrope Variable"[^}]*;font-size:20px;line-height:1\.5\}/);
+});
+
+test("Mehrzeilige und berechnete Schriftgrößen einer Vorlage erreichen die Karte unverändert", async () => {
+  const source = layoutSource(["Karte"], '<p class="text">{{Karte}}</p>', "{{FrontSide}}", { css: ".text {font-size:clamp(14px,\n 2vw, 22px)}" });
+  const question = await renderLayout(source, ["Merton"], "question", { fields: [["Karte", "prompt"]], interaction: asks(["f0"], []) });
+  assert.equal(question.layout, "original");
+  assert.match(question.srcdoc, /\.text ?\{font-size:\s*clamp\(14px,\s*2vw,\s*22px\)\}/);
 });
 
 test("Im Dark Mode trägt das Originallayout Ankis Nachtklassen und Kartenfarben, die nur gezielte Nachtregeln des Stapels ändern", async () => {
@@ -734,6 +835,10 @@ test("Im Dark Mode trägt das Originallayout Ankis Nachtklassen und Kartenfarben
   assert.ok(plain.srcdoc.includes(dark));
   const own = await renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT, { css: `${POKEMON_CSS}.nightMode .card{color:#eee}` }), pokemon, "question", { mode: "dark" });
   assert.ok(own.srcdoc.indexOf(dark) >= 0 && own.srcdoc.indexOf(dark) < own.srcdoc.indexOf(".nightMode .card{color:#eee}"));
+  assert.equal(own.darkens, true);
+  const surfaces = await renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT, { css: `${POKEMON_CSS}.nightMode .card{background:#222}` }), pokemon, "question", { mode: "dark" });
+  assert.equal(surfaces.darkens, undefined);
+  assert.equal((await renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT), pokemon, "question")).darkens, undefined);
 });
 
 test("Im CoRe-Design spielt kein Ton und kein Video von selbst; ein Originallayout meldet seine Medien", async () => {
@@ -765,7 +870,7 @@ test("Das CoRe-Design zeigt Text, Reihenfolge, Abschnitte und Bilder der Vorlage
   assert.doesNotMatch(question.srcdoc, /color:red/);
   const answer = await renderLayout(source, pokemon, "answer");
   assert.equal(answer.accessibleText, "Name: Karpador (Generation X)", "im Review steht die Frage im eigenen Rahmen darüber");
-  assert.match(bodyOf(answer), /^<hr class="core-card-answer-separator"\/><b>Name:/);
+  assert.match(bodyOf(answer), /^<hr class="core-card-answer-separator"\/><b class="core-heading core-first">Name:/);
 });
 
 test("Das CoRe-Design wiederholt am Anfang der Antwort weder Fragefelder noch deren Beschriftung", async () => {
@@ -928,7 +1033,7 @@ test("Eine Lücke um eine ganze Formel wird verdeckt und aufgedeckt gesetzt, auc
   const text = field("text", "prompt", "Es gilt {{c1::\\(E = mc^2\\)::Formel}} und \\(a = {{c2::b}}\\).");
   const cloze = content({ kind: "cloze" }, [text]);
   const question = await render(cloze, "question");
-  assert.match(bodyOf(question), /<mark class="core-active-cloze">\[Formel\]<\/mark> und <span class="katex">/);
+  assert.match(bodyOf(question), /<mark class="core-active-cloze core-cloze-asked"><span class="core-cloze-edge">\[<\/span>Formel<span class="core-cloze-edge">\]<\/span><\/mark> und <span class="katex">/);
   assert.doesNotMatch(question.srcdoc, /\{\{c\d/);
   const answer = await render(cloze, "answer");
   assert.match(bodyOf(answer), /<mark class="core-active-cloze"><span class="katex">/);
@@ -1197,7 +1302,7 @@ test("Eine Auswahlfrage zeigt die Texte ihrer Vorlage, aber keine Beschriftung i
 
 test("Ein Lückenhinweis behält Formatierung und Bild; eine Lücke darin gehört wie in Anki zum Text", async () => {
   const value = content({ kind: "cloze" }, [field("Text", "prompt", '{{c1::Natrium::<i>Metall</i> <img src="na.png">}} und {{c2::Salz::Stoff {{c3::weiß}} fest}}')]);
-  assert.match((await render(value, "question", "cloze:1")).srcdoc, /<mark class="core-active-cloze">\[<i>Metall<\/i> <img src="na\.png"/);
+  assert.match((await render(value, "question", "cloze:1")).srcdoc, /<mark class="core-active-cloze core-cloze-asked"><span class="core-cloze-edge">\[<\/span><i>Metall<\/i> <img src="na\.png"/);
   assert.equal((await render(value, "question", "cloze:2")).accessibleText, "Natrium und [Stoff ]");
   assert.equal((await render(value, "question", "cloze:3")).accessibleText, "Natrium und Salz[…] fest");
   assert.equal((await render(value, "answer", "cloze:2")).accessibleText, "Natrium und Salzweiß fest");
@@ -1212,6 +1317,16 @@ test("Ein nur vorgeladenes Bild bleibt vorn weg, wenn die Vorlage dort auf die R
   assert.match(bodyOf(await renderLayout(addressed, ['<img src="beschriftet.png">'], "question", options)), /beschriftet\.png/);
   const drawn = layoutSource(["Bild"], '<p>Welche Struktur?</p><div hidden>{{Bild}}</div><canvas></canvas><script>draw(document.querySelector("div[hidden] img"))</script>', "{{Bild}}", { css: PLAIN_CSS });
   assert.match(bodyOf(await renderLayout(drawn, ['<img src="frage.png">'], "question", options)), /frage\.png/);
+});
+
+test("Tabellen bekommen Kopf und Zahlenspalten von CoRe, im Autorenlayout bleiben sie unberührt", async () => {
+  const sheet = '<table><tr><th>Einheit</th><th>Sekunden</th></tr><tr><td>Minute</td><td>60</td></tr><tr><td>Stunde</td><td style="border:1px solid red">3600</td></tr></table>';
+  const core = await render(content({ kind: "cloze" }, [field("Text", "prompt", `{{c1::Zeit}} ${sheet}`)]), "question", "cloze:1");
+  assert.match(core.srcdoc, /<th class="core-table-head core-table-number">Sekunden<\/th>/);
+  assert.match(core.srcdoc, /<td class="core-table-number" style="border:1px solid red">3600<\/td>/);
+  const original = await renderLayout(layoutSource(POKEMON_NAMES, "{{Name}}", "{{FrontSide}}", { css: POKEMON_CSS }), [sheet, "129", ""], "question");
+  assert.equal(original.layout, "original");
+  assert.ok(original.srcdoc.includes("<th>Sekunden</th>") && !original.srcdoc.includes("core-table"));
 });
 
 test("Im Review folgen Fensterhöhen dem Fenster, nicht dem Rahmen, der so hoch wie sein Inhalt ist", async () => {

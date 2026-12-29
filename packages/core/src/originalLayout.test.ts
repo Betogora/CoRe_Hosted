@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cssMediaNames, hasOwnDesign } from "./originalLayout.ts";
+import { cssMediaNames, hasNightSurfaces, hasOwnDesign } from "./originalLayout.ts";
 
 test("Eigene Bausteine erkennt CoRe an eigenen Namen, auch in Medienregeln, nicht an Ankis Namen", () => {
   assert.equal(hasOwnDesign(".card{color:red}/* .eigen{} */.nightMode .cloze{color:blue}@media (max-width:420px){#answer{margin:0}}"), false);
@@ -21,4 +21,13 @@ test("Medien im CSS werden erkannt, auch neben einer kaputten Adresse aus Leerze
   const start = performance.now();
   assert.deepEqual(cssMediaNames(`url(${" ".repeat(20_000)}`), []);
   assert.ok(performance.now() - start < 1_000);
+});
+
+test("Eine eigene Dunkelfassung hat, wer Flächen für die Nacht färbt, nicht wer nur Schrift aufhellt", () => {
+  const night = (css: string, front = "") => hasNightSurfaces({ css, templates: [{ front, back: "" }] });
+  assert.equal(night(".card{background:#fff}.nightMode .cloze{color:lightblue}.nightMode .kasten{border-color:#ccc}"), false);
+  assert.equal(night("/* .nightMode{background:#000} */.nightMode a:hover{background:#333}"), false);
+  assert.equal(night(".nightMode .kasten{color:#eee;background:#143c3c}"), true);
+  assert.equal(night("@media (max-width:400px){.night_mode.card{--grund:#222}}"), true);
+  assert.equal(night("", "<style>.card.nightMode{background-color:#222}</style>{{Frage}}"), true);
 });

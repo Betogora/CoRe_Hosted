@@ -6,7 +6,7 @@
 export const CATALOG_SHARDS = [
   ["dashboard-widgets", "note-presentation"],
   ["mindmaps", "exam-topic-order", "quiz", "sync-conflicts"],
-  ["card-scripts", "ai-source-creation"],
+  ["card-scripts", "card-colors", "ai-source-creation"],
   ["learning-summaries", "exam-contact-planning", "deck-ui-restoration"],
 ];
 

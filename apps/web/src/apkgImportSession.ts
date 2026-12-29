@@ -1,4 +1,5 @@
 import type { ApkgCreationPreview } from "./creationWorkflow.ts";
+import type { ApkgTranslationReport } from "#core/apkgNoteTranslation.ts";
 import type { CoreMode, Deck } from "#core/coreTypes.ts";
 
 export interface ApkgImportJob {
@@ -18,6 +19,8 @@ export interface ImportCompletion {
   reimport: { keptLocalEdits: number; olderInPackage: number; missingInPackage: number } | null;
   rootDeckIds: string[];
   allDueVariants: boolean;
+  /** What the package lacked; only this session knows it. */
+  report: ApkgTranslationReport;
 }
 
 export interface ApkgImportSession {

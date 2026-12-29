@@ -33,9 +33,22 @@ export function hasOwnDesign(css: string): boolean {
     .some(({ selector }) => [...selector.replace(/"[^"]*"|'[^']*'/g, "").matchAll(/[.#](-?[a-z_][\w-]*)/gi)].some(([, name]) => !ANKI_NAMES.test(name)));
 }
 
+type NoteTypeStyles = { css: string; templates: Array<{ front: string; back: string }> };
+const stylesOf = ({ css, templates }: NoteTypeStyles) => [css, ...templates.flatMap(({ front, back }) => [...`${front}${back}`.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1]))];
+
+/** Whether a note type colours surfaces for the dark design itself; one that only turns its text or deletions light does not. */
+export function hasNightSurfaces(source: NoteTypeStyles): boolean {
+  const styles = stylesOf(source).filter((style) => /night_?mode/i.test(style));
+  return styles.length > 0 && cssRules(styles.join("\n")).some(({ selector, body }) => /night_?mode/i.test(selector) && !/:hover/i.test(selector) && /(?:^|[;\s])(?:background(?:-color|-image)?|--[\w-]+)\s*:/i.test(body));
+}
+
+const ANKI_CLOZE = /^(?:font-weight\s*:\s*(?:bold|700)|color\s*:\s*(?:blue|lightblue|#00f|#0000ff))?$/i;
+/** Whether the author chose how deletions look. Anki's own bold blue, which every new note type starts with, is no choice. */
+export const hasOwnCloze = (css: string) => cssRules(css).some(({ selector, body }) => /\.cloze(?![\w-])/.test(selector) && !body.split(";").every((declaration) => ANKI_CLOZE.test(declaration.trim())));
+
 /** How strongly a note type blurs the pictures of its class `blur`, which warns of what they show; null if that class means something else there. */
-export function pictureBlur({ css, templates }: { css: string; templates: Array<{ front: string; back: string }> }): string | null {
-  const styles = [css, ...templates.flatMap(({ front, back }) => [...`${front}${back}`.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1]))];
+export function pictureBlur(source: NoteTypeStyles): string | null {
+  const styles = stylesOf(source);
   if (!styles.some((style) => style.includes(".blur"))) return null;
   for (const { selector, body, within } of cssRules(styles.join("\n"))) {
     const amount = !within && selector.split(",").some((single) => /^(?:\.card\s+)?(?:img)?\.blur$/.test(single.trim())) && /(?:^|;)\s*(?:-webkit-)?filter\s*:[^;]*\bblur\(\s*([\d.]+(?:px|r?em))\s*\)/i.exec(body)?.[1];

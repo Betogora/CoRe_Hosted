@@ -2,74 +2,74 @@
   {
     "group": "Grundformen und Sprache",
     "title": "Frage und Antwort",
-    "front": 114,
-    "back": 208
+    "front": 108,
+    "back": 196
   },
   {
     "group": "Grundformen und Sprache",
     "title": "Vokabel in zwei Richtungen",
     "front": 100,
-    "back": 175
+    "back": 166
   },
   {
     "group": "Grundformen und Sprache",
     "title": "Rückrichtung",
     "front": 100,
-    "back": 175
+    "back": 166
   },
   {
     "group": "Grundformen und Sprache",
     "title": "Schrift von rechts nach links",
     "front": 100,
-    "back": 208
+    "back": 196
   },
   {
     "group": "Grundformen und Sprache",
     "title": "Japanisch mit Lesung",
     "front": 100,
-    "back": 180
+    "back": 171
   },
   {
     "group": "Grundformen und Sprache",
     "title": "Hinweis zum Öffnen",
-    "front": 139,
-    "back": 233
+    "front": 142,
+    "back": 230
   },
   {
     "group": "Grundformen und Sprache",
     "title": "Eingabe mit Tippfehler",
-    "front": 159,
+    "front": 156,
     "back": 270
   },
   {
     "group": "Grundformen und Sprache",
     "title": "Eingebetteter Ton",
-    "front": 159,
-    "back": 253
+    "front": 148,
+    "back": 236
   },
   {
     "group": "Lückentexte",
     "title": "Einzelne Lücke",
-    "front": 114,
-    "back": 114
+    "front": 108,
+    "back": 108
   },
   {
     "group": "Lückentexte",
     "title": "Lücke mit Hinweis",
-    "front": 114,
+    "front": 100,
     "back": 100
   },
   {
     "group": "Lückentexte",
     "title": "Mehrere Lösungen zugleich",
-    "front": 114,
-    "back": 114
+    "front": 108,
+    "back": 108
   },
   {
     "group": "Lückentexte",
     "title": "Verschachtelter Begriff",
     "front": 100,
-    "back": 114
+    "back": 108
   },
   {
     "group": "Lückentexte",
@@ -80,139 +80,139 @@
   {
     "group": "Lückentexte",
     "title": "Zusatzfeld und Quelle",
-    "front": 114,
-    "back": 204
+    "front": 108,
+    "back": 209
   },
   {
     "group": "Medizin und eigene Vorlagen",
     "title": "Ankiphil-Stil mit Merkkasten",
-    "front": 134,
-    "back": 323
+    "front": 142,
+    "back": 356
   },
   {
     "group": "Medizin und eigene Vorlagen",
     "title": "Ankizin-Stil mit schrittweiser Lösung",
-    "front": 114,
-    "back": 191
+    "front": 116,
+    "back": 244
   },
   {
     "group": "Medizin und eigene Vorlagen",
     "title": "Fach und einklappbare Erklärung",
-    "front": 105,
-    "back": 204
+    "front": 112,
+    "back": 248
   },
   {
     "group": "Medizin und eigene Vorlagen",
     "title": "Selbst erstellte Eselsbrücke",
-    "front": 114,
-    "back": 241
+    "front": 100,
+    "back": 196
   },
   {
     "group": "Medizin und eigene Vorlagen",
     "title": "KI-Lernkarte mit Begründung",
-    "front": 147,
-    "back": 406
+    "front": 108,
+    "back": 346
   },
   {
     "group": "Auswahl und Scripts",
     "title": "Einzelauswahl",
-    "front": 287,
-    "back": 381
+    "front": 284,
+    "back": 372
   },
   {
     "group": "Auswahl und Scripts",
     "title": "Mehrfachauswahl",
-    "front": 287,
-    "back": 381
+    "front": 284,
+    "back": 372
   },
   {
     "group": "Auswahl und Scripts",
     "title": "Einzelaussagen",
-    "front": 470,
-    "back": 636
+    "front": 500,
+    "back": 672
   },
   {
     "group": "Auswahl und Scripts",
     "title": "Per Script erzeugte Liste",
-    "front": 148,
-    "back": 143
+    "front": 176,
+    "back": 158
   },
   {
     "group": "Auswahl und Scripts",
     "title": "Vom Script verdeckte Lösung",
     "front": 100,
-    "back": 143
+    "back": 158
   },
   {
     "group": "Bild und Bildverdeckung",
     "title": "Bild auf der Vorderseite",
-    "front": 252,
-    "back": 346
+    "front": 268,
+    "back": 356
   },
   {
     "group": "Bild und Bildverdeckung",
     "title": "Bild auf der Rückseite",
-    "front": 114,
-    "back": 346
+    "front": 108,
+    "back": 356
   },
   {
     "group": "Bild und Bildverdeckung",
     "title": "Bild als Lückenhinweis",
-    "front": 285,
+    "front": 299,
     "back": 100
   },
   {
     "group": "Bild und Bildverdeckung",
     "title": "Bildmaske links",
-    "front": 256,
+    "front": 265,
     "back": 303
   },
   {
     "group": "Bild und Bildverdeckung",
     "title": "Bildmaske rechts",
-    "front": 256,
+    "front": 265,
     "back": 303
   },
   {
     "group": "Formeln und strukturierte Inhalte",
     "title": "Mathematik im Satz",
     "front": 100,
-    "back": 177
+    "back": 168
   },
   {
     "group": "Formeln und strukturierte Inhalte",
     "title": "Abgesetzter Bruch",
-    "front": 114,
-    "back": 251
+    "front": 108,
+    "back": 236
   },
   {
     "group": "Formeln und strukturierte Inhalte",
     "title": "Chemische Gleichung",
-    "front": 114,
-    "back": 209
+    "front": 108,
+    "back": 197
   },
   {
     "group": "Formeln und strukturierte Inhalte",
     "title": "Tabelle",
-    "front": 114,
-    "back": 326
+    "front": 108,
+    "back": 307
   },
   {
     "group": "Formeln und strukturierte Inhalte",
     "title": "Quelltext",
-    "front": 158,
-    "back": 253
+    "front": 148,
+    "back": 237
   },
   {
     "group": "Formeln und strukturierte Inhalte",
     "title": "Nummerierte Schritte",
-    "front": 114,
-    "back": 292
+    "front": 108,
+    "back": 274
   },
   {
     "group": "Formeln und strukturierte Inhalte",
     "title": "Autorenlayout ohne Schriftvorgabe",
-    "front": 142,
-    "back": 213
+    "front": 152,
+    "back": 224
   }
 ]
