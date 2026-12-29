@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createCoreDeck } from "./coreModel.ts";
-import { getGlobalSchedulerPreferences, markLearningSettingsCustom, withGlobalSchedulerPreferences } from "./deckSettings.ts";
+import { applyLearningProfileTemplateToDeckSettings, BUILT_IN_LEARNING_PROFILE_TEMPLATES, getGlobalSchedulerPreferences, markLearningSettingsCustom, withGlobalSchedulerPreferences } from "./deckSettings.ts";
 import { applyGlobalLearningDefaultsToDeck, createGlobalDefaultDeckSettings } from "./globalLearningDefaults.ts";
 
 function customPreferences() {
@@ -55,4 +55,11 @@ test("ein neues Konto beginnt mit 7 Tagen Haltbarkeit für Varianten, gespeicher
   assert.equal(createGlobalDefaultDeckSettings(getGlobalSchedulerPreferences({})).variantThresholdDays, 7);
   const stored = getGlobalSchedulerPreferences({ schedulerPreferences: { defaultLearningSettings: { variantThresholdDays: 21 } } });
   assert.equal(createGlobalDefaultDeckSettings(stored).variantThresholdDays, 21);
+});
+
+test("global defaults and learning profiles leave a deck's automatic sounds alone", () => {
+  const deck = createCoreDeck({ name: "Englisch", deckSettings: { autoplaySounds: true } });
+  assert.equal(applyGlobalLearningDefaultsToDeck(deck, customPreferences()).deckSettings.autoplaySounds, true);
+  assert.equal(applyLearningProfileTemplateToDeckSettings({ ...deck.deckSettings }, BUILT_IN_LEARNING_PROFILE_TEMPLATES[1]).autoplaySounds, true);
+  assert.equal(createGlobalDefaultDeckSettings(customPreferences()).autoplaySounds, false);
 });

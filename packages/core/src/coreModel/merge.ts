@@ -41,7 +41,10 @@ const optionsOf = (content: NoteContent): ChoiceOption[] => content.interaction.
 function fieldsOf<Table extends MergeTable>(table: Table, entity: MergeEntities[Table]): Fields {
   const fields: Fields = Object.fromEntries(PLAIN_FIELDS[table].map((key) => [key, entity[key]]));
   if (table === "decks") {
-    for (const [key, value] of Object.entries((entity as MergeEntities["decks"]).deckSettings ?? {})) fields[`${SETTING}${key}`] = value;
+    const { deckSettings } = entity as MergeEntities["decks"];
+    // Decks stored before this setting existed lack it; filling in its default is no change of the learner's.
+    const settings = { ...deckSettings, autoplaySounds: deckSettings?.autoplaySounds ?? false };
+    for (const [key, value] of Object.entries(settings)) fields[`${SETTING}${key}`] = value;
   } else if (table === "notes") {
     const { content } = entity as Note;
     fields.tags = content.tags;

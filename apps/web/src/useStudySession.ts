@@ -101,28 +101,31 @@ export function useStudySession({ workspace, repository, now }: StudySessionCont
     return { deck: updated, note: nextNote };
   });
 
-  const setDeckReviewOrder = useStableCallback((deckId: string, newReviewOrder: NewReviewOrder) => {
-    const deck = decks?.find((candidate) => candidate.id === deckId);
-    if (!deck) return null;
-    const nextDeckSettings = {
-      ...deck.deckSettings,
-      ...markLearningSettingsCustom({ ...deck.deckSettings, newReviewOrder }),
-      learningProfileSource: null,
-    };
-    const updated = {
-      ...deck,
-      updatedAt: new Date().toISOString(),
-      deckSettings: nextDeckSettings,
-    };
-    setDecks((current) => current?.map((candidate) => candidate.id === deckId ? updated : candidate) ?? current);
+  const saveDeckSettings = (deck: Deck, patch: Partial<Deck["deckSettings"]>) => {
+    const updated = { ...deck, updatedAt: new Date().toISOString(), deckSettings: { ...deck.deckSettings, ...patch } };
+    setDecks((current) => current?.map((candidate) => candidate.id === deck.id ? updated : candidate) ?? current);
     // A planned session root exists only in the session.
     if (!deck.plannedOrder && repository && workspace) {
-      repository.updateDeckSettings(deckId, nextDeckSettings);
+      repository.updateDeckSettings(deck.id, patch);
       workspace.sync.refresh({ preserveCardPages: true });
       workspace.sync.requestSync();
     }
     return updated;
+  };
+
+  const setDeckReviewOrder = useStableCallback((deckId: string, newReviewOrder: NewReviewOrder) => {
+    const deck = decks?.find((candidate) => candidate.id === deckId);
+    return deck ? saveDeckSettings(deck, {
+      ...deck.deckSettings,
+      ...markLearningSettingsCustom({ ...deck.deckSettings, newReviewOrder }),
+      learningProfileSource: null,
+    }) : null;
   });
 
-  return { decks, setDecks, notes, answeredToday, hasMoreCards, bufferSize, dueForecast, preparedKeyRef, adopt, reset, loadMore, recordReview, undoReview, setCardStudyState, setDeckReviewOrder };
+  const setDeckAutoplaySounds = useStableCallback((deckId: string, autoplaySounds: boolean) => {
+    const deck = decks?.find((candidate) => candidate.id === deckId);
+    return deck ? saveDeckSettings(deck, { autoplaySounds }) : null;
+  });
+
+  return { decks, setDecks, notes, answeredToday, hasMoreCards, bufferSize, dueForecast, preparedKeyRef, adopt, reset, loadMore, recordReview, undoReview, setCardStudyState, setDeckReviewOrder, setDeckAutoplaySounds };
 }

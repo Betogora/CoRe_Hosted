@@ -95,6 +95,8 @@ Fällig | ausgewählte Wiederholungen
 - Vor dem Aufdecken zeigt die Sitzung nur den Lerninhalt, ohne Hinweis auf Herkunft, Variante, Reife oder Planung.
 - Sie nennt Stapel und Tagesfortschritt, aber keine Kartenposition.
 - Die Karte wechselt erst mit ihrer Bewertung; die nächsten samt Medien werden währenddessen vorbereitet.
+- Die automatische Wiedergabe der CoRe-Tonspieler ist pro Stapel einschaltbar und standardmäßig aus. Es gilt die Einstellung des gestarteten Stapels. CoRe spielt auf der sichtbaren Lernkarte die Töne der Vorderseite und beim Aufdecken nur neu hinzugekommene Töne. Beim Kartenwechsel endet die Wiedergabe. Wer die Wiedergabe anhält, stoppt auch die weiteren Töne dieser Seite.
+- Der Schalter hat keinen Einfluss auf Videos, Sprachausgabe oder Ton, den eine Originalvorlage ohne Bedienelemente selbst startet. In Vorschau und Editor starten CoRe-Tonspieler nur von Hand.
 - Kein eigener Sitzungsstand: Nach Reload, Verlassen und Sync folgt der Fortschritt aus gespeicherten Bewertungen und Lernständen.
 - Das Ende nennt die Zahl beantworteter Karten und führt zum Ausgangspunkt zurück. Ein Reload erhält Sitzung und Rückweg; fremde Rücksprungziele werden nicht angenommen.
 - Fehlt ein Stapel oder eine Karte, folgt eine verständliche nächste Aktion; nie öffnet sich stillschweigend eine andere.

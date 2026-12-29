@@ -36,6 +36,7 @@ function studyCallbacks(deck: Deck, notes: Note[]) {
     flagNames: [],
     onSetCardStudyState: () => ({ deck, note: notes[0] }),
     onSetDeckReviewOrder: () => deck,
+    onSetDeckAutoplaySounds: () => null,
     onReview: () => undefined,
     onUndoReview: () => null,
     onAskCardHelp: async () => "",

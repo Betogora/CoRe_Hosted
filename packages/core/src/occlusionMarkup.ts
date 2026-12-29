@@ -10,6 +10,11 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 const MAX_MARKED_POINTS = 2000;
 
+/** On the root of the frame on screen: the host shows what the other cards of the picture ask. Never part of the card. */
+export const REST_SHOWN_ATTRIBUTE = "data-core-rest-shown";
+/** Whether an answer covers anything besides its solution that a card of its own asks, and so may be shown. */
+export const hasRestMasks = (html: string) => html.includes(' mask-rest"');
+
 /** Half the side of the largest square around the point that neither an edge of the polygon nor the image's border cuts; 0 outside. */
 function clearance(points: Array<[number, number]>, x: number, y: number): number {
   let nearest = Math.min(x, y, 1 - x, 1 - y);
@@ -90,7 +95,9 @@ export function occlusionHtml(interaction: OcclusionInteraction, ordinal: number
     }
     if (!active && !alwaysOccluded && interaction.mode === "hide-one-guess-one") continue;
     const solved = active && side === "answer";
-    const className = solved ? "mask-outline" : active ? "mask-target" : "mask-muted";
+    // Group 0 has no card of its own: it stays covered for good. Before the answer nothing is marked, so nothing can be shown.
+    const rest = side === "answer" && !active && group > 0;
+    const className = solved ? "mask-outline" : active ? "mask-target" : rest ? "mask-muted mask-rest" : "mask-muted";
     const layer = solved ? outlines : covers;
     if (active && !solved) marks += questionMark(shape);
     if (shape.kind === "polygon") {
@@ -121,6 +128,7 @@ export const OCCLUSION_CSS = `
   .mask-solution svg{overflow:visible}
   .mask-target{fill:var(--core-success);stroke:var(--core-surface);stroke-width:2}
   .mask-muted{fill:var(--core-border-interactive);stroke:var(--core-surface);stroke-width:1.5}
+  :root[${REST_SHOWN_ATTRIBUTE}] .mask-rest{visibility:hidden}
   .mask-outline{fill:none;stroke:var(--core-success);stroke-width:8;stroke-linejoin:round}
   .mask-halo{fill:none;stroke:var(--core-surface);stroke-width:10;stroke-linejoin:round}
   .mask-inside{fill:#000;stroke:#000;stroke-width:4;stroke-linejoin:round}

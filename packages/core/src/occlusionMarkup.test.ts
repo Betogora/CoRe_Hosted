@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { OcclusionShape } from "./coreTypes.ts";
-import { occlusionHtml, polygonMarkBox } from "./occlusionMarkup.ts";
+import { hasRestMasks, occlusionHtml, polygonMarkBox } from "./occlusionMarkup.ts";
 
 type Points = Array<[number, number]>;
 const inside = (points: Points, x: number, y: number) => points.reduce((is, [ax, ay], index) => {
@@ -55,4 +55,27 @@ test("die Lösung wird außen umrandet, an derselben Stelle und erst auf der Rü
   const polygon = html({ kind: "polygon", points: [[0, 0], [.1, .2], [.2, .1]] }, "answer");
   assert.match(polygon, /<polygon class="mask-outline"[^>]* points="0,0 0\.1,0\.2 0\.2,0\.1" mask="url\(#core-mask-0\)"\/>/);
   assert.match(polygon, /<mask id="core-mask-0"[^>]*>.*<polygon class="mask-inside"[^>]* points="0,0 0\.1,0\.2 0\.2,0\.1"\/><\/mask>/);
+});
+
+test("übrig sind auf der Rückseite nur Masken mit eigener Karte, nie dauerhafte, Beschriftungen, die Lösung oder ganze Maskenbilder", () => {
+  const rect = (left: number): OcclusionShape => ({ kind: "rect", left, top: .1, width: .1, height: .1, angle: 0 });
+  const masks = [
+    { id: "gefragt", ordinal: 1, alwaysOccluded: true, shape: rect(.1) },
+    { id: "eigene", ordinal: 2, alwaysOccluded: false, shape: rect(.2) },
+    // Anki's „Alle verdecken“ keeps its masks covered on the other cards, but each has a card of its own.
+    { id: "importiert", ordinal: 3, alwaysOccluded: true, shape: { kind: "polygon" as const, points: [[.3, .1], [.4, .1], [.4, .2]] as Points } },
+    { id: "dauerhaft", ordinal: 0, alwaysOccluded: true, shape: rect(.5) },
+    { id: "text", ordinal: 2, alwaysOccluded: true, shape: { kind: "text" as const, left: .6, top: .1, text: "Vorhof", scale: 1, fontSize: null, angle: 0 } },
+  ];
+  const show = (mode: "hide-all-guess-one" | "hide-one-guess-one", side: "question" | "answer", shown = masks) => occlusionHtml({ kind: "image-occlusion", image: "bild.png", mode, masks: shown }, 1, side, "Bild");
+  const places = (html: string) => [...html.matchAll(/mask-rest"(?: style="left:(\d+)%|[^>]* points="([^"]*)")/g)].map((match) => match[1] ?? match[2]).sort();
+  assert.deepEqual(places(show("hide-all-guess-one", "answer")), ["0.3,0.1 0.4,0.1 0.4,0.2", "20"].sort());
+  assert.deepEqual(places(show("hide-one-guess-one", "answer")), ["0.3,0.1 0.4,0.1 0.4,0.2"]);
+  assert.match(show("hide-all-guess-one", "answer"), /mask-muted" style="left:50%/);
+  for (const mode of ["hide-all-guess-one", "hide-one-guess-one"] as const) {
+    assert.equal(hasRestMasks(show(mode, "answer")), true);
+    assert.equal(hasRestMasks(show(mode, "question")), false, "die Vorderseite verrät nichts");
+    assert.equal(hasRestMasks(show(mode, "answer", masks.filter(({ id }) => ["gefragt", "dauerhaft", "text"].includes(id)))), false);
+  }
+  assert.equal(hasRestMasks(show("hide-all-guess-one", "answer", [{ id: "bild", ordinal: 1, alwaysOccluded: false, shape: { kind: "overlay", question: "q.svg", answer: "a.svg" } }])), false);
 });

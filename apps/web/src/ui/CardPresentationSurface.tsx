@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { finishFieldTiming } from "../fieldTimings.ts";
 import { LINK_ATTRIBUTE, TARGET_ATTRIBUTE } from "#core/cardScriptProtocol.ts";
 import { ASKED_ATTRIBUTE } from "#core/cardTypography.ts";
+import { REST_SHOWN_ATTRIBUTE } from "#core/occlusionMarkup.ts";
 import { placeSounds, resolvePresentationMedia, VEIL_ATTRIBUTE, VEIL_NAMES, ZOOMABLE_IMAGE } from "#core/presentationFrame.ts";
 import type { NotePresentationResult } from "#core/notePresentation.ts";
 import { CloseButton } from "./actionUi.tsx";
@@ -102,6 +103,12 @@ export interface CardPresentationSurfaceProps {
   showing?: string;
   /** The question while its answer stands below in a frame of its own: its words step back, its pictures and place stay. */
   asked?: boolean;
+  /** The remaining masks of an answered image occlusion are out of the way; those that cover for good stay. */
+  restShown?: boolean;
+  /** The sounds of this showing of the card that had their turn; a side adds its own once people see it. Without it none starts by itself. */
+  offeredSounds?: Set<string>;
+  /** Plays the sounds new to `offeredSounds`, one after the other. */
+  autoplaySounds?: boolean;
   onLoad?: () => void;
   /** A click on, or an entry into, what the card's scripts listen to, by its number in the frame. */
   onAction?: (target: number, value?: string) => void;
@@ -147,6 +154,9 @@ export function CardPresentationSurface({
   concealed = false,
   showing,
   asked = false,
+  restShown = false,
+  offeredSounds,
+  autoplaySounds = false,
   onLoad,
   onAction,
 }: CardPresentationSurfaceProps) {
@@ -212,6 +222,17 @@ export function CardPresentationSurface({
   // Set from outside, so the frame neither reloads nor moves.
   const stepBack = () => frameRef.current?.contentDocument?.documentElement?.toggleAttribute(ASKED_ATTRIBUTE, asked);
   React.useLayoutEffect(() => { stepBack(); }, [asked]);
+  const showRest = () => frameRef.current?.contentDocument?.documentElement?.toggleAttribute(REST_SHOWN_ATTRIBUTE, restShown);
+  React.useLayoutEffect(() => { showRest(); }, [restShown]);
+
+  /** Numbers of the sounds that play by themselves, the first one now. */
+  const [soundQueue, setSoundQueue] = React.useState<number[]>([]);
+  React.useEffect(() => {
+    if (concealed || !offeredSounds || sounds.srcdoc !== srcdoc) return;
+    const fresh = sounds.placed.filter(({ hidden, sources }) => !hidden && sources.length && !offeredSounds.has(sources[0].src) && offeredSounds.add(sources[0].src));
+    if (autoplaySounds && fresh.length) setSoundQueue((queue) => [...queue, ...fresh.map(({ index }) => index)]);
+  }, [autoplaySounds, concealed, offeredSounds, sounds, srcdoc]);
+  React.useEffect(() => () => setSoundQueue([]), [autoplaySounds, offeredSounds, srcdoc]);
 
   const cancelColorsRef = React.useRef<(() => void) | null>(null);
   React.useLayoutEffect(() => {
@@ -281,6 +302,7 @@ export function CardPresentationSurface({
           onLoad={() => {
             loadedRef.current = true;
             stepBack();
+            showRest();
             if (frameRef.current?.contentDocument) quietLogos(frameRef.current.contentDocument);
             const frameDocument = frameRef.current?.contentDocument;
             frameDocument?.querySelectorAll(`[${VEIL_ATTRIBUTE}]`).forEach((image) => { if (!unveiledRef.current.pictures.has(image.getAttribute("src") ?? "")) return; unveiledRef.current.images.add(image); unveilPicture(image); });
@@ -343,7 +365,8 @@ export function CardPresentationSurface({
         />
         {pads.map(({ target, link, picture, label, expanded, ...style }, index) => <button key={index} type="button" aria-label={label || "Bedienfeld der Karte"} aria-expanded={expanded} className="absolute cursor-pointer opacity-0 focus-visible:opacity-100" style={style} onClick={() => { if (picture) unveil(picture); else if (link !== null) askLink(link); else if (target !== null) act(target); }} />)}
         {/* What a scrolled table cuts off must not widen the page. */}
-        {concealed || sounds.srcdoc !== srcdoc || !sounds.placed.length ? null : <div className="pointer-events-none absolute inset-0 overflow-clip">{sounds.placed.map((sound, index) => <CardSoundPlayer key={`${showing}:${sound.index}`} sound={sound} label={sounds.placed.length > 1 ? `Ton ${index + 1}` : "Ton"} mediaUrls={mediaUrls} />)}</div>}
+        {concealed || sounds.srcdoc !== srcdoc || !sounds.placed.length ? null : <div className="pointer-events-none absolute inset-0 overflow-clip">{sounds.placed.map((sound, index) => <CardSoundPlayer key={`${showing}:${sound.index}`} sound={sound} label={sounds.placed.length > 1 ? `Ton ${index + 1}` : "Ton"} mediaUrls={mediaUrls}
+          autoplays={soundQueue[0] === sound.index} onAutoplayEnd={(next) => setSoundQueue((queue) => queue[0] !== sound.index ? queue : next ? queue.slice(1) : [])} />)}</div>}
       </div>
       {askedLink ? <ActionDialog open title="Link öffnen?" confirmLabel="Öffnen" cancelLabel="Abbrechen" onCancel={() => setAskedLink(null)}
         description={<><p>Die Adresse enthält Text dieser Karte:</p><p className="mt-2 max-h-60 overflow-y-auto text-core-text [overflow-wrap:anywhere]">{askedLink}</p></>}
