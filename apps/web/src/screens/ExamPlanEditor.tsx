@@ -107,10 +107,10 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
     <PageHeader title={initialPlan ? "Prüfung bearbeiten" : "Prüfung planen"} back={{ label: "Prüfungen", onSelect: () => { if (!saving) cancel(); } }} />
     <Steps ariaLabel="Schritte der Prüfungsplanung" current={step} onSelect={go} items={STEPS.map((label, index) => ({ label, disabled: saving || index > step + 1 }))} />
     </> : null}
-    <div className={!embedded && step !== 3 ? "exam-setup-sheet grid min-w-0" : "min-w-0"}>
+    <div className={!embedded && step !== 3 ? "exam-setup-sheet grid min-w-0 gap-6" : "min-w-0"}>
     {!embedded && step !== 3 ? renderContext() : null}
     <div className="grid min-w-0 gap-6">
-    <fieldset ref={inspector} disabled={saving} className={embedded ? "grid min-w-0 gap-5" : "core-surface-raised grid min-w-0 gap-6 rounded-panel p-5 sm:p-6"} data-testid="exam-plan-inspector">
+    <fieldset ref={inspector} disabled={saving} className={embedded ? "grid min-w-0 gap-5" : "grid min-w-0 gap-6"} data-testid="exam-plan-inspector">
       {!embedded ? <h2 ref={heading} tabIndex={-1} className="sr-only scroll-mt-24">{STEPS[step]}</h2> : null}
       {embedded || step === 0 ? <div className="grid min-w-0 gap-5">
         <div className="grid min-w-0 gap-5 lg:grid-cols-2">

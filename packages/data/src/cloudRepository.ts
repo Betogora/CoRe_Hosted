@@ -9,7 +9,6 @@ import {
   noteTypeSourceFromRow,
   reviewEventFromRow,
   validateAccountRows,
-  validateAccountTagRows,
   validateAccountStatistics,
   validateAccountStudyOverview,
   validateCardStudyStateRows,
@@ -33,7 +32,7 @@ import { cloudTable, requireNonEmptyString, type CloudClient, type CloudRow } fr
 export type { CloudClient } from "./cloudQueries.ts";
 export { deckToCloudRow, reviewEventToCloudRow, createCloudStateRows } from "./cloudRows.ts";
 export { applyEntityWrites, patchAccountCloudProfile, recordAtomicReviews, registerAccountSyncDevice, undoAtomicReview } from "./cloudRevisionedWrites.ts";
-export { listStudyCatalog, streamAccountCatalogChanges, type CloudCatalogPage } from "./cloudCatalog.ts";
+export { listAccountTags, listStudyCatalog, streamAccountCatalogChanges, type CloudCatalogPage } from "./cloudCatalog.ts";
 export { ImportGraphVerificationError, verifyAccountImportGraph } from "./cloudImportVerification.ts";
 
 interface AccountBootstrapPage {
@@ -217,13 +216,6 @@ export async function listSimilarNotes(client: CloudClient, noteId: string, sign
   const { data, error } = await (signal ? call.abortSignal(signal) : call);
   if (error) throw error;
   return validateSimilarNoteRows(data ?? []);
-}
-
-export async function listAccountTags(client: CloudClient, signal?: AbortSignal) {
-  const call = client.rpc("list_account_tags");
-  const { data, error } = await (signal ? call.abortSignal(signal) : call);
-  if (error) throw error;
-  return validateAccountTagRows(data ?? []);
 }
 
 export async function loadReimportTargets(client: CloudClient, ankiGuids: string[]) {

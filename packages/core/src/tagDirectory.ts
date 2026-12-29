@@ -1,3 +1,4 @@
+import { coveringTag } from "./coreModel.ts";
 import type { Note } from "./coreTypes.ts";
 
 export interface TagDirectoryEntry {
@@ -27,11 +28,10 @@ export function createTagDirectoryBuilder() {
 }
 
 /**
- * Optimistic directory until the reloaded one arrives: the tag and its subtags take the new name or go (`to` null);
+ * Optimistic directory until the reloaded one arrives: the tags and their subtags take the new name or go (`to` null);
  * merged counts add up and are only an upper bound.
  */
-export function renameDirectoryTag(directory: readonly TagDirectoryEntry[], from: string, to: string | null): TagDirectoryEntry[] {
-  const fromKey = key(from);
+export function renameDirectoryTags(directory: readonly TagDirectoryEntry[], from: readonly string[], to: string | null): TagDirectoryEntry[] {
   const entries = new Map<string, TagDirectoryEntry>();
   const add = (entry: TagDirectoryEntry) => {
     const known = entries.get(key(entry.tag));
@@ -39,11 +39,47 @@ export function renameDirectoryTag(directory: readonly TagDirectoryEntry[], from
   };
   const moved: TagDirectoryEntry[] = [];
   for (const entry of directory) {
-    if (key(entry.tag) === fromKey || key(entry.tag).startsWith(`${fromKey}::`)) moved.push(entry);
-    else add(entry);
+    const covering = coveringTag(entry.tag, from);
+    if (covering === null) add(entry);
+    else if (to !== null) moved.push({ ...entry, tag: `${to}${entry.tag.slice(covering.length)}` });
   }
-  if (to !== null) for (const entry of moved) add({ ...entry, tag: `${to}${entry.tag.slice(from.length)}` });
+  moved.forEach(add);
   return [...entries.values()].sort((left, right) => left.tag.localeCompare(right.tag, "de"));
+}
+
+export interface TagTreeEntry extends TagDirectoryEntry {
+  /** Last part of the tag. */
+  label: string;
+  depth: number;
+  /** Tags below it, on every level. */
+  subtagCount: number;
+}
+
+/** The directory as a tree in display order. A parent that no content carries itself is listed with a count of 0. */
+export function tagTree(directory: readonly TagDirectoryEntry[]): TagTreeEntry[] {
+  interface Branch { entry: TagTreeEntry; children: Map<string, Branch> }
+  const roots = new Map<string, Branch>();
+  for (const { tag, noteCount, importedCount } of directory) {
+    const parts = tag.split("::");
+    let level = roots;
+    parts.forEach((label, depth) => {
+      let branch = level.get(key(label));
+      if (!branch) level.set(key(label), branch = { entry: { tag: parts.slice(0, depth + 1).join("::"), label, depth, noteCount: 0, importedCount: 0, subtagCount: 0 }, children: new Map() });
+      if (depth === parts.length - 1) Object.assign(branch.entry, { tag, label, noteCount, importedCount });
+      level = branch.children;
+    });
+  }
+  const order = new Intl.Collator("de", { numeric: true });
+  const rows: TagTreeEntry[] = [];
+  const append = (level: Map<string, Branch>) => {
+    for (const { entry, children } of [...level.values()].sort((left, right) => order.compare(left.entry.label, right.entry.label))) {
+      const index = rows.push(entry);
+      append(children);
+      entry.subtagCount = rows.length - index;
+    }
+  };
+  append(roots);
+  return rows;
 }
 
 export function canonicalTagSpelling(directory: readonly TagDirectoryEntry[], tag: string): string {

@@ -94,7 +94,7 @@ function hitPages(decks: Deck[], cardPages: WorkspaceSnapshot["cardPages"], cont
 }
 
 function renderScreen(decks: Deck[], { syncConflictCardIds, deckSummaries, cardPages, ...overrides }: Partial<DecksScreenProps> & Partial<Pick<WorkspaceSnapshot, "syncConflictCardIds" | "deckSummaries" | "cardPages">> = {}) {
-  const props: DecksScreenProps = {
+  const props: React.ComponentProps<typeof DecksScreen> = {
     decks,
     contentTab: "cards",
     onStartDeck: () => undefined,
@@ -119,6 +119,7 @@ function renderScreen(decks: Deck[], { syncConflictCardIds, deckSummaries, cardP
     onMoveDeck: () => null,
     onDeleteDeck: async () => false,
     onOpenLearn: () => undefined,
+    onSearchAllCards: () => undefined,
     onOpenDeckContent: () => undefined,
 
     onOpenCardSettings: () => undefined,

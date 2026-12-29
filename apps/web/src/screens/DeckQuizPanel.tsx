@@ -10,6 +10,7 @@ import {
   type GeneratedQuiz, type Quiz, type QuizGenerationInput, type QuizQuestionForm, type QuizSettings, type QuizSource,
 } from "../quiz.ts";
 import { IconButton } from "../ui/actionUi.tsx";
+import { useLearningGeneration } from "../useLearningGeneration.ts";
 import { useAiQuotaNotice } from "../ui/AiQuotaNotice.tsx";
 import { ActionDialog, CoreSegmentedControl } from "../ui/coreUi.tsx";
 import { CreationMenu, CreationMenuForm } from "../ui/CreationMenu.tsx";
@@ -74,13 +75,11 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
   const [view, setView] = React.useState<View>(start.view === "list" || start.view === "run" ? { name: start.view } : { name: start.view, quizId: start.quizId });
   const [draft, setDraft] = React.useState<QuizCreationDraft | null>(start.view === "list" && start.draft ? { ...emptyDraft(), ...start.draft } : null);
   const [advanced, setAdvanced] = React.useState(start.view === "list" && Boolean(start.advanced));
-  const [generating, setGenerating] = React.useState(false);
   const [error, setError] = React.useState("");
   const [run, setRun] = React.useState<QuizRunState | null>(start.view === "run"
     ? { ...newRun(start.quizId), startedAt: Date.now() - (start.elapsedMs ?? 0), answers: start.answers ?? {}, help: start.help ?? null, confirm: start.confirm ?? null } : null);
   const [expanded, setExpanded] = React.useState<string[]>(start.view === "result" ? start.expanded ?? [] : []);
   const [deleting, setDeleting] = React.useState<Quiz | null>(null);
-  const generationRef = React.useRef<AbortController | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const formRef = React.useRef<HTMLDivElement>(null);
   const panelRef = React.useRef<HTMLElement>(null);
@@ -94,7 +93,7 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
     let current = true;
     loadDeckQuizzes(account, deck.id).then((loaded) => { if (current) setQuizzes(loaded); },
       (cause: unknown) => { if (current) { setQuizzes([]); setLoadError(cause instanceof Error ? cause.message : "Die Quizze konnten nicht geladen werden."); } });
-    return () => { current = false; generationRef.current?.abort(); };
+    return () => { current = false; };
   }, []);
 
   React.useEffect(() => {
@@ -105,8 +104,8 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
   }, [answered, onDraftStateChange]);
   useUnloadWarning(Boolean(answered));
 
+  function show(shown: Quiz) { setQuizzes((current) => current && [shown, ...current.filter((item) => item.id !== shown.id)].sort((a, b) => b.createdAt.localeCompare(a.createdAt))); }
   async function persist(quiz: Quiz) {
-    const show = (shown: Quiz) => setQuizzes((current) => current && [shown, ...current.filter((item) => item.id !== shown.id)].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
     show(quiz);
     try {
       // After a conflict the saved quiz also holds the other device's attempts; the next attempt builds on them.
@@ -122,36 +121,40 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
   function closeMenu() { setDraft(null); setAdvanced(false); setError(""); triggerRef.current?.focus(); }
   function changeDraft(patch: Partial<QuizCreationDraft>) { setDraft((current) => current ? { ...current, ...patch } : current); setError(""); }
 
-  async function generate(input: QuizCreationDraft) {
-    if (generationRef.current) return;
+  const generation = useLearningGeneration<QuizCreationDraft, { quiz: Quiz; missing: string }>({
+    userId: account.userId, deckId: deck.id, tab: "quiz", deckName: deck.name, ready: quizzes !== null, fallbackError: "Die KI hat keine brauchbaren Fragen geliefert. Versuche es erneut.",
+    onDone({ quiz, missing }, unattended, storing) {
+      show(quiz);
+      void storing?.then((failure) => setSaveError(failure ?? ""));
+      setDraft(null); setAdvanced(false);
+      // An open run keeps its answers; the new quiz waits in the list.
+      if (view.name === "list") startRun(quiz.id, missing);
+      if (!unattended && (view.name !== "list" || !missing)) toast(missing ? `Quiz erstellt. ${missing}` : "Quiz erstellt.");
+    },
+    onFailed(message, input) { setDraft(input); setError(message); },
+  });
+  const generating = generation.running !== null;
+  // A reopened tab shows the order that still runs.
+  const shownDraft = generation.running ?? draft;
+
+  function generate(input: QuizCreationDraft) {
     if (input.source === "file" && !input.file) { setError("Wähle eine PDF-Datei aus."); return; }
     if (!input.cardForms.length) { setAdvanced(true); setError("Wähle mindestens einen Fragetyp."); return; }
-    const controller = new AbortController();
-    generationRef.current = controller;
     setError("");
-    setGenerating(true);
     const file = input.source === "file" ? input.file : null;
     const source: QuizSource = file ? { kind: "file", fileName: file.name } : { kind: "cards", withSubdecks: input.withSubdecks };
     const settings: QuizSettings = { questionCount: input.questionCount, cardForms: input.cardForms, wishes: input.wishes.trim(), trackTime: input.trackTime };
-    try {
-      const deckIds = (input.withSubdecks ? liveTree : [deck]).map((item) => item.id);
-      const { questions, shortfall: missing } = await onGenerateQuiz({ deckIds, file, settings }, controller.signal);
-      if (controller.signal.aborted) return;
+    const deckIds = (input.withSubdecks ? liveTree : [deck]).map((item) => item.id);
+    const title = (file ? file.name.replace(/\.pdf$/i, "") : deck.name).slice(0, QUIZ_TITLE_MAX);
+    generation.start(input, async (signal) => {
+      const { questions, shortfall: missing } = await onGenerateQuiz({ deckIds, file, settings }, signal);
+      signal.throwIfAborted();
       const now = new Date().toISOString();
-      const title = (file ? file.name.replace(/\.pdf$/i, "") : deck.name).slice(0, QUIZ_TITLE_MAX);
-      const quiz: Quiz = { version: 1, id: makeId(), deckId: deck.id, title, source, settings, createdAt: now, updatedAt: now, questions, attempts: [] };
-      void persist(quiz);
-      setDraft(null); setAdvanced(false);
-      startRun(quiz.id, missing);
-      if (!missing) toast("Quiz erstellt.");
-    } catch (cause: unknown) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Die KI hat keine brauchbaren Fragen geliefert. Versuche es erneut.");
-    } finally {
-      if (generationRef.current === controller) { generationRef.current = null; setGenerating(false); }
-    }
+      return { quiz: { version: 1, id: makeId(), deckId: deck.id, title, source, settings, createdAt: now, updatedAt: now, questions, attempts: [] }, missing };
+    }, ({ quiz }) => saveDeckQuiz(account, quiz));
   }
 
-  React.useEffect(() => { if (start.view === "list" && start.generate && draft) void generate(draft); }, []);
+  React.useEffect(() => { if (start.view === "list" && start.generate && draft) generate(draft); }, []);
   const quotaNotice = useAiQuotaNotice("quizzes", generating);
   React.useEffect(() => { if (generating) formRef.current?.querySelector<HTMLElement>(".core-creation-menu-wait button")?.focus(); }, [generating]);
 
@@ -223,9 +226,9 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
             onSaveCards={() => setView({ name: "save", quizId: shownQuiz.id })} />
             : <>
               <CreationMenu>
-                <CreationMenuForm icon={Sparkles} label="Quiz mit KI erstellen" open={Boolean(draft)} onOpenChange={(open) => open ? setDraft(emptyDraft()) : closeMenu()} triggerRef={triggerRef} formRef={formRef}
-                  wait={generating ? { message: "Quiz wird erstellt …", onCancel: () => { generationRef.current?.abort(); generationRef.current = null; setGenerating(false); } } : null} notice={quotaNotice}
-                  advancedOpen={advanced} onAdvancedOpenChange={setAdvanced} error={error} submitLabel="Quiz erstellen" submitIcon={Sparkles} onSubmit={() => { if (draft) void generate(draft); }}
+                <CreationMenuForm icon={Sparkles} label="Quiz mit KI erstellen" open={Boolean(shownDraft)} onOpenChange={(open) => open ? setDraft(emptyDraft()) : closeMenu()} triggerRef={triggerRef} formRef={formRef}
+                  wait={generating ? { message: generation.cancelling ? "Wird abgebrochen …" : "Quiz wird erstellt …", onCancel: () => { setDraft(generation.running); generation.cancel(); } } : null} notice={quotaNotice}
+                  advancedOpen={advanced} onAdvancedOpenChange={setAdvanced} error={error} submitLabel="Quiz erstellen" submitIcon={Sparkles} onSubmit={() => { if (draft) generate(draft); }}
                   advanced={draft ? <>
                     <fieldset className="grid min-w-0">
                       <legend className="mb-2 core-field-label">Fragetypen</legend>

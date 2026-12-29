@@ -16,6 +16,11 @@ Fassung | im Konto, mehrere je Stapel
 [erfolg] Mindmap | Überschriften werden Äste, Stichworte Karten
 ```
 
+### Erstellung im Hintergrund
+
+- Zusammenfassung, Mindmap und Quiz entstehen weiter, wenn man Reiter oder Ansicht verlässt. Der Reiter zeigt die laufende Erstellung; endet sie, während er geschlossen ist, nennt eine Meldung das Ergebnis und öffnet es. Der wieder geöffnete Reiter zeigt den Auftrag, das Ergebnis oder den Fehler.
+- Je Stapel und Reiter läuft höchstens eine Erstellung. Sie endet nur mit Abbrechen, Abmelden, dem Löschen des Stapels oder dem Schließen der Seite; davor warnt der Browser, solange sie läuft oder ihr Ergebnis noch nicht gespeichert ist.
+
 ### Zusammenfassungen
 
 - Ein Stapel hat beliebig viele benannte Fassungen; eine neue überschreibt keine bestehende.

@@ -14,17 +14,17 @@ import { useWorkspaceValue } from "../../useWorkspaceStore.ts";
 import { ActionDialog, EmptyState } from "../../ui/coreUi.tsx";
 import { DialogFrame } from "../../ui/DialogFrame.tsx";
 import { useToast } from "../../ui/feedbackUi.tsx";
-import { cardSearchTerms, findsOnlyDuplicates, parseCardSearchQuery, unsupportedCardSearchTerms, withCardSearchDeck } from "#core/cardSearchQuery.ts";
+import { anyTagSearch, cardSearchTerms, findsOnlyDuplicates, parseCardSearchQuery, unsupportedCardSearchTerms, withCardSearchDeck } from "#core/cardSearchQuery.ts";
 import { AdvancedCardSearch } from "../cardSearch/AdvancedCardSearch.tsx";
 import { cardFilterShellAction, CardSearchBar } from "../cardSearch/CardSearchBar.tsx";
-import { createCardSearchMenu } from "../cardSearch/cardSearchMenu.ts";
+import { anyTagQuery, createCardSearchMenu } from "../cardSearch/cardSearchMenu.ts";
 import { HIT_LIST_KEY, useCardSearch } from "./useCardSearch.ts";
 import { CardHitTable, MatchingDecks } from "./CardHitTable.tsx";
 import { CardSelectionBar } from "./CardSelectionBar.tsx";
 import { useCardSelection } from "./useCardSelection.ts";
 import { useCardListKeys } from "./useCardListKeys.ts";
 import { TagManagerDialog } from "./TagManagerDialog.tsx";
-import { renameDirectoryTag } from "#core/tagDirectory.ts";
+import { useTagDirectory } from "./useTagDirectory.ts";
 import { HitStudyFlow } from "./HitStudyFlow.tsx";
 import type { CardBatchAction, CardBatchResult } from "#data/cardBatchActions.ts";
 import { CardEditorDialog, cardEditorFrameClass, type CardEditorHitNavigation } from "../cardEditor/CardEditorDialog.tsx";
@@ -38,6 +38,7 @@ type CardLibraryProps = Omit<DecksScreenProps,
   /** Decks in scope: every deck, or the tree of the open deck content. */
   libraryDecks: Deck[];
   requestLeave: (run: () => void) => void;
+  onSearchAllCards: (query: string) => unknown;
   /** False while another content tab is open; only a card dialog may show then. */
   shown: boolean;
 };
@@ -46,7 +47,7 @@ export function CardLibrary({
   decks,
   libraryDecks,
   shown,
-  contentDeckId = null, contentPanelId,
+  contentDeckId = null, contentPanelId, onSearchAllCards,
   cardQuery = "",
   now,
   dayStartHour,
@@ -81,23 +82,16 @@ export function CardLibrary({
 }: CardLibraryProps) {
   const { syncConflictCardIds, cardPages } = useWorkspaceValue(({ syncConflictCardIds, cardPages }) => ({ syncConflictCardIds, cardPages }));
   const [advancedSearchOpen, setAdvancedSearchOpen] = React.useState(false);
-  const [tagDirectory, setTagDirectory] = React.useState<Awaited<ReturnType<typeof cardEditor.listTagDirectory>>>([]);
   const [tagManagerOpen, setTagManagerOpen] = React.useState(false);
-  const [tagDirectoryVersion, setTagDirectoryVersion] = React.useState(0);
+  const tagDirectory = useTagDirectory(cardEditor, advancedSearchOpen, tagManagerOpen);
   const [noteTypes, setNoteTypes] = React.useState<Awaited<ReturnType<typeof cardEditor.listNoteTypes>>>([]);
-  React.useEffect(() => {
-    if (!advancedSearchOpen && !tagManagerOpen) return;
-    let current = true;
-    void cardEditor.listTagDirectory().then((entries) => { if (current) setTagDirectory(entries); }).catch(() => undefined);
-    return () => { current = false; };
-  }, [advancedSearchOpen, cardEditor, tagDirectoryVersion, tagManagerOpen]);
   // Note types resolve typed `note:` terms too, so they load with the screen and again with the menu.
   React.useEffect(() => {
     let current = true;
     void cardEditor.listNoteTypes().then((entries) => { if (current) setNoteTypes(entries); }).catch(() => undefined);
     return () => { current = false; };
   }, [advancedSearchOpen, cardEditor]);
-  const searchMenu = React.useMemo(() => createCardSearchMenu({ decks: libraryDecks, tags: tagDirectory, flagNames: cardEditor.flagNames, noteTypes }), [cardEditor.flagNames, libraryDecks, noteTypes, tagDirectory]);
+  const searchMenu = React.useMemo(() => createCardSearchMenu({ decks: libraryDecks, tags: tagDirectory.tags, flagNames: cardEditor.flagNames, noteTypes }), [cardEditor.flagNames, libraryDecks, noteTypes, tagDirectory.tags]);
   const [deckStatus, setDeckStatus] = React.useState("");
   const [deckStatusType, setDeckStatusType] = React.useState<"status" | "alert">("status");
   const showToast = useToast();
@@ -248,10 +242,12 @@ export function CardLibrary({
       };
       setLastUndo(() => undo);
       showToast(`${done(cardCount(result.changedCount))}.`, { undo });
-      return true;
+      return result.changedCount > 0;
     } catch (error) {
-      setDeckStatusType("alert");
-      setDeckStatus(error instanceof Error ? error.message : "Das hat nicht geklappt. Versuche es erneut.");
+      const message = error instanceof Error ? error.message : "Das hat nicht geklappt. Versuche es erneut.";
+      // The open tag manager covers the status line.
+      if (action.kind === "tag-rename") showToast(message, { tone: "error" });
+      else { setDeckStatusType("alert"); setDeckStatus(message); }
       return false;
     } finally {
       setRunningBatch(false);
@@ -456,18 +452,18 @@ export function CardLibrary({
         ) : null}
         {tagManagerOpen ? (
           <TagManagerDialog
-            tags={tagDirectory}
+            tags={tagDirectory.tags}
             onRename={async (from, to) => {
               // Tags belong to the account: every deck, also the ones outside the list.
               const deckIds = decks.filter((deck) => !deck.deletedAt).map((deck) => deck.id);
-              // The cloud directory follows only once the change is synchronized, so the list shows it locally;
-              // reopening the manager loads it again. Undoing a plain rename renames back, anything else reloads.
-              const merged = to !== null && tagDirectory.some((entry) => entry.tag.toLowerCase() === to.toLowerCase());
-              const ran = await runCardBatchAction(() => onListHitCardIds!({ deckIds, query: `tag:${from}`, searchContext }), { kind: "tag-rename", from, to }, (cards) => to === null ? `Tag bei ${cards} gelöscht` : `Tag bei ${cards} umbenannt`, () => {
-                if (to !== null && !merged) setTagDirectory((entries) => renameDirectoryTag(entries, to, from));
-                else setTagDirectoryVersion((version) => version + 1);
-              });
-              if (ran) setTagDirectory((entries) => renameDirectoryTag(entries, from, to));
+              let undone = () => {};
+              const ran = await runCardBatchAction(() => onListHitCardIds!({ deckIds, query: anyTagSearch(from), searchContext }), { kind: "tag-rename", from, to }, (cards) => tagDirectory.changeLabel(from, to, cards), () => undone());
+              if (ran) undone = tagDirectory.rename(from, to);
+              return ran;
+            }}
+            onShowCards={(tags) => {
+              (contentDeckId ? onSearchAllCards : changeQuery)(anyTagQuery(tags));
+              setTagManagerOpen(false); setAdvancedSearchOpen(false);
             }}
             onClose={() => setTagManagerOpen(false)}
           />

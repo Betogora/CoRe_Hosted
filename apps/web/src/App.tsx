@@ -20,6 +20,8 @@ import { useDeckSummaries } from "./useDeckSummaries.ts";
 import { AppServicesContext } from "./useAppServices.ts";
 import { useImportSession } from "./useImportSession.ts";
 import { useLearningContent } from "./useLearningContent.ts";
+import type { LearningGenerationTab } from "./learningGenerations.ts";
+import { useLearningGenerationNotices } from "./useLearningGeneration.ts";
 import { useLearningClock } from "./useLearningClock.ts";
 import { usePomodoroTimer } from "./usePomodoroTimer.ts";
 import { useWorkspaceSync } from "./useWorkspaceSync.ts";
@@ -59,10 +61,10 @@ const viewScreens: Record<AppViewId, React.ComponentType> = {
 function ScreenLoadingFallback() {
   return (
     <div className="grid min-h-[20rem] place-items-center" role="status" aria-live="polite">
-      <SoftPanel className="flex items-center gap-3 px-6 py-4 core-body font-medium text-core-muted">
+      <p className="flex items-center gap-3 core-body font-medium text-core-muted">
         <span className="size-3 animate-pulse rounded-round bg-[var(--core-action-primary)]" aria-hidden="true" />
         Bereich wird geladen.
-      </SoftPanel>
+      </p>
     </div>
   );
 }
@@ -143,11 +145,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
       const region = screenRegionRef.current;
       if (!region) return;
       const heading = region.querySelector<HTMLElement>("[data-screen-heading]");
-      if (heading) {
-        heading.focus();
-      } else {
-        region.focus();
-      }
+      (heading ?? region).focus();
 
       const focusedBeforeLoad = document.activeElement;
       observer = new MutationObserver(() => {
@@ -184,6 +182,8 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const openPlan = React.useCallback(() => openSettings("tarif"), [openSettings]);
   const aiPlan = useAiPlan({ cloud: supabase, userId: cloudUser?.id ?? null, openPlan: studyRequest ? null : openPlan });
   const learningContent = useLearningContent({ store: workspaceStore, hydration: workspace?.hydration ?? null, cloud: supabase });
+  const openLearningMaterial = useStableCallback((deckId: string, tab: LearningGenerationTab) => navigateToView("kartenstapel", { focusedDeckId: deckId, deckContent: true, deckContentTab: tab }));
+  useLearningGenerationNotices(cloudUser?.id ?? null, state?.decks, studyRequest ? null : openLearningMaterial);
   const accountData = useAccountData({ cloud: supabase, user: cloudUser, workspace, mediaStore, learningContent, deleteAccount: account.deleteAccount, showToast });
   const importSession = useImportSession(workspace?.importCommands ?? null, cloudUser?.id ?? null, authPhase === "ready" && Boolean(syncEngine), useStableCallback(() => navigateToViewNow("neue-karten", { creationMethod: "import" })));
   const flagNamesKey = state?.profile.uiPreferences.flagNames.join("\n") ?? "";

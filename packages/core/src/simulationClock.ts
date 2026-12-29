@@ -49,16 +49,17 @@ export function getLocalDateInputValue(value: DateInput = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-export function getSimulationOffsetMinutesForDate(realNow: DateInput, value: unknown): number {
+/** Moves the simulated clock to the given date and keeps its time of day; before the real time it stops at the real time. */
+export function getSimulationOffsetMinutesForDate(realNow: DateInput, value: unknown, offsetMinutes = 0): number {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ""));
-  if (!match) return 0;
+  if (!match) return offsetMinutes;
   const year = Number(match[1]);
   const month = Number(match[2]) - 1;
   const day = Number(match[3]);
   const selected = new Date(year, month, day);
-  if (selected.getFullYear() !== year || selected.getMonth() !== month || selected.getDate() !== day) return 0;
-  const difference = localCalendarStamp(selected) - localCalendarStamp(realNow);
-  return normalizeSimulationOffsetMinutes(Math.round(difference / 86_400_000) * SIMULATION_MINUTES_PER_DAY);
+  if (selected.getFullYear() !== year || selected.getMonth() !== month || selected.getDate() !== day) return offsetMinutes;
+  const difference = localCalendarStamp(selected) - localCalendarStamp(getSimulatedNow(realNow, offsetMinutes));
+  return normalizeSimulationOffsetMinutes(offsetMinutes + Math.round(difference / 86_400_000) * SIMULATION_MINUTES_PER_DAY);
 }
 
 export function formatSimulationDate(value: DateInput): string {

@@ -350,3 +350,18 @@ test("Monatsansicht zeigt Karten und Lesen in derselben Fachkachel", async ({ pa
   await day.click();
   await expect(calendar.locator('[data-exam-day-subject="exam-demo"]')).toContainText("Zusammenfassung lesen");
 });
+
+test("Ohne Prüfung steht über dem Kalender ein einzeiliger Hinweis, dessen Knopf die Planung öffnet", async ({ page }) => {
+  await page.goto("/docs/ui-elements.html?preview=exams-empty");
+  const hint = page.locator("[data-exam-first]"), plan = page.getByRole("button", { name: "Prüfung planen", exact: true });
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [area, title, button, calendar] = await Promise.all([hint, hint.getByRole("heading", { name: "Noch keine Prüfung geplant" }), plan, page.getByTestId("exam-month-calendar")].map((locator) => locator.boundingBox()));
+    expect(title!.height, `Titel einzeilig bei ${width} px`).toBeLessThan(30);
+    expect(button!.x, `Knopf neben dem Titel bei ${width} px`).toBeGreaterThanOrEqual(title!.x + title!.width);
+    expect(button!.x + button!.width).toBeLessThanOrEqual(area!.x + area!.width);
+    expect(area!.y + area!.height).toBeLessThanOrEqual(calendar!.y);
+  }
+  await plan.click();
+  await expect(page.getByTestId("exam-plan-editor")).toBeVisible();
+});

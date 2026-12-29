@@ -20,9 +20,9 @@ import { ActionButton, IconButton } from "../ui/actionUi.tsx";
 import { ActionDialog, CoreSegmentedControl } from "../ui/coreUi.tsx";
 import { EditorToolbar, EditorToolbarContext } from "../ui/EditorToolbar.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
-import { FileDropField } from "../ui/FileDropField.tsx";
+import { FileDropField, FileReplaceArea } from "../ui/FileDropField.tsx";
 import { CoreCheckbox, CoreRadio, CoreSwitch } from "../ui/formControls.tsx";
-import { PdfDocumentViewer } from "../ui/PdfDocumentViewer.tsx";
+import { PdfDocumentViewer, SourceFileName } from "../ui/PdfDocumentViewer.tsx";
 import { RichTextEditor, type RichTextImageActions } from "../ui/RichTextEditor.tsx";
 import { CardPreviewDialog } from "../ui/CardPreviewDialog.tsx";
 import { NOTE_FIELD_ROLE_LABELS, NoteBlockControls } from "../ui/NoteBlockControls.tsx";
@@ -589,7 +589,7 @@ export function ManualCreationPanel({
   const shouldShowPdfViewer = documentMode && isPdfDocument(document) && Boolean(documentObjectUrl);
 
   const editor = (
-    <div ref={editorRootRef} className="core-manual-editor grid min-w-0 gap-4" aria-busy={isSaving || undefined}>
+    <div ref={editorRootRef} className="core-manual-editor grid min-w-0 content-start gap-4" aria-busy={isSaving || undefined}>
       <div data-testid="manual-draft-controls" className="grid min-w-0 gap-4" inert={isSaving} aria-disabled={isSaving || undefined}>
         <div className="grid min-w-0 gap-3">
           <div className="flex flex-wrap items-end gap-3">
@@ -908,23 +908,20 @@ export function ManualCreationPanel({
         </div>,
       )}
       {documentMode ? (
-        <div className={`grid gap-4 ${document ? "xl:grid-cols-2" : ""}`}>
-          <div className="grid content-start gap-4" inert={isSaving} aria-disabled={isSaving || undefined}>
-            <FileDropField accept={MANUAL_SOURCE_DOCUMENT_ACCEPT} label={`Quelle (${MANUAL_SOURCE_DOCUMENT_LABEL})`} ariaLabel="Quelldatei auswählen oder ablegen" prompt="PDF-, Text- oder Markdown-Datei hier ablegen" actionLabel={document ? "Andere Datei auswählen" : "Datei auswählen"} onFile={handleDocument} disabled={isSaving}>
-              {document ? <p className="truncate core-caption text-core-muted">{document.fileName}</p> : null}
-            </FileDropField>
-            {document && !shouldShowPdfViewer ? (
-              <div className="rounded-inset bg-core-subtle p-3 core-body text-core-muted">
-                <p>{documentStatusMessage(document)}</p>
-              </div>
-            ) : null}
-            {shouldShowPdfViewer && document ? (
-              <PdfDocumentViewer document={document} src={documentObjectUrl} onSelection={applySelection} />
-            ) : documentText ? (
-              <div className="max-h-[40rem] min-h-[40rem] overflow-auto rounded-panel border border-core-border bg-core-surface p-4 core-body leading-6 text-core-text" onMouseUp={captureSelection} onKeyUp={captureSelection} tabIndex={0}>
-                <pre className="whitespace-pre-wrap break-words font-sans">{documentText}</pre>
-              </div>
-            ) : null}
+        <div className={`grid grid-cols-[minmax(0,1fr)] gap-4 ${document ? "xl:grid-cols-2" : ""}`}>
+          <div className="grid min-w-0 content-start" inert={isSaving} aria-disabled={isSaving || undefined}>
+            {document ? (
+              <FileReplaceArea key={document.id} className={shouldShowPdfViewer ? "xl:sticky xl:top-[calc(var(--shell-sticky-top,0px)+var(--core-space-sm))]" : "grid gap-3"} accept={MANUAL_SOURCE_DOCUMENT_ACCEPT} label="Andere Datei auswählen" onFile={handleDocument} disabled={isSaving}>
+                {(replaceButton) => shouldShowPdfViewer ? <PdfDocumentViewer document={document} src={documentObjectUrl} onSelection={applySelection} action={replaceButton} /> : <>
+                  <div className="core-pdf-head"><SourceFileName name={document.fileName} /><div className="core-pdf-actions">{replaceButton}</div></div>
+                  {documentText ? (
+                    <div className="max-h-[40rem] min-h-[40rem] overflow-auto rounded-panel border border-core-border bg-core-surface p-4 core-body leading-6 text-core-text" onMouseUp={captureSelection} onKeyUp={captureSelection} tabIndex={0}>
+                      <pre className="whitespace-pre-wrap break-words font-sans">{documentText}</pre>
+                    </div>
+                  ) : <p className="core-body text-core-muted">{documentStatusMessage(document)}</p>}
+                </>}
+              </FileReplaceArea>
+            ) : <FileDropField accept={MANUAL_SOURCE_DOCUMENT_ACCEPT} label={`Quelle (${MANUAL_SOURCE_DOCUMENT_LABEL})`} ariaLabel="Quelldatei auswählen oder ablegen" prompt="PDF-, Text- oder Markdown-Datei hier ablegen" actionLabel="Datei auswählen" onFile={handleDocument} disabled={isSaving} />}
           </div>
           {editor}
         </div>

@@ -64,6 +64,23 @@ test("[Vertrag: Lerninhalte] KI-Ergebnis bleibt Entwurf und wird beim Verlassen 
   await expect(form.getByRole("button", { name: "Mit KI erstellen", exact: true })).toBeEnabled();
 });
 
+test("[Vertrag: Lerninhalte] Eine Erstellung läuft in anderen Bereichen weiter und meldet sich dort mit ihrem Ergebnis", async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route("**/api/ai/summary", async (route) => { await held; await route.fulfill({ json: SUMMARY_RESULT }); });
+  const requested = page.waitForRequest("**/api/ai/summary");
+  await page.goto(`${CONTENT_URL}mind-map`);
+  await page.getByRole("button", { name: "Zusammenfassung und Mindmap erstellen", exact: true }).click();
+  await requested;
+  await mainMenu(page).getByRole("button", { name: "Lernen" }).click();
+  await expect(page).toHaveURL(/\/lernen/);
+  answer();
+  await expect(page.getByText(/^Die Mindmap zu „.+“ ist fertig\.$/)).toBeVisible();
+  await page.getByRole("button", { name: "Öffnen", exact: true }).click();
+  await expect(page).toHaveURL(`${CONTENT_URL}mind-map`);
+  await expect(page.getByTestId("mindmap-node").first()).toBeVisible();
+});
+
 test("[Vertrag: Lerninhalte] Zusammenfassungen und Mind Map gehören zum angemeldeten Konto", async ({ browser }) => {
   const other = { email: process.env.CORE_RLS_USER_B_EMAIL ?? "", password: process.env.CORE_RLS_USER_B_PASSWORD ?? "" };
   test.skip(!other.email || !other.password, "Nur gegen lokales Supabase mit zweitem Testkonto.");

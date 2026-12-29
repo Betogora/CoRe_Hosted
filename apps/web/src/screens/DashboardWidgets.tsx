@@ -1,9 +1,9 @@
 import React from "react";
-import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronUp, CornerDownLeft, GripVertical, LayoutGrid, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
-import { DASHBOARD_WIDGETS, moveDashboardWidget, readDashboardPreferences, writeDashboardPreferences, type DashboardPreferences, type DashboardWidgetId } from "../dashboardWidgets.ts";
+import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronUp, CornerDownLeft, GripVertical, LayoutGrid, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { DASHBOARD_WIDGETS, defaultDashboardWidgets, moveDashboardWidget, readDashboardPreferences, writeDashboardPreferences, type DashboardPreferences, type DashboardWidgetId } from "../dashboardWidgets.ts";
 import type { PomodoroTimer } from "../pomodoroTimer.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
-import { SoftPanel } from "../ui/coreUi.tsx";
+import { EmptyState } from "../ui/coreUi.tsx";
 import { SectionHeader } from "../ui/SectionHeader.tsx";
 import { CoreCheckbox } from "../ui/formControls.tsx";
 import { BrainMascot } from "../ui/BrainMascot.tsx";
@@ -130,8 +130,8 @@ export function DashboardWidgets({ userId, header, children, planner, onOpenPlan
       : <CoreTooltip label="Seite bearbeiten"><IconButton ref={toggle} variant="ghost" icon={Pencil} label="Seite bearbeiten" aria-expanded={false} aria-controls="dashboard-customize" onClick={toggleEditing} /></CoreTooltip>)}
     {storageError ? <StatusMessage tone="error">Dein Browser speichert die Anordnung gerade nicht. Beim Neuladen geht sie verloren.</StatusMessage> : null}
     <p className="sr-only" role="status">{announcement}</p>
-    {editing ? <section id="dashboard-customize" aria-label="Widgets" className="dashboard-customize core-surface-raised rounded-panel p-5 sm:p-6">
-      <SectionHeader level={2} title="Widgets" action={<div className="dashboard-customize-actions">{libraryToggle("header")}<CoreTooltip label="Standardlayout"><IconButton variant="ghost" icon={RotateCcw} label="Standardlayout" onClick={() => update({ ...preferences, widgets: DASHBOARD_WIDGETS.map(({ id }) => ({ id })) })} /></CoreTooltip></div>} />
+    {editing ? <section id="dashboard-customize" aria-label="Widgets" className="dashboard-customize">
+      <SectionHeader level={2} title="Widgets" action={<div className="dashboard-customize-actions">{libraryToggle("header")}<CoreTooltip label="Standardlayout"><IconButton variant="ghost" icon={RotateCcw} label="Standardlayout" onClick={() => update({ ...preferences, widgets: defaultDashboardWidgets() })} /></CoreTooltip></div>} />
       <p id={dragHelpId} className="sr-only">Zum Verschieben ziehen, auf die Pfeile tippen oder am Griff die Pfeiltasten nutzen. Mit Esc brichst du ab.</p>
       <div className="mt-4"><div ref={library} id={libraryId} role="group" aria-label="Widgets auswählen" className="dashboard-widget-library">{(libraryExpanded ? DASHBOARD_WIDGETS : DASHBOARD_WIDGETS.slice(0, libraryColumns)).map((widget) => {
         const active = preferences.widgets.some((entry) => entry.id === widget.id);
@@ -141,7 +141,7 @@ export function DashboardWidgets({ userId, header, children, planner, onOpenPlan
       })}</div>
       {libraryToggle("below")}</div>
     </section> : null}
-    {!preferences.widgets.length ? <SoftPanel className="p-6"><SectionHeader level={2} title="Keine Widgets" action={<ActionButton variant="secondary" icon={Plus} onClick={() => setEditing(true)}>Widgets auswählen</ActionButton>} /></SoftPanel> : null}
+    {!preferences.widgets.length ? <EmptyState icon={LayoutGrid} title="Keine Widgets" action={<ActionButton variant="primary" icon={Plus} onClick={() => setEditing(true)}>Widgets auswählen</ActionButton>} /> : null}
     <div ref={drag.grid} className="dashboard-widget-grid">
       {preferences.widgets.map((widget) => {
         const index = preferences.widgets.findIndex((entry) => entry.id === widget.id);
@@ -205,6 +205,6 @@ function DashboardTodos({ todos, onChange, planner, onOpenPlanner }: { todos: Da
 function WidgetMiniature({ id }: { id: DashboardWidgetId }) {
   if (id === "motivation") return <div className="dashboard-mini-content dashboard-mini-motivation" aria-hidden="true"><div className="mx-auto w-16"><BrainMascot id="pastell-lernen" /></div></div>;
   return <div className={`dashboard-mini-content dashboard-mini-${id}`} aria-hidden="true">
-    {id === "timer" ? <><span className="text-3xl tabular-nums">25:00</span><span className="dashboard-mini-line" /></> : id === "heatmap" ? <div className="dashboard-mini-cells">{Array.from({ length: 35 }, (_, i) => <i key={i} style={{ opacity: .2 + (i % 5) * .18 }} />)}</div> : id === "learning" ? <><div className="dashboard-mini-bar"><i /><i /><i /><i /></div><div className="flex justify-between"><Check size={14} /><span>Neu</span><span>Offen</span></div></> : <>{[0, 1, 2].map((i) => <div className="flex items-center gap-2" key={i}>{id === "todos" ? <span className="size-3 rounded border border-core-border" /> : <LayoutGrid size={14} />}<span className="dashboard-mini-line" /></div>)}</>}
+    {id === "retention" ? <><span className="text-3xl tabular-nums">93 %</span><span className="dashboard-mini-line" /></> : id === "study-time" ? <div className="dashboard-mini-days">{[40, 70, 25, 90, 55, 0, 100].map((height, i) => <i key={i} style={{ height: `${height}%` }} />)}</div> : id === "hard-cards" ? <div className="flex items-center justify-between"><span className="text-3xl tabular-nums">12</span><Play size={22} fill="currentColor" /></div> : id === "timer" ? <><span className="text-3xl tabular-nums">25:00</span><span className="dashboard-mini-line" /></> : id === "heatmap" ? <div className="dashboard-mini-cells">{Array.from({ length: 35 }, (_, i) => <i key={i} style={{ opacity: .2 + (i % 5) * .18 }} />)}</div> : id === "learning" ? <><div className="dashboard-mini-bar"><i /><i /><i /><i /></div><div className="flex justify-between"><Check size={14} /><span>Neu</span><span>Offen</span></div></> : <>{[0, 1, 2].map((i) => <div className="flex items-center gap-2" key={i}>{id === "todos" ? <span className="size-3 rounded border border-core-border" /> : <LayoutGrid size={14} />}<span className="dashboard-mini-line" /></div>)}</>}
   </div>;
 }

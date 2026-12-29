@@ -98,4 +98,4 @@ export { changedFields, mergeEntity, mergeText, withMergeTexts, type MergeTable,
 export { planTextReplace, planTextReplaceUndo } from "./coreModel/replace.ts";
 export type { TextReplace, TextReplacePreview } from "./coreModel/replace.ts";
 export { createCoreDeck, normalizeCoreDeck } from "./coreModel/decks.ts";
-export { normalizeTags, splitAnkiSystemTags, tagSearchKeys } from "./coreModel/tags.ts";
+export { coveringTag, normalizeTags, splitAnkiSystemTags, tagSearchKeys } from "./coreModel/tags.ts";

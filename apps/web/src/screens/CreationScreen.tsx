@@ -7,7 +7,7 @@ import { summarizeImport } from "../apkgImportReport.ts";
 import { createEmptyApkgImportSession } from "../apkgImportSession.ts";
 import { createCreationWorkflow } from "../creationWorkflow.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
-import { PageHeader, SoftPanel } from "../ui/coreUi.tsx";
+import { PageHeader } from "../ui/coreUi.tsx";
 import { awaitsFirstVariants, type ImportVariantProgress } from "#data/variantSupply.ts";
 import type { ImportCompletion } from "../apkgImportSession.ts";
 import { ApkgImportPanel } from "./ApkgImportPanel.tsx";
@@ -52,7 +52,7 @@ function ImportVariantStatus({ total, ready, finished }: ImportVariantProgress) 
   return (
     <div className="mx-auto mt-6 grid max-w-sm gap-3" data-testid="import-variant-status">
       <p className="core-body font-semibold tabular-nums text-core-text" role="status">{finished ? `${number(ready)} ${ready === 1 ? "Variante" : "Varianten"} bereit` : `Varianten werden vorbereitet: ${number(ready)}\u00a0von\u00a0${number(total)}`}</p>
-      <div className="h-1.5 overflow-hidden rounded-round bg-core-subtle" {...finished ? { "aria-hidden": true } : { role: "progressbar", "aria-label": "Vorbereitung der Varianten", "aria-valuemin": 0, "aria-valuemax": total, "aria-valuenow": ready }}>
+      <div className="h-1.5 overflow-hidden rounded-round bg-core-border" {...finished ? { "aria-hidden": true } : { role: "progressbar", "aria-label": "Vorbereitung der Varianten", "aria-valuemin": 0, "aria-valuemax": total, "aria-valuenow": ready }}>
         <div className={`h-full rounded-round transition-[width] duration-300 ease-out motion-reduce:transition-none ${finished ? "bg-core-success" : "bg-core-action"}`} style={{ width: `${finished ? 100 : ready / total * 100}%` }} />
       </div>
     </div>
@@ -217,7 +217,7 @@ export function CreationScreen({
       {completedDeck ? (
         <>
         <PageHeader title={creationMethods.find((method) => method.id === (resolvedCompletionKind || "manual"))!.pageTitle} back={backToCreation} />
-        <SoftPanel className="mx-auto w-full max-w-2xl p-6 text-center sm:p-10">
+        <section className="mx-auto w-full max-w-2xl px-4 py-8 text-center sm:py-12">
           <CheckCircle2 size={32} className="mx-auto text-core-success" aria-hidden="true" />
           <h2 ref={completionHeadingRef} tabIndex={-1} className="mt-4 core-heading-2 text-core-text outline-none">
             {resolvedCompletionKind !== "import" ? "Deine Karten sind bereit" : "Import erfolgreich"}
@@ -244,7 +244,7 @@ export function CreationScreen({
               </>
             )}
           </div>
-        </SoftPanel>
+        </section>
         </>
       ) : selectedMethod ? (
         <section className="core-creation-way grid min-w-0 min-h-[calc(100vh-10rem)] content-start gap-6" aria-label={selectedMethodMeta?.title ?? "Kartenerstellung"}>

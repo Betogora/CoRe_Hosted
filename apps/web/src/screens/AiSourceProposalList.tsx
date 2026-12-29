@@ -3,7 +3,6 @@ import type { Ref } from "react";
 import { describeAiSourceCardsRun, type AiSourceCardsRunResult, type ProposalDraft } from "../aiSourceCards.ts";
 import { notePlainText } from "#core/notePresentation.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
-import { SoftPanel } from "../ui/coreUi.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
 
 import { noteKindLabel } from "./cardEditor/cardEditorModel.ts";
@@ -21,7 +20,7 @@ function Proposal({ proposal, plain, disabled, onEdit, onRemove }: { proposal: P
   const question = text("prompt").map((field) => field.text).join("\n");
   const source = text("source").map((field) => field.text).join("; ");
   return (
-    <li className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-core-border px-4 py-3 last:border-0" data-testid="ai-source-proposal">
+    <li className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-core-border py-3 last:border-0" data-testid="ai-source-proposal">
       <div className="grid min-w-0 gap-2">
         {plain ? null : <p className="core-caption text-core-muted [overflow-wrap:anywhere]">{noteKindLabel(proposal)}{source ? `, ${source}` : ""}</p>}
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere] core-body font-semibold text-core-text">{content.interaction.kind === "cloze" ? <ClozeText text={question} /> : question}</p>
@@ -65,7 +64,7 @@ export function AiSourceProposalList({ result, notices, proposals, plain = false
 }) {
   const count = proposals.length;
   return (
-    <SoftPanel className="grid min-w-0 gap-6 p-4 sm:p-6" data-testid="ai-source-proposals">
+    <section className="mx-auto grid w-full min-w-0 max-w-[60rem] gap-6" data-testid="ai-source-proposals">
       <h3 ref={headingRef} tabIndex={-1} className="min-w-0 scroll-mt-24 core-heading-3 text-core-text outline-none">
         {count === 1 ? "1 Vorschlag" : `${count.toLocaleString("de-DE")} Vorschläge`}
       </h3>
@@ -78,7 +77,7 @@ export function AiSourceProposalList({ result, notices, proposals, plain = false
         </StatusMessage>
       ) : null}
       {count ? (
-        <ol className="grid min-w-0 overflow-hidden rounded-panel border border-core-border">
+        <ol className="grid min-w-0 border-y border-core-border">
           {proposals.map((proposal) => <Proposal key={proposal.id} proposal={proposal} plain={plain} disabled={saving} onEdit={() => onEdit(proposal.id)} onRemove={() => onRemove(proposal.id)} />)}
         </ol>
       ) : null}
@@ -89,6 +88,6 @@ export function AiSourceProposalList({ result, notices, proposals, plain = false
         </ActionButton>
         <ActionButton type="button" variant="secondary" icon={Trash2} disabled={saving} onClick={onDiscard}>Alle verwerfen</ActionButton>
       </div>
-    </SoftPanel>
+    </section>
   );
 }

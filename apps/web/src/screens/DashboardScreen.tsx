@@ -2,6 +2,7 @@ import React from "react";
 import { DashboardWidgets } from "./DashboardWidgets.tsx";
 import { DailyMotivationWidget } from "./DailyMotivationWidget.tsx";
 import { ExamDashboardWidget } from "./ExamDashboardWidget.tsx";
+import { HardCardsWidget, RetentionWidget, StudyTimeWidget, type InsightStatistics } from "./InsightWidgets.tsx";
 import { PinnedDecksWidget } from "./PinnedDecksWidget.tsx";
 import { BookOpen, ChevronRight, Play } from "lucide-react";
 import { createDeckLibraryModel, createStudyHeatmapModel, type DailyLearningPlan, type DailyLearningSession } from "#core/libraryModel.ts";
@@ -43,6 +44,10 @@ export interface DashboardScreenProps {
   onSaveExamTasks?: (tasks: ExamDailyTask[]) => Promise<void>;
   onLoadExamSummaryAvailability?: (deckId: string) => Promise<boolean>;
   onLoadExamLocalCardIds?: ExamPlanningScreenProps["onLoadLocalCardIds"];
+  /** Read only while a tile that needs them is on the page; a new function asks again. */
+  onLoadStatistics: () => Promise<InsightStatistics>;
+  onLoadHardCards: () => Promise<string[]>;
+  onStudyCards: (cardIds: string[]) => Promise<void>;
 }
 
 function formatHeatmapDate(key: string) {
@@ -225,7 +230,7 @@ function DailyLearningOverview({
   );
 }
 
-export function DashboardScreen({ state, now, onNavigate, onStartDeck, onStartAdditionalCards, onCreateDemo, frequentDeckIds, onSetPinnedDeckIds, onStartExamUnit, onLoadExamPlanningData, onSaveExamTasks, onLoadExamSummaryAvailability, onLoadExamLocalCardIds, pomodoroTimer = null, onStartPomodoro = () => undefined, onPausePomodoro = () => undefined, onResumePomodoro = () => undefined, onResetPomodoro = () => undefined }: DashboardScreenProps) {
+export function DashboardScreen({ state, now, onNavigate, onStartDeck, onStartAdditionalCards, onCreateDemo, frequentDeckIds, onSetPinnedDeckIds, onStartExamUnit, onLoadExamPlanningData, onSaveExamTasks, onLoadExamSummaryAvailability, onLoadExamLocalCardIds, onLoadStatistics, onLoadHardCards, onStudyCards, pomodoroTimer = null, onStartPomodoro = () => undefined, onPausePomodoro = () => undefined, onResumePomodoro = () => undefined, onResetPomodoro = () => undefined }: DashboardScreenProps) {
   const { deckSummaries, studyHeatmap: loadedHeatmap } = useWorkspaceValue(({ deckSummaries, studyHeatmap }) => ({ deckSummaries, studyHeatmap }));
   const globalSettings = getGlobalSchedulerPreferences(state.profile);
   const library = React.useMemo(
@@ -235,9 +240,11 @@ export function DashboardScreen({ state, now, onNavigate, onStartDeck, onStartAd
   const { dailyLearningPlan } = library;
   const timeZone = state.profile.timezone || undefined;
   const civilToday = getLearningDayKey(now, { timeZone }) ?? now.slice(0, 10);
-  const nextExam = globalSettings.examPlanning.exams
+  const upcomingExams = globalSettings.examPlanning.exams
     .filter((exam) => exam.status === "active" && exam.examDate > civilToday)
-    .sort((a, b) => a.examDate.localeCompare(b.examDate))[0] ?? null;
+    .sort((a, b) => a.examDate.localeCompare(b.examDate));
+  const nextExam = upcomingExams[0] ?? null;
+  const targetRates = new Set([...state.decks.map((deck) => deck.deckSettings.schedulerProfile.desiredRetention), ...upcomingExams.map((exam) => exam.desiredRetention)]);
   const studyHeatmap = React.useMemo(
     () => loadedHeatmap ?? createStudyHeatmapModel(state.decks, { now, timeZone, dayStartHour: globalSettings.dayStartHour }),
     [globalSettings.dayStartHour, loadedHeatmap, now, state.decks, timeZone],
@@ -308,6 +315,9 @@ export function DashboardScreen({ state, now, onNavigate, onStartDeck, onStartAd
         learning: <DailyLearningOverview plan={dailyLearningPlan} decks={state.decks} onStartDeck={onStartDeck} onStartAdditionalCards={onStartAdditionalCards} />,
         motivation: <DailyMotivationWidget now={now} timeZone={getLearningTimeZone(state.profile)} dayStartHour={globalSettings.dayStartHour} />,
         heatmap: <StudyHeatmap heatmap={studyHeatmap} formatDayLabel={heatmapDayLabel} />,
+        retention: <RetentionWidget load={onLoadStatistics} targetPercent={targetRates.size === 1 ? [...targetRates][0] * 100 : null} />,
+        "study-time": <StudyTimeWidget load={onLoadStatistics} />,
+        "hard-cards": <HardCardsWidget load={onLoadHardCards} onStudy={onStudyCards} />,
         decks: <PinnedDecksWidget
           rows={library.rows}
           decks={state.decks}

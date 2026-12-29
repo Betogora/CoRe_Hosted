@@ -18,6 +18,20 @@ test("Suchschlüssel enthalten jedes Tag und alle Elternpfade in Kleinschreibung
   assert.deepEqual(tagSearchKeys(["#AK::Herz::Klappen", "Pharma"]), ["#ak", "#ak::herz", "#ak::herz::klappen", "pharma"]);
 });
 
+test("Suchschlüssel sind dieselben wie einzeln abgeleitete, auch bei gemeinsamen Eltern und Grenzfällen", () => {
+  const derived = (tags: readonly string[]) => {
+    const keys = new Set<string>();
+    for (const tag of tags) {
+      const key = tag.toLowerCase();
+      for (let end = key.indexOf("::"); end !== -1; end = key.indexOf("::", end + 2)) keys.add(key.slice(0, end));
+      keys.add(key);
+    }
+    return [...keys].sort();
+  };
+  const lists = [["#AK::Herz::Klappen", "#ak::Herz", "#AK::Lunge"], ["#ak::herz::KLAPPEN"], ["a:::b", "a:::", "a:", ":a::b:"], normalizeTags(["a::::b", "ΑΣ::Σ", "İ::ẞ"]), []];
+  for (const tags of [...lists, ...lists]) assert.deepEqual(tagSearchKeys(tags).sort(), derived(tags), tags.join(" "));
+});
+
 test("marked und leech sind Systemtags ohne Rücksicht auf Groß-/Kleinschreibung", () => {
   assert.deepEqual(splitAnkiSystemTags(["Marked", "LEECH", "Herz"]), { tags: ["Herz"], marked: true, leech: true });
   assert.deepEqual(splitAnkiSystemTags(["Herz"]), { tags: ["Herz"], marked: false, leech: false });

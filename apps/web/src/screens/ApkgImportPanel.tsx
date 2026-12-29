@@ -7,7 +7,7 @@ import { summarizeImport } from "../apkgImportReport.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
 import { NoteCardContent } from "../ui/NoteCardContent.tsx";
 import { NoteLayoutContext, type NoteLayoutSource } from "../ui/noteLayoutContext.ts";
-import { CoreModeControl, CoreSegmentedControl, SoftPanel } from "../ui/coreUi.tsx";
+import { CoreModeControl, CoreSegmentedControl } from "../ui/coreUi.tsx";
 import { CoreVariantHint } from "../ui/InfoHint.tsx";
 import { FileDropField } from "../ui/FileDropField.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
@@ -83,7 +83,7 @@ function ImportCardSample({ note, card, noteTypeSource, urlsBySha1 }: ImportSamp
     deckName: () => "",
   }), [noteTypeSource, urlsBySha1]);
   return (
-    <div className="-mx-4 grid flex-1 content-center border-t border-core-border pt-2 sm:-mx-6 sm:px-2">
+    <div className="core-surface-raised grid flex-1 content-center rounded-panel py-2">
       <NoteLayoutContext.Provider value={layout}>
         <NoteCardContent note={note} card={card} surface="preview" revealed onReveal={() => undefined} mediaUrls={mediaUrls} />
       </NoteLayoutContext.Provider>
@@ -105,7 +105,7 @@ export function ImportSamplePreview({ samples, urlsBySha1, className = "", detai
     if (index === samples.length - 1) previousRef.current?.focus();
   };
   return (
-    <section className={`core-surface-raised flex min-w-0 flex-col gap-4 rounded-panel p-4 sm:p-6 ${className}`} aria-labelledby={headingId} data-testid="import-sample-preview">
+    <section className={`flex min-w-0 flex-col gap-4 ${className}`} aria-labelledby={headingId} data-testid="import-sample-preview">
       <div className="flex min-h-control items-center justify-between gap-4">
         <h3 id={headingId} className="core-heading-2 text-core-text">Vorschau</h3>
         {samples.length > 1 ? (
@@ -117,7 +117,7 @@ export function ImportSamplePreview({ samples, urlsBySha1, className = "", detai
         ) : null}
       </div>
       <ImportCardSample key={samples[shown].card.id} {...samples[shown]} urlsBySha1={urlsBySha1} />
-      {details ? <div className="-mx-4 border-t border-core-border px-4 pt-4 sm:-mx-6 sm:px-6">{details(samples[shown])}</div> : null}
+      {details ? details(samples[shown]) : null}
     </section>
   );
 }
@@ -326,7 +326,7 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
           {previewVisible && summary ? <ImportNotices summary={summary} className="mb-1 mt-4 sm:mb-2" /> : null}
         </ImportFileCard>
       ) : (
-        <SoftPanel className="grid gap-4 p-4 sm:p-6 lg:[&_.core-file-drop]:min-h-64">
+        <div className="grid gap-4 lg:[&_.core-file-drop]:min-h-64">
           {interruptedImport ? (
             <div className="core-status-warning core-body" role="status" data-testid="apkg-interrupted-import">
               <p>{formatCount(interruptedImport.committedCards)} von {formatCount(interruptedImport.cardCount)} Karten importiert. Wähle „{interruptedImport.fileName}“ erneut, um die übrigen zu importieren.</p>
@@ -341,12 +341,12 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
             onFile={chooseFile}
           />
           <p className="core-body text-core-muted">Speichere Tabellen aus Excel, Numbers oder Quizlet zuerst als CSV oder Text.</p>
-        </SoftPanel>
+        </div>
       )}
 
       {previewVisible && preview && summary ? (
-        <div className={`grid items-start gap-4 ${preview.samples.length ? IMPORT_COLUMNS : ""}`}>
-          <SoftPanel className="grid content-start gap-6 p-4 sm:p-6">
+        <div className={`grid items-start gap-x-10 gap-y-8 ${preview.samples.length ? IMPORT_COLUMNS : ""}`}>
+          <section className="grid min-w-0 content-start gap-6">
             <div className="grid min-w-0 gap-1">
               <h3 className="core-heading-2 flex min-w-0 items-center text-core-text lg:min-h-control"><span className="min-w-0 break-words">{preview.rootDeckName}</span></h3>
               <p className="core-body text-core-secondary" data-testid="apkg-metrics">{summary.contents}</p>
@@ -366,7 +366,7 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
               </div>
             </fieldset>
             <ActionButton type="button" variant="primary" icon={Database} className="w-full sm:max-lg:w-auto sm:max-lg:justify-self-end" loading={uiStatus === "committing"} disabled={previewErrors.length > 0 || uiStatus === "committing"} onClick={() => void handleCommit()}>Import übernehmen</ActionButton>
-          </SoftPanel>
+          </section>
           {preview.samples.length > 0 ? <ImportSamplePreview samples={preview.samples.slice(0, APKG_SAMPLE_CARD_LIMIT)} urlsBySha1={sampleUrlsBySha1} details={(sample) => <ImportNotetypes notetypes={summary.notetypes} currentId={sample.noteTypeSource?.ankiNotetypeId} />} /> : null}
         </div>
       ) : null}

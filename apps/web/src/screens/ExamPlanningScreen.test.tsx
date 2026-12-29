@@ -24,14 +24,14 @@ test("freie Prüfungsfarben behalten ihren Farbwert mit lesbarer Schrift", () =>
   assert.equal(examColor(0, { colorIndex: 4 }), "var(--core-exam-color-5)");
 });
 
-test("der leere Planer zeigt die Anlage im Kopf und den Kalender vor der Prüfungsliste", () => {
+test("ohne Prüfung steht ein einziger Hinweis mit Knopf über dem Kalender", () => {
   const markup = renderToStaticMarkup(<ExamPlanningScreen state={createCoreRepository().getState()} now="2026-10-18T08:00:00Z" onLoadPlanningData={async () => { throw new Error("Not used in static rendering"); }} onSetDeckCoreMode={() => undefined} onSavePlanning={async () => undefined} onSaveTasks={async () => undefined} onStartUnit={async () => undefined} />);
-  assert.ok(markup.indexOf("Prüfung hinzufügen") < markup.indexOf('data-testid="exam-month-calendar"'));
-  assert.ok(markup.indexOf('data-testid="exam-month-calendar"') < markup.indexOf('id="exam-list-title"'));
+  assert.ok(markup.indexOf("data-exam-first") < markup.indexOf('data-testid="exam-month-calendar"'));
+  assert.doesNotMatch(markup, /Prüfung hinzufügen|id="exam-list-title"/);
   assert.match(markup, /Oktober 2026/);
-  assert.match(markup, /Noch keine Prüfung geplant/);
-  assert.doesNotMatch(markup, /Weitere Prüfung planen/);
-  assert.match(markup, /<button(?=[^>]*aria-label="Erste Prüfung planen")(?=[^>]*disabled)[^>]*>/);
+  assert.match(markup, /Noch kein Stapel vorhanden/);
+  assert.match(markup, /<button[^>]*aria-label="Karten erstellen"/);
+  assert.doesNotMatch(markup, /Prüfung planen/);
   assert.doesNotMatch(markup, /data-testid="exam-day-editor"/);
 });
 
