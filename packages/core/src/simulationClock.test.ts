@@ -29,6 +29,17 @@ test("simulation clock maps local calendar dates to bounded minute offsets", () 
   assert.equal(getSimulationOffsetMinutesForDate(now, "2038-01-01"), MAX_SIMULATION_OFFSET_MINUTES);
 });
 
+test("picking a date keeps the simulated time of day", () => {
+  const now = new Date(2026, 7, 6, 22, 0, 0);
+  const oneDayTwoHours = SIMULATION_MINUTES_PER_DAY + 120;
+
+  assert.equal(getSimulationOffsetMinutesForDate(now, "2026-08-08", 120), 120 + SIMULATION_MINUTES_PER_DAY, "02:00 Uhr am Folgetag zählt als 7. August");
+  assert.equal(getSimulationOffsetMinutesForDate(now, "2026-08-08", oneDayTwoHours), oneDayTwoHours, "das schon gewählte Datum ändert nichts");
+  assert.equal(getSimulationOffsetMinutesForDate(now, "2026-08-07", oneDayTwoHours), 120);
+  assert.equal(getSimulationOffsetMinutesForDate(now, "2026-08-06", 120), 0, "vor der echten Uhrzeit geht es nicht zurück");
+  assert.equal(getSimulationOffsetMinutesForDate(now, "not-a-date", 120), 120);
+});
+
 test("simulation clock supports and labels jumps within the same day", () => {
   assert.equal(getSimulatedNow("2026-08-06T10:00:00.000Z", 10), "2026-08-06T10:10:00.000Z");
   assert.equal(formatSimulationDuration(10), "10 Minuten");

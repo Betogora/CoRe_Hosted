@@ -38,12 +38,6 @@ Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobi
 
 Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code, Community, Server-Push, Anki-Export.
 
-### Feedback-Paket 4
-
-Sichtbare Änderungen gehen vor der Umsetzung als Visual A/B Review an den Nutzer. Davor durchläuft jeder Entwurf eine zusätzliche Runde mit Rückmeldung eines Subagenten mit frischem Kontext.
-
-- [ ] **Simulator neu anordnen:** Datum, Pfeile, Schnellauswahl und Datumsfeld stehen seit Paket 3 ohne Kasten, wirken aber ungeordnet. Aufbau für Desktop und Telefon neu entwerfen.
-
 ### Laufender KI-Hillclimb
 
 [Ziele und Stoppregeln](ai-eval.md#ziele-und-grenzen), [Messreihen](ai-eval.html) und [Datenschutz](ai-eval.md#ki-eval). [Entscheidungsboard](ai-eval.md#entscheidungsboard) für menschliche Urteile nutzen.

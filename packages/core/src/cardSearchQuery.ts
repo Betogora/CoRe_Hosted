@@ -108,11 +108,19 @@ function dueRange(operator: string, days: number, context: CardSearchContext | u
 /** Values of `tag:` that name a state of the card, with the backslashes that make them a tag. */
 const TAG_STATE = /^\\*(?:none|leech|marked)$/i;
 
+function writtenTerm(key: string, value: string): string {
+  const escaped = value.replace(/(\\*)"/g, '$1$1\\"');
+  return /[()]/.test(value) ? `${key}:"${escaped.replace(/\\+$/, "$&$&")}"` : `${key}:${escaped}`;
+}
+
 /** The term that finds exactly this tag with its subtags, whatever characters it holds. */
 export function tagSearchTerm(tag: string): string {
-  const value = TAG_STATE.test(tag) ? `\\${tag}` : tag;
-  const escaped = value.replace(/(\\*)"/g, '$1$1\\"');
-  return /[()]/.test(tag) ? `tag:"${escaped.replace(/\\+$/, "$&$&")}"` : `tag:${escaped}`;
+  return writtenTerm("tag", TAG_STATE.test(tag) ? `\\${tag}` : tag);
+}
+
+/** The term that finds the note types of this name; every space is a `_`, which matches any one character. */
+export function noteTypeSearchTerm(name: string): string {
+  return writtenTerm("note", name.replace(/\s/g, "_"));
 }
 
 /** Finds the cards that carry at least one of the tags or a subtag of it. */

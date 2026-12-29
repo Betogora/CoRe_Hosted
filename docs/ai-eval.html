@@ -2535,6 +2535,9 @@ video {
 .grid-cols-\[minmax\(0\2c 1fr\)_minmax\(0\2c 11rem\)\] {
   grid-template-columns: minmax(0,1fr) minmax(0,11rem);
 }
+.grid-cols-\[repeat\(auto-fill\2c minmax\(5rem\2c 1fr\)\)\] {
+  grid-template-columns: repeat(auto-fill,minmax(5rem,1fr));
+}
 .grid-rows-\[auto_1fr\] {
   grid-template-rows: auto 1fr;
 }
@@ -2646,6 +2649,10 @@ video {
   -moz-column-gap: 2.5rem;
        column-gap: 2.5rem;
 }
+.gap-x-12 {
+  -moz-column-gap: 3rem;
+       column-gap: 3rem;
+}
 .gap-x-2 {
   -moz-column-gap: 0.5rem;
        column-gap: 0.5rem;
@@ -2662,18 +2669,14 @@ video {
   -moz-column-gap: 1.5rem;
        column-gap: 1.5rem;
 }
-.gap-x-8 {
-  -moz-column-gap: 2rem;
-       column-gap: 2rem;
-}
 .gap-y-1 {
   row-gap: 0.25rem;
 }
 .gap-y-2 {
   row-gap: 0.5rem;
 }
-.gap-y-4 {
-  row-gap: 1rem;
+.gap-y-5 {
+  row-gap: 1.25rem;
 }
 .gap-y-8 {
   row-gap: 2rem;
@@ -8507,6 +8510,17 @@ thead[data-stuck] > tr > th {
   }
 }
 
+@media not all and (min-width: 1280px) {
+
+  .max-xl\:order-3 {
+    order: 3;
+  }
+
+  .max-xl\:order-4 {
+    order: 4;
+  }
+}
+
 @media not all and (min-width: 1024px) {
 
   .max-lg\:sr-only {
@@ -8814,6 +8828,10 @@ thead[data-stuck] > tr > th {
 
   .sm\:max-w-72 {
     max-width: 18rem;
+  }
+
+  .sm\:max-w-80 {
+    max-width: 20rem;
   }
 
   .sm\:max-w-\[min\(40rem\2c calc\(100vw-4rem\)\)\] {
@@ -9434,6 +9452,10 @@ thead[data-stuck] > tr > th {
 
   .xl\:grid-cols-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .xl\:grid-cols-\[20rem_minmax\(0\2c 1fr\)\] {
+    grid-template-columns: 20rem minmax(0,1fr);
   }
 
   .xl\:grid-cols-\[minmax\(0\2c 1fr\)_17rem\] {

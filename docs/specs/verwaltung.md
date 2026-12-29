@@ -127,6 +127,6 @@ Jede Einstellung gilt für genau einen Bereich. Stapelwerte nennen sichtbar ihr 
 Der Simulator verschiebt die Lernzeit der eigenen Karten in die Zukunft, um Planung und Verlauf zu prüfen ([ADR-013](../decisions.md#adr-013--transiente-lernuhr-für-echte-accountkarten)).
 
 - Das Umstellen der Uhr verändert keine Karte; alle Bereiche rechnen mit demselben simulierten Zeitpunkt.
-- Bewertungen im Zukunftsmodus sind echte Bewertungen mit simuliertem Zeitpunkt und gehen den normalen Speicher- und Syncweg. Die Rückkehr zu heute setzt nur die Uhr zurück; solche Bewertungen bleiben.
+- Bewertungen im Zukunftsmodus sind echte Bewertungen mit simuliertem Zeitpunkt und gehen den normalen Speicher- und Syncweg. „Jetzt“ setzt nur die Uhr zurück; solche Bewertungen bleiben.
 - Die Simulation gilt nur in diesem Browser und endet mit Reload oder Abmelden. Eine aktive Simulation ist überall sichtbar; während einer Sitzung lässt sich die Zeit nicht umstellen.
 - Sync, Anmeldung, Medien und Bearbeitungszeiten nutzen immer die echte Uhr.

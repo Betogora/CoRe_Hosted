@@ -1,4 +1,4 @@
-import { cardSearchConflicts, cardSearchGroupMembers, tagSearchTerm, withCardSearchTermState } from "#core/cardSearchQuery.ts";
+import { cardSearchConflicts, cardSearchGroupMembers, noteTypeSearchTerm, tagSearchTerm, withCardSearchTermState } from "#core/cardSearchQuery.ts";
 import { Activity, CalendarClock, Flag, Layers, SlidersHorizontal, Sparkles, Tag, CircleHelp, type LucideIcon } from "lucide-react";
 import { flagName } from "../../ui/flagUi.tsx";
 import type { Deck } from "#core/coreTypes.ts";
@@ -136,7 +136,7 @@ export function createCardSearchMenu({ decks, tags, flagNames, noteTypes = [] }:
       ...CONTENT_FORMS,
       { label: "Abfrage 1 (vorwärts)", description: "Karten der ersten Abfrage ihrer Notiz", term: "card:1" },
       { label: "Abfrage 2 (rückwärts)", description: "Karten der zweiten Abfrage ihrer Notiz", term: "card:2" },
-      ...[...new Set(noteTypes.map((noteType) => noteType.name))].map((name) => ({ label: `Notiztyp ${name}`, description: `Karten des Notiztyps „${name}“`, term:`note:${name.replace(/\s+/g, "_")}` })),
+      ...[...new Set(noteTypes.map((noteType) => noteType.name))].map((name) => ({ label: `Notiztyp ${name}`, description: `Karten des Notiztyps „${name}“`, term: noteTypeSearchTerm(name) })),
     ] },
     { id: "bedingungen", label: "Bedingungen", icon: SlidersHorizontal, items: [] },
     { id: "syntax", label: "Gespeichert & Syntax", icon: CircleHelp, items: [] },

@@ -14,6 +14,7 @@ import {
   findsOnlyDuplicates,
   matchesCardSearch,
   namePatternMatches,
+  noteTypeSearchTerm,
   parseCardSearchQuery,
   tagSearchTerm,
   searchesDuplicates,
@@ -334,6 +335,21 @@ test("jedes Tag findet über seinen Suchbegriff genau sich und seine Untertags",
   }
   assert.deepEqual([...["Herz", 'a"b', "none", "a(b)", "a\\b"].map(tagSearchTerm)], ["tag:Herz", 'tag:a\\"b', "tag:\\none", 'tag:"a(b)"', "tag:a\\b"]);
   assert.deepEqual(tagHits(anyTagSearch([])), [], "ohne Tags kein Treffer");
+});
+
+test("Notiztypen mit Klammern, Anführungszeichen und mehreren Leerzeichen sind über ihren Begriff zu finden", () => {
+  const names = ["Basic", "Basic (optional reversed card)", "Basic (and reversed card)", 'Lücke "neu"', "Zwei  Leerzeichen", "Ende\\", "Ende (x)\\"];
+  const noteTypeHits = (query: string) => {
+    const noteTypeMatches = Object.fromEntries(cardSearchContextTerms(query).noteTypeNames.map((pattern) => [pattern, names.filter((name) => namePatternMatches(pattern, name))]));
+    const search = parseCardSearchQuery(query, { todayStart: 0, noteTypeMatches });
+    return names.filter((name) => matchesCardSearch(entry({ noteTypeId: name }), search));
+  };
+  for (const name of names) {
+    assert.deepEqual(noteTypeHits(noteTypeSearchTerm(name)), [name], name);
+    assert.deepEqual(noteTypeHits(`-${noteTypeSearchTerm(name)}`), names.filter((other) => other !== name), name);
+  }
+  assert.deepEqual(noteTypeHits(`${noteTypeSearchTerm(names[1])} or ${noteTypeSearchTerm(names[2])}`), [names[1], names[2]]);
+  assert.equal(noteTypeSearchTerm("CoRe Lückentext"), "note:CoRe_Lückentext", "gespeicherte Suchen bleiben gültig");
 });
 
 test("tag:none, tag:leech und tag:marked bleiben Zustände, in jeder Schreibung", () => {

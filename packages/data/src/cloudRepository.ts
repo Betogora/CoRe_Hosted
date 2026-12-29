@@ -29,6 +29,7 @@ import type {
   OfflineCardManifestEntry,
   OfflineMediaManifestEntry,
 } from "#core/workspaceReplica.ts";
+import type { TagDirectoryEntry } from "#core/tagDirectory.ts";
 import { cloudTable, requireNonEmptyString, type CloudClient, type CloudRow } from "./cloudQueries.ts";
 export type { CloudClient } from "./cloudQueries.ts";
 export { deckToCloudRow, reviewEventToCloudRow, createCloudStateRows } from "./cloudRows.ts";
@@ -219,11 +220,18 @@ export async function listSimilarNotes(client: CloudClient, noteId: string, sign
   return validateSimilarNoteRows(data ?? []);
 }
 
-export async function listAccountTags(client: CloudClient, signal?: AbortSignal) {
-  const call = client.rpc("list_account_tags");
-  const { data, error } = await (signal ? call.abortSignal(signal) : call);
-  if (error) throw error;
-  return validateAccountTagRows(data ?? []);
+/** `max_rows` of the Data API: it cuts longer answers off without an error. */
+const DATA_API_MAX_ROWS = 1_000;
+
+export async function listAccountTags(client: CloudClient) {
+  const tags: TagDirectoryEntry[] = [];
+  for (;;) {
+    const { data, error } = await client.rpc("list_account_tags").range(tags.length, tags.length + DATA_API_MAX_ROWS - 1);
+    if (error) throw error;
+    const page = validateAccountTagRows(data ?? []);
+    tags.push(...page);
+    if (page.length < DATA_API_MAX_ROWS) return tags;
+  }
 }
 
 export async function loadReimportTargets(client: CloudClient, ankiGuids: string[]) {
