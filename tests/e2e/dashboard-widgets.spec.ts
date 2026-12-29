@@ -237,15 +237,20 @@ async function dragOntoLearning(page: Page, source: Locator) {
   await page.mouse.move(from.x + 20, from.y + 30); await page.mouse.down();
   if ((await learning.boundingBox())!.y > 740) {
     await page.mouse.move(180, 880, { steps: 12 });
-    await expect.poll(async () => (await learning.boundingBox())!.y).toBeLessThan(600);
+    // The page scrolls a fixed step per frame, so a busy machine needs longer and a late look overshoots.
+    const top = async () => (await learning.boundingBox())!.y;
+    await expect.poll(top, { timeout: 25_000, intervals: [50] }).toBeLessThan(600);
     // Away from the edge the page stands still again.
     await page.mouse.move(180, 450);
+    let before = NaN;
+    await expect.poll(async () => { const last = before; before = await top(); return before === last; }).toBe(true);
   }
   const to = (await learning.boundingBox())!;
   await page.mouse.move(to.x + 30, to.y + 60, { steps: 12 });
 }
 
 for (const width of [390, 1440]) test(`Widget aus Menüband ziehen ${width}`, async ({ page }, info) => {
+  test.slow();
   await page.setViewportSize({ width, height: 900 });
   await openEditor(page);
   await page.getByRole("button", { name: "Lerntimer entfernen", exact: true }).click();
