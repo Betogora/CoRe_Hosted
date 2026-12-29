@@ -313,6 +313,25 @@ test("engine: what the page does not know ends the whole card, even behind a cat
   assert.equal(refusal(card(`<p>x</p><script src="https://example.org/lib.js"></script><script>lib.start()</script>`)), "script https://example.org/lib.js: ReferenceError: lib is not defined");
 });
 
+test("engine: texts and numbers sort and read as in every browser, or the card ends", () => {
+  const signs = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
+  const texts = [...signs, ..."09azAZäÖé", "a b", "a-b", "ab", "aB", "Ab", "ä-c", "a-d", "Zelle 10", "Zelle 2", "(a)", "a", ""];
+  // Only an accent or only a sign beyond these makes two texts differ: that would need the tables of Unicode.
+  const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const pairs = texts.flatMap((one) => texts.filter((two) => plain(one) !== plain(two) || one.normalize("NFD").toLowerCase() === two.normalize("NFD").toLowerCase()).map((two) => [one, two]));
+  assert.equal(finished(card(`<p id="p"></p><script>p.textContent = ${JSON.stringify(pairs).replace(/</g, "\\u003c")}.map(([one, two]) => one.localeCompare(two)).join("")</script>`)).question.html.replace(/<[^>]*>/g, ""),
+    pairs.map(([one, two]) => one.localeCompare(two, "de")).join(""));
+  for (const code of ["'a'.localeCompare('→')", "'ß'.localeCompare('s')", "'é'.localeCompare('è')", "'a10'.localeCompare('a2', undefined, { numeric: true })", "'a'.localeCompare('b', 'sv')"]) assert.equal(refusal(card(script(code))), "localeCompare", code);
+  assert.equal(shown("p.textContent = [1234567.891, -1234, 0.5].flatMap((number) => [number.toLocaleString('de-DE'), number.toLocaleString('en-US')]).join(' ')"),
+    [1234567.891, -1234, .5].flatMap((number) => [number.toLocaleString("de-DE"), number.toLocaleString("en-US")]).join(" "));
+  assert.equal(refusal(card(script("(1234).toLocaleString('de-CH')"))), "Number.toLocaleString");
+});
+
+test("engine: nothing is selected and no element has a shadow; more about either ends the card", () => {
+  assert.equal(shown("p.textContent = [getSelection() + '', document.getSelection().isCollapsed, p.shadowRoot, p.getRootNode() instanceof ShadowRoot].join()"), ",true,,false");
+  for (const code of ["getSelection().rangeCount", "getSelection().selectAllChildren(p)", "p.attachShadow({ mode: 'open' })"]) assert.ok(refusal(card(script(code))), code);
+});
+
 test("engine: addresses, font values and text widths that decks ask for", () => {
   assert.equal(shown("const url = new URL('HTTPS://Example.org:443/a b?x=1&y=ü#z'); url.searchParams.append('m', 'c d'); p.textContent = [url, url.host, url.pathname, url.hash].join(' ')"),
     "https://example.org/a%20b?x=1&amp;y=%C3%BC&amp;m=c+d#z example.org /a%20b #z");

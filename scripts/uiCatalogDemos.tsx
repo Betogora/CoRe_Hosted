@@ -56,6 +56,8 @@ import { bindFieldTimingsAccount } from "#web/fieldTimings.ts";
 import { DeckAppearanceIcon } from "#web/ui/deckAppearance.tsx";
 import { DeckDeleteDialog, DeckOptionsMenu } from "#web/ui/DeckOptionsMenu.tsx";
 import { DECK_TREE_VIEW_OPTIONS, DeckTree } from "#web/ui/DeckTree.tsx";
+import { buildDeckSheetNodes, DeckSheetAnchor, SubdeckToggle } from "#web/ui/DeckSheet.tsx";
+import { DeckDone, DeckPlayButton, DeckStatus, DeckStatusBar } from "#web/ui/deckStatus.tsx";
 import type { SelectionVariantActions } from "#web/screens/cardList/VariantSelectionDialog.tsx";
 import type { DeckVariantActions } from "#web/ui/DeckOptionsMenu.tsx";
 import type { DeckTreeView } from "#web/ui/deckTreeView.ts";
@@ -117,6 +119,11 @@ import { DeckSummariesPanel } from "#web/screens/DeckSummariesPanel.tsx";
 import type { QuizPanelServices } from "#web/screens/DeckQuizPanel.tsx";
 import { saveDeckQuiz } from "#web/learningQuizzes.ts";
 import { ChoiceOptionList } from "#web/ui/ChoiceOptionList.tsx";
+import { CardSoundPlayer } from "#web/ui/CardSoundPlayer.tsx";
+import { summarizeImport } from "#web/apkgImportReport.ts";
+import { createEmptyApkgImportSession, type ApkgImportSession } from "#web/apkgImportSession.ts";
+import { ImportNotetypes, ImportNotices, ImportStatus } from "#web/screens/importReportUi.tsx";
+import type { ApkgNotetypeReport, ApkgTranslationReport } from "#core/apkgNoteTranslation.ts";
 import type { AiQuotaStatus } from "#core/aiQuota.ts";
 import { AiPlanContext, type AiPlanAccess } from "#web/ui/aiPlanContext.ts";
 import { CreationMenu, CreationMenuAction, CreationMenuForm } from "#web/ui/CreationMenu.tsx";
@@ -325,7 +332,7 @@ function ControlsDemo({ section }: { section: string }) {
     {section === "segments" && <Demo title="CoreIconSegmentedControl"><CoreIconSegmentedControl ariaLabel="Stapelansicht" value={iconView} options={[{ value: "tiles", label: "Als Kacheln anzeigen", icon: Grid2x2 }, { value: "list", label: "Als Liste anzeigen", icon: List }]} onValueChange={setIconView} /></Demo>}
     {section === "segments" && <Demo title="CoreSlidingTabs"><CoreSlidingTabs ariaLabel="Vorschautabs" value={tab} options={options} onValueChange={setTab} /></Demo>}
     {section === "segments" && <Demo title="CoreTriStateControl"><CoreTriStateControl label="Fällig" description="heute fällige Karten" value={due} onValueChange={setDue} /><CoreTriStateControl label="Gelernt" description="heute gelernte Karten" value={again} onValueChange={setAgain} /><CoreTriStateControl label="Lernbremse" description="Karten mit Lernbremse" value={leech} onValueChange={setLeech} /></Demo>}
-    {section === "segments" && <Demo title="CoreVerdictControl">{verdicts.map((value, index) => <CoreVerdictControl key={index} label={`Aussage ${"ABC"[index]}`} value={value} onValueChange={(next) => setVerdicts((current) => current.map((item, position) => position === index ? next : item))} />)}</Demo>}
+    {section === "segments" && <Demo title="CoreVerdictControl · beurteilt, offen und gesperrt">{verdicts.map((value, index) => <div key={index} className="grid gap-2"><p id={`verdict-demo-${index}`} className="core-body text-core-text">{["Lissabon liegt am Tejo.", "Porto ist die Hauptstadt.", "Faro liegt im Süden."][index]}</p><CoreVerdictControl label={`Aussage ${"ABC"[index]}`} describedBy={`verdict-demo-${index}`} value={value} onValueChange={(next) => setVerdicts((current) => current.map((item, position) => position === index ? next : item))} /></div>)}<CoreVerdictControl label="Gesperrte Aussage" disabled value onValueChange={() => undefined} /></Demo>}
     {section === "buttons" && <Demo title="CardMarkButton und CardStudyStateControls"><CardMarkButton marked={marked} onMarkedChange={setMarked} /><CardStudyStateControls marked={marked} suspended={suspended} onMarkedChange={setMarked} onSuspendedChange={setSuspended} /></Demo>}
   </>;
 }
@@ -376,6 +383,8 @@ function ChoiceControlsDemo() {
         <CoreSlider label="Gewünschte Erinnerungsrate" min={70} max={99} value={retention} formatValue={(value) => `${value} %`} onValueChange={setRetention} />
         <CoreSlider aria-label="Transparenz" min={0} max={100} step={5} value={opacity} formatValue={null} onValueChange={setOpacity} />
         <CoreSlider label="Deaktiviert" disabled min={0} max={100} value={30} onValueChange={() => undefined} />
+        <CoreSlider size="sm" aria-label="Dünne Linie" min={0} max={100} value={opacity} formatValue={null} onValueChange={setOpacity} />
+        <CoreSlider size="sm" aria-label="Dünne Linie, deaktiviert" disabled min={0} max={100} value={30} formatValue={null} onValueChange={() => undefined} />
       </div>
     </Demo>
   </>;
@@ -485,6 +494,7 @@ function DecksDemo({ section }: { section: string }) {
   const [treeView, setTreeView] = useState<DeckTreeView>("list");
   const [treeSort, setTreeSort] = useState<DeckTreeSort>(DEFAULT_DECK_TREE_SORT);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [subdecksOpen, setSubdecksOpen] = useState(false);
   const toast = useToast();
   const rows = createDeckLibraryModel(decks, { now: `${today}T12:00:00Z`, timeZone: "Europe/Berlin" }).rows;
   const row = rows.find((entry) => entry.id === deck.id)!;
@@ -495,7 +505,7 @@ function DecksDemo({ section }: { section: string }) {
     {section === "stapel" && <Demo title="DeckSubstacksPanel" wide><DeckSubstacksPanel rows={rows} current={row} onOpenDeck={(id) => toast(`Stapel: ${rows.find((entry) => entry.id === id)?.path}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetCoreMode={mode} onMoveDeck={move} onDeleteDeck={remove} /></Demo>}
     {section === "stapel" && <Demo title="DeckOptionsMenu"><DeckOptionsMenu row={row} decks={decks} onStudy={() => toast("Lernen gestartet.")} onPractice={() => toast("Alle Karten frei üben geöffnet.")} onSetCoreMode={mode} onMoveDeck={move} onDeleteDeck={remove} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} /></Demo>}
     {section === "stapel" && <Demo title="DeckDeleteDialog"><ActionButton variant="destructive" onClick={() => setDeleteOpen(true)}>Löschdialog öffnen</ActionButton><DeckDeleteDialog open={deleteOpen} deckName={row.deck.name} descendantCount={row.descendantCount} totalCards={row.summary.totalCards} deleting={false} onCancel={() => setDeleteOpen(false)} onConfirm={() => { setDeleteOpen(false); toast("Beispiel bestätigt."); }} /></Demo>}
-    {section === "stapel" && <Demo title="DeckTree · Liste mit sortierbarem Spaltenkopf und Kacheln" wide><div className="catalog-row"><CoreIconSegmentedControl ariaLabel="Stapelansicht" options={DECK_TREE_VIEW_OPTIONS} value={treeView} onValueChange={setTreeView} /></div><DeckTree rows={rows} mode="learn" view={treeView} sort={treeSort} onSortChange={setTreeSort} onActivate={(entry) => toast(`Inhalt: ${entry.name}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onPractice={(entry) => toast(`Frei üben: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetDeckCoreMode={mode} onMoveDeck={move} onDeleteDeck={remove} collapsedDeckIds={collapsed} onDeckExpansionChange={(id, expanded) => setCollapsed((current) => {
+    {section === "stapel" && <Demo title="DeckTree · Liste mit sortierbarem Spaltenkopf und Kacheln mit Blatt" wide><div className="catalog-row"><CoreIconSegmentedControl ariaLabel="Stapelansicht" options={DECK_TREE_VIEW_OPTIONS} value={treeView} onValueChange={setTreeView} /></div><DeckTree rows={rows} mode="learn" view={treeView} sort={treeSort} onSortChange={setTreeSort} onActivate={(entry) => toast(`Inhalt: ${entry.name}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onPractice={(entry) => toast(`Frei üben: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetDeckCoreMode={mode} onMoveDeck={move} onDeleteDeck={remove} collapsedDeckIds={collapsed} onDeckExpansionChange={(id, expanded) => setCollapsed((current) => {
       const ids: readonly string[] = typeof id === "string" ? [id] : id;
       return expanded ? current.filter((value) => !ids.includes(value)) : [...new Set([...current, ...ids])];
     })} /></Demo>}
@@ -503,6 +513,15 @@ function DecksDemo({ section }: { section: string }) {
       const ids: readonly string[] = typeof id === "string" ? [id] : id;
       return expanded ? current.filter((value) => !ids.includes(value)) : [...new Set([...current, ...ids])];
     })} /></div></Demo>}
+    {section === "stapel" && <Demo title="DeckStatus · offen, erledigt und leer"><div className="grid max-w-sm gap-4">
+      <div className="grid gap-2"><DeckStatus large path={row.path} summary={{ ...row.summary, newCards: 12, inProgressCards: 3, dueCards: 38 }} /><DeckStatusBar summary={{ ...row.summary, newCards: 12, inProgressCards: 3, dueCards: 38 }} /></div>
+      <DeckStatus path={row.path} summary={{ ...row.summary, newCards: 0, inProgressCards: 0, dueCards: 0 }} />
+      <DeckStatus path={row.path} summary={{ ...row.summary, totalCards: 0, newCards: 0, inProgressCards: 0, dueCards: 0 }} />
+    </div></Demo>}
+    {section === "stapel" && <Demo title="DeckDone"><DeckDone /></Demo>}
+    {section === "stapel" && <Demo title="DeckPlayButton"><DeckPlayButton path={row.path} onStudy={() => toast(`Lernstart: ${row.name}`)} /></Demo>}
+    {section === "stapel" && <Demo title="SubdeckToggle"><SubdeckToggle count={row.childrenCount} path={row.path} open={subdecksOpen} onClick={() => setSubdecksOpen((open) => !open)} /></Demo>}
+    {section === "stapel" && <Demo title="DeckSheetAnchor"><DeckSheetAnchor className="core-deck-tile" node={buildDeckSheetNodes(rows).find((node) => node.children.length > 0)!} renderRow={({ node, depth, toggle }) => <li className="core-deck-row" data-deck-depth={depth} style={{ "--core-deck-depth": depth } as React.CSSProperties}><DeckAppearanceIcon deck={node.deck} className="size-6" iconSize={18} /><div className="core-deck-row-main"><span className="core-deck-row-name">{node.name}</span>{toggle}</div></li>}>{(toggle) => <><div className="core-deck-tile-header"><span className="core-deck-tile-name">Stapel</span></div><div className="core-deck-tile-foot">{toggle}</div></>}</DeckSheetAnchor></Demo>}
     {section === "charts" && <Demo title="StudyHeatmap" wide><StudyHeatmap heatmap={heatmapDemo} formatDayLabel={(day) => `${day.key}: ${day.count} gelernt, ${day.forecastCount} voraussichtlich fällig`} /></Demo>}
     {section === "charts" && <Demo title="StudyHeatmap · Serie daneben (Statistik)" wide><StudyHeatmap streakAside heatmap={heatmapDemo} formatDayLabel={(day) => `${day.key}: ${day.count} gelernt, ${day.forecastCount} voraussichtlich fällig`} /></Demo>}
   </>;
@@ -668,12 +687,13 @@ function LearningDemo({ section }: { section: string }) {
   const [draft, setDraft] = useState(() => createDeckLearningSettingsDraft(deck.deckSettings));
   const [profiles, setProfiles] = useState<React.ComponentProps<typeof LearningSettingsPanel>["profiles"]>([]);
   const start = (minutes: number) => setTimer(createPomodoroTimerFromSeconds(Math.round(minutes * 60)));
+  const [autoplaySounds, setAutoplaySounds] = useState(false);
   const [pillTimer, setPillTimer] = useState(() => createPomodoroTimerFromSeconds(25 * 60, Date.now() - 7 * 60_000));
   return <>
     {section === "forms" && <Demo title="PomodoroTimerControl"><PomodoroTimerControl timer={timer} variant="settings" onStart={start} /></Demo>}
     {section === "progress" && <Demo title="PomodoroPill · Lerntimer in Navigation und Lernsitzung"><PomodoroPill timer={pillTimer} onPauseChange={(paused) => setPillTimer((current) => paused ? pausePomodoroTimer(current) : resumePomodoroTimer(current))} /></Demo>}
     {section === "progress" && <Demo title="StudyTimerTile · Lerntimer auf Heute"><div className="h-[29rem] max-w-md"><StudyTimerTile timer={timer} onStart={start} onPause={() => setTimer(pausePomodoroTimer)} onResume={() => setTimer(resumePomodoroTimer)} onReset={() => setTimer(null)} /></div></Demo>}
-    {section === "dialogs" && <Demo title="StudySettingsOverlay"><ActionButton variant="secondary" onClick={() => setSettings(true)}>Lerneinstellungen öffnen</ActionButton><StudySettingsOverlay open={settings} canEditCard marked={marked} suspended={suspended} reviewOrder={order} pomodoroTimer={timer} onOpenChange={setSettings} onEditCard={() => setSettings(false)} onEditDeck={() => setSettings(false)} onMarkedChange={setMarked} onSuspendedChange={setSuspended} flag={flag} flagNames={[]} onFlagChange={setFlag} onReviewOrderChange={setOrder} onStartPomodoro={(minutes) => { start(minutes); setSettings(false); }} /></Demo>}
+    {section === "dialogs" && <Demo title="StudySettingsOverlay"><ActionButton variant="secondary" onClick={() => setSettings(true)}>Lerneinstellungen öffnen</ActionButton><StudySettingsOverlay open={settings} canEditCard marked={marked} suspended={suspended} reviewOrder={order} pomodoroTimer={timer} onOpenChange={setSettings} onEditCard={() => setSettings(false)} onEditDeck={() => setSettings(false)} onMarkedChange={setMarked} onSuspendedChange={setSuspended} flag={flag} flagNames={[]} onFlagChange={setFlag} onReviewOrderChange={setOrder} autoplaySounds={autoplaySounds} onAutoplaySoundsChange={setAutoplaySounds} onStartPomodoro={(minutes) => { start(minutes); setSettings(false); }} /></Demo>}
     {section === "forms" && <Demo title="LearningSettingsPanel · Tagesrunde und Scheduler" wide><LearningSettingsPanel section="daily" draft={draft} profiles={profiles} defaultProfileName="Standard" onProfilesChange={setProfiles} onDraftChange={setDraft} onApplyProfile={(next) => { setDraft(next); return true; }} /><LearningSettingsPanel section="scheduler" draft={draft} profiles={profiles} defaultProfileName="Standard" onProfilesChange={setProfiles} onDraftChange={setDraft} onApplyProfile={(next) => { setDraft(next); return true; }} /></Demo>}
     {section === "buttons" && <Demo title="Reviewratings"><div className="grid grid-cols-2 gap-2">{ratingButtons.map((rating, index) => <button type="button" key={rating.key} className={`core-rating-button ${rating.className}`}><span className="core-rating-dot" aria-hidden="true" /><span className="core-rating-text"><span className="core-control-label">{rating.label}</span><span className="core-caption font-medium tabular-nums">{["1 min", "5 min", "1 Tag", "4 Tage"][index]}</span></span></button>)}</div></Demo>}
   </>;
@@ -785,7 +805,7 @@ const DEMO_TEXT_IMPORT = {
   }),
 };
 
-const PRODUCT_VIEWS = ["auth", "conflict", "statistics", "simulator", "help", "dashboard", "dashboard-empty", "learn", "exams", "creation", "ai-source", "manual", "import", "import-done", "decks", "deck-content", "quiz", "settings", "deck-settings", "study", "study-variant", "study-variant-image"];
+const PRODUCT_VIEWS = ["auth", "conflict", "statistics", "simulator", "help", "dashboard", "dashboard-empty", "learn", "exams", "creation", "ai-source", "manual", "import", "import-report", "import-done", "decks", "deck-content", "quiz", "settings", "deck-settings", "study", "study-variant", "study-variant-image"];
 
 /**
  * Browser-test harness outside the catalog: `?preview=cards` shows every renderer case; any other value lists the real
@@ -831,6 +851,7 @@ function ProductViewsDemo({ kind }: { kind: string }) {
   const [focusedDemoDeckId, setFocusedDemoDeckId] = useState<string | null>(null);
   const [demoStudyDeck, setDemoStudyDeck] = useState(deck);
   const [demoPracticeDeck, setDemoPracticeDeck] = useState<typeof deck | null>(null);
+  const [importSession, setImportSession] = useState<ApkgImportSession | null>(null);
   const loadDemoPracticeIds = React.useCallback(async () => {
     const treeIds = collectDeckTreeIds(sampleDecks, demoPracticeDeck?.id ?? "");
     return sampleDecks.filter((candidate) => treeIds.has(candidate.id)).flatMap((candidate) => candidate.cards.map((card) => card.id));
@@ -969,7 +990,7 @@ function ProductViewsDemo({ kind }: { kind: string }) {
       return { cardId: card.id, deckId: card.deckId, noteId: card.noteId, status: card.status, study: completedDemoExamCards.current.has(card.id) ? { ...study, state: "review" as const, dueAt: "2026-11-01T08:00:00.000Z", lastReviewedAt: selection.now, reps: study.reps + 1 } : { ...study, dueAt: study.state === "new" ? selection.now : study.dueAt }, studyRevision: completedDemoExamCards.current.has(card.id) ? 1 : 0, activeVariantCount: card.variants.length, createdAt: card.createdAt, stabilityFast: extra.stabilityFast };
     }),
   }), [examDemoDecks, selection.now]);
-  const views = [["auth", "AuthGateScreen · Anmeldung, Registrierung und Reset", "Anmeldung"], ["conflict", "SyncConflictPanel · Feldvergleich und Zusammenführung", "Konfliktauflösung"], ["statistics", "StatisticsScreenContent · alle Diagramme und Tabellen", "Statistik"], ["simulator", "SimulatorScreen · Lernuhr und Datumauswahl", "Simulator"], ["help", "HelpScreen · kurzer Einstieg mit verlinkten Geschichten und Nachschlagethemen", "Hilfe"]];
+  const views = [["auth", "AuthGateScreen · Anmeldung, Registrierung und Reset", "Anmeldung"], ["conflict", "SyncConflictPanel · Feldvergleich und Zusammenführung", "Konfliktauflösung"], ["statistics", "StatisticsScreenContent · alle Diagramme und Tabellen", "Statistik"], ["simulator", "SimulatorScreen · Lernuhr und Datumauswahl", "Simulator"], ["help", "HelpScreen · Beispielkarte, Methoden und Nachschlagen", "Hilfe"]];
   views.push(
     ["dashboard", "DashboardScreen · Tagesstand, To-dos und Impuls als Plakate, nachrückende Widgets, Widget-Leiste und direkt einstellbarer Timer", "Tagesübersicht"],
     ["dashboard-empty", "DashboardScreen · Erststart als Plakat ohne Daten", "Erststart"],
@@ -979,6 +1000,7 @@ function ProductViewsDemo({ kind }: { kind: string }) {
     ["ai-source", "AiSourceCreationPanel · Drei Schritte: Quelle und Stapel, Kartenformen, Vorgaben", "Automatische Erstellung"],
     ["manual", "ManualCreationPanel · Formular und Bausteine", "Manuelle Erstellung"],
     ["import", "ApkgImportPanel und TextImportPanel · ein Dateifeld für Anki-Pakete, Text und CSV", "Import"],
+    ["import-report", "ApkgImportPanel · Importbericht in der Vorschau und nach „Import übernehmen“", "Importbericht"],
     ["import-done", "CreationScreen · Abgeschlossener Import, dessen erste Varianten entstehen", "Import abgeschlossen"],
     ["decks", "DecksScreen · Tabelle als ein Blatt, Karteneditor als Dialog", "Kartenverwaltung"],
     ["deck-content", "DecksScreen · Stapelinhalte mit Pfad, Titel und Unterstreichungs-Reitern", "Stapelinhalte"],
@@ -994,7 +1016,7 @@ function ProductViewsDemo({ kind }: { kind: string }) {
     status: aiQuota, failed: false, refresh: noop, choose: async (plan) => setAiQuota((current) => ({ ...current, plan })),
     openPlan: () => { setSettingsSection("tarif"); setView("settings"); },
   }), [aiQuota]);
-  return <>{views.filter(([id]) => id === kind).map(([id, title, label]) => <Demo key={id} title={title}><ActionButton variant="secondary" onClick={() => { setMessage(""); setView(id); }}>{label} öffnen</ActionButton></Demo>)}{view && <div className={`catalog-product-preview core-screen-region${view === "quiz" ? " catalog-product-flow" : ""}`} onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) setView(""); }}><div className="catalog-product-bar"><p className="core-caption">Echte Produktansicht · lokale Demodaten</p><ActionButton variant="secondary" ref={focusOnMount} onClick={() => setView("")}>Produktansicht schließen</ActionButton></div>
+  return <>{views.filter(([id]) => id === kind).map(([id, title, label]) => <Demo key={id} title={title}><ActionButton variant="secondary" onClick={() => { setMessage(""); if (id === "import-report") setImportSession(createDemoImportSession()); setView(id); }}>{label} öffnen</ActionButton></Demo>)}{view && <div className={`catalog-product-preview core-screen-region${view === "quiz" ? " catalog-product-flow" : ""}`} onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) setView(""); }}><div className="catalog-product-bar"><p className="core-caption">Echte Produktansicht · lokale Demodaten</p><ActionButton variant="secondary" ref={focusOnMount} onClick={() => setView("")}>Produktansicht schließen</ActionButton></div>
     <section className="min-w-0 overflow-x-clip px-2.5 pb-32 pt-8 sm:px-4 lg:px-6"><WorkspaceStoreContext.Provider value={catalogStore}><AiPlanContext.Provider value={aiPlan}>
     {view === "auth" && <AuthGateScreen message={message} onSignIn={() => setMessage("Demo-Anmeldung geprüft.")} onSignUp={() => setMessage("Demo-Registrierung geprüft.")} onResetPassword={() => setMessage("Demo-Reset angefordert.")} />}
     {view === "conflict" && <SyncConflictPanel onListConflicts={listConflicts} onResolveConflicts={resolveConflicts} />}
@@ -1006,15 +1028,15 @@ function ProductViewsDemo({ kind }: { kind: string }) {
     {view === "exams" && <ExamPlanningScreen state={examWorkspace} now={selection.now} onLoadSummaryAvailability={async () => false} onLoadPlanningData={loadExamPlanningData} onSavePlanning={async (next) => { setDemoPlanning(next); const previous = getGlobalSchedulerPreferences(examWorkspace.profile).examPlanning; if (JSON.stringify([previous.exams, previous.capacity]) !== JSON.stringify([next.exams, next.capacity])) toast("Plan für diese lokale Vorschau übernommen."); }} onSaveTasks={async (dailyTasks) => setDemoPlanning(withExamDailyTasks(getGlobalSchedulerPreferences(examWorkspace.profile).examPlanning, dailyTasks))} onStartUnit={async () => toast("In der Vorschau startet keine Sitzung.")} onSetDeckCoreMode={noop} />}
     {view === "learn" && <LearnScreen decks={sampleDecks} now={selection.now} onStartDeck={(selectedDeck) => { setDemoStudyDeck(selectedDeck); setView("study"); }} onPracticeDeck={setDemoPracticeDeck} deckVariants={DEMO_DECK_VARIANTS} onCreateDeck={() => deck} focusedDeckId={focusedDemoDeckId} initialParentDeckId="" onDeckCreationHandled={noop} onFocusDeck={setFocusedDemoDeckId} onOpenCardCreation={noop} onOpenDecks={(id) => { setFocusedDemoDeckId(id ?? null); setView("decks"); }} onOpenDeckContent={(id) => { setFocusedDemoDeckId(id); setContentTab("children"); setSelectedCardId(null); setView("deck-content"); }} onOpenCardSettings={noop} onOpenDeckSettings={noop} onSetDeckCoreMode={noop} onMoveDeck={() => null} onDeleteDeck={async () => false} collapsedDeckIds={collapsedDemoDeckIds} onSetDeckExpanded={(id, expanded) => setCollapsedDemoDeckIds((current) => expanded ? current.filter((value) => !(typeof id === "string" ? [id] : id).includes(value)) : [...new Set([...current, ...(typeof id === "string" ? [id] : id)])])} />}
     {demoPracticeDeck ? <HitStudyFlow title="Alle Karten frei üben" practiceDeckName={demoPracticeDeck.name} loadCardIds={loadDemoPracticeIds} loadPracticeCards={async (ids) => sampleDecks.flatMap((candidate) => candidate.cards).filter((card) => ids.includes(card.id)).map((card) => ({ card, note: sampleNotesById.get(card.noteId)! }))} mediaStore={null} onClose={() => setDemoPracticeDeck(null)} /> : null}
-    {["creation", "manual", "import", "import-done", "ai-source"].includes(view) && <CreationScreen {...view === "import-done" ? { completedDeckId: child.id, completedCount: 46, completionKind: "import" as const, importVariants: { deckId: child.id, total: 15, ready: 4, finished: false } } : {}} decks={sampleDecks} importActions={DEMO_IMPORT_ACTIONS} {...DEMO_TEXT_IMPORT} initialMethod={view === "manual" ? "manual" : view.startsWith("import") ? "import" : view === "ai-source" ? "ai-source" : ""} onMethodChange={(method) => setView(method || "creation")} onRequestSourceCards={requestSourceCardsDemo} onSaveManualNote={view === "ai-source" ? async () => ({ deck: sampleDecks[0], cardIds: ["catalog-ai-source-card"] }) : undefined} />}
+    {["creation", "manual", "import", "import-report", "import-done", "ai-source"].includes(view) && <CreationScreen key={view === "import-report" ? view : undefined} {...view === "import-report" && importSession ? { apkgImportSession: importSession, onApkgImportSessionChange: (update: React.SetStateAction<ApkgImportSession>) => setImportSession((current) => current && (typeof update === "function" ? update(current) : update)), onResetApkgImportSession: () => setImportSession((current) => createEmptyApkgImportSession((current?.version ?? 0) + 1)) } : {}} {...view === "import-done" ? { completedDeckId: child.id, completedCount: 46, completionKind: "import" as const, importVariants: { deckId: child.id, total: 15, ready: 4, finished: false } } : {}} decks={sampleDecks} importActions={view === "import-report" ? DEMO_REPORT_ACTIONS : DEMO_IMPORT_ACTIONS} {...DEMO_TEXT_IMPORT} initialMethod={view === "manual" ? "manual" : view.startsWith("import") ? "import" : view === "ai-source" ? "ai-source" : ""} onMethodChange={(method) => setView(method || "creation")} onRequestSourceCards={requestSourceCardsDemo} onSaveManualNote={view === "ai-source" ? async () => ({ deck: sampleDecks[0], cardIds: ["catalog-ai-source-card"] }) : undefined} />}
     {["decks", "deck-content", "quiz"].includes(view) && (view !== "quiz" || quizzesSeeded) && <div data-quiz-state={view === "quiz" && summaryMenuOpen ? "menue-zusammenfassung" : undefined}><DecksScreen quiz={view === "quiz" ? quizServices : undefined} learningContentAccount={{ userId: "catalog-summaries", cloud: null }} onGenerateSummary={generateSummaryDemo} contentDeckId={view !== "decks" ? focusedDemoDeckId ?? deck.id : null} contentTab={contentTab} onOpenDeckContent={(id, tab) => { setFocusedDemoDeckId(id); setContentTab(tab ?? "children"); setSelectedCardId(null); }} decks={catalogCardDecks} now={selection.now} mediaStore={null} onStartDeck={(selectedDeck) => { setDemoStudyDeck(selectedDeck); setView("study"); }} onSetDeckCoreMode={noop} onRequestCardPage={requestCardPage} onSaveNote={async () => null} onSetCardStudyState={setCatalogCardStudyState} onDuplicateNote={async () => null} onRunCardBatch={async (cardIds) => ({ changedCount: cardIds.length, undo: async () => ({ restoredCount: cardIds.length, skippedCount: 0 }) })} onListHitCardIds={async () => substackDemoDecks.flatMap((item) => item.cards.map((card) => card.id))} onListSurplusDuplicateIds={async ({ deckIds }) => surplusDuplicateCardIds(catalogCardDecksRef.current.filter((candidate) => deckIds.includes(candidate.id)).flatMap((candidate) => candidate.cards).map((card) => catalogEntryFromCard(card, sampleNotesById.get(card.noteId) ?? null)))} onStudyHits={async () => undefined} onLoadPracticeCards={async () => []} selectionVariants={DEMO_SELECTION_VARIANTS} deckVariants={DEMO_DECK_VARIANTS} onPrepareTextReplace={async () => ({ fieldNames: ["Vorderseite", "Rückseite"], preview: (edit) => ({ changedCount: edit.find ? 2 : 0, skippedCount: 0, examples: edit.find ? [{ noteId: "catalog-replace", place: "Vorderseite", before: `Was ist die Hauptstadt von ${edit.find}?`, after: `Was ist die Hauptstadt von ${edit.replace}?` }] : [] }) })} onGenerateVariant={async () => { throw new Error("Keine KI-Anfrage in der Vorschau."); }} selectedDeckId={view !== "decks" ? focusedDemoDeckId ?? deck.id : selectedCardId ? deck.id : null} selectedCardId={selectedCardId} cardEditorTab={cardEditorTab} onCardEditorTabChange={setCardEditorTab} cardEditor={catalogCardEditorServices} onSelectDeck={(_id, cardId, tab) => { setSelectedCardId(cardId ?? null); setCardEditorTab(tab ?? "general"); }} onOpenLearn={noop} onOpenCardSettings={noop} onMoveDeck={() => null} onDeleteDeck={async () => false} onOpenDeckSettings={noop} onDraftStateChange={noop} savedSearches={savedSearches} onSavedSearchesChange={setSavedSearches} /></div>}
     {view === "settings" && <SettingsDialog section={settingsSection} onSelectSection={setSettingsSection} onClose={() => setView("")} footer={settingsFooter}>{settingsSectionGroup(settingsSection) === "general"
       ? <SettingsScreen section={settingsContentSection(settingsSection) as GeneralSettingsSection} focusConflicts={settingsSection === "konflikte"} profile={workspace.profile} onSaveSettings={() => workspace.profile} onDraftStateChange={setSettingsGuard} onSyncNow={async () => undefined} onListConflicts={async () => []} onResolveConflicts={async () => ({ conflicts: [] })} onSignOut={async () => undefined} accountData={DEMO_ACCOUNT_DATA} onNavigate={navigate} />
       : <GlobalCardSettingsScreen section={settingsContentSection(settingsSection) as LearningSettingsSection} decks={sampleDecks} onOpenDeckSettings={(deckId) => { setSettingsDeckId(deckId); setDeckSettingsSection("start"); setView("deck-settings"); }} onSelectSection={setSettingsSection} timeZone="Europe/Berlin" globalSchedulerPreferences={getGlobalSchedulerPreferences(workspace.profile)} flagNames={workspace.profile.uiPreferences.flagNames} learningProfiles={settingsProfiles} onSaveLearningProfiles={setSettingsProfiles} onSaveSettings={() => workspace.profile} onDraftStateChange={setSettingsGuard} onNavigate={navigate} simulationOffsetMinutes={3 * 24 * 60} pomodoroTimer={dashboardTimer} onStartPomodoro={(minutes) => setDashboardTimer(createPomodoroTimerFromSeconds(Math.round(minutes * 60)))} />}</SettingsDialog>}
     {view === "deck-settings" && <DeckSettingsScreen section={deckSettingsSection} onSelectSection={setDeckSettingsSection} deck={settingsDeck} decks={sampleDecks} learningProfiles={settingsProfiles} onSaveSettings={() => null} onApplyLearningProfile={() => settingsDeck} onSaveLearningProfiles={setSettingsProfiles} onDraftStateChange={noop} onRequestContextAction={(action) => action()} onCreateSubdeck={noop} onDeleteDeck={async () => null} onSelectDeck={setSettingsDeckId} onOpenGlobalSettings={() => { setSettingsSection("stapel"); setView("settings"); }} variantGeneration={{ start: () => toast("In der Vorschau startet keine Generierung."), running: false, cardsWithoutVariant: 29, dueSupply: { ready: [], missing: DEMO_CARD_IDS(8), partial: false }, countOlder: async () => 6 }} onDownloadDeck={async () => toast("In der Vorschau wird nichts heruntergeladen.")} onRemoveDeckDownload={async () => undefined} onClose={() => setView("")} />}
-    {view === "study" && <StudyMode deck={demoStudyDeck} decks={sampleDecks} notes={sampleNotes} deckId={demoStudyDeck.id} mediaStore={null} getNow={() => selection.now} simulationOffsetMinutes={0} pomodoroTimer={studyTimer} onStartPomodoro={(minutes) => setStudyTimer(createPomodoroTimerFromSeconds(Math.round(minutes * 60)))} onPomodoroPauseChange={(paused) => setStudyTimer((current) => paused ? pausePomodoroTimer(current) : resumePomodoroTimer(current))} onExit={() => setView("")} onReturnToLearn={() => setView("learn")} onEditCard={noop} onEditDeck={noop} flagNames={[]} onSetCardStudyState={(_deckId, cardId, patch) => patchCatalogCard(sampleDecks, cardId, patch)} onSetDeckReviewOrder={() => deck} onReview={noop} onUndoReview={() => null} onAskCardHelp={askCatalogCardHelp} renderSidePanel={(_reveal, headingSlot) => <DeckSummariesPanel key={demoStudyDeck.id} deck={demoStudyDeck} treeDecks={[demoStudyDeck]} userId="catalog-summaries" onDraftStateChange={noop} compact headingSlot={headingSlot} />} />}
-    {view === "study-variant" && <StudyMode deck={variantStudyDeck} decks={[variantStudyDeck]} notes={[variantStudyGraph.note]} deckId={variantStudyDeck.id} mediaStore={null} getNow={() => selection.now} simulationOffsetMinutes={0} pomodoroTimer={null} onStartPomodoro={noop} onPomodoroPauseChange={noop} onExit={() => setView("")} onReturnToLearn={() => setView("")} onEditCard={(_deckId, _cardId, tab) => toast(`Karteneditor öffnet sich im Tab ${tab === "variants" ? "Varianten" : "Inhalt"}.`)} onEditDeck={noop} flagNames={[]} onSetCardStudyState={() => null} onSetDeckReviewOrder={() => variantStudyDeck} onReview={noop} onUndoReview={() => null} onAskCardHelp={askCatalogCardHelp} />}
-    {view === "study-variant-image" && catalogMediaStore && <StudyMode deck={imageVariantDeck} decks={[imageVariantDeck]} notes={[imageVariantGraph.note]} deckId={imageVariantDeck.id} mediaStore={catalogMediaStore} getNow={() => selection.now} simulationOffsetMinutes={0} pomodoroTimer={null} onStartPomodoro={noop} onPomodoroPauseChange={noop} onExit={() => setView("")} onReturnToLearn={() => setView("")} onEditCard={(_deckId, _cardId, tab) => toast(`Karteneditor öffnet sich im Tab ${tab === "variants" ? "Varianten" : "Inhalt"}.`)} onEditDeck={noop} flagNames={[]} onSetCardStudyState={() => null} onSetDeckReviewOrder={() => imageVariantDeck} onReview={noop} onUndoReview={() => null} onAskCardHelp={askCatalogCardHelp} />}
+    {view === "study" && <StudyMode deck={demoStudyDeck} decks={sampleDecks} notes={sampleNotes} deckId={demoStudyDeck.id} mediaStore={null} getNow={() => selection.now} simulationOffsetMinutes={0} pomodoroTimer={studyTimer} onStartPomodoro={(minutes) => setStudyTimer(createPomodoroTimerFromSeconds(Math.round(minutes * 60)))} onPomodoroPauseChange={(paused) => setStudyTimer((current) => paused ? pausePomodoroTimer(current) : resumePomodoroTimer(current))} onExit={() => setView("")} onReturnToLearn={() => setView("learn")} onEditCard={noop} onEditDeck={noop} flagNames={[]} onSetCardStudyState={(_deckId, cardId, patch) => patchCatalogCard(sampleDecks, cardId, patch)} onSetDeckReviewOrder={() => deck} onSetDeckAutoplaySounds={() => null} onReview={noop} onUndoReview={() => null} onAskCardHelp={askCatalogCardHelp} renderSidePanel={(_reveal, headingSlot) => <DeckSummariesPanel key={demoStudyDeck.id} deck={demoStudyDeck} treeDecks={[demoStudyDeck]} userId="catalog-summaries" onDraftStateChange={noop} compact headingSlot={headingSlot} />} />}
+    {view === "study-variant" && <StudyMode deck={variantStudyDeck} decks={[variantStudyDeck]} notes={[variantStudyGraph.note]} deckId={variantStudyDeck.id} mediaStore={null} getNow={() => selection.now} simulationOffsetMinutes={0} pomodoroTimer={null} onStartPomodoro={noop} onPomodoroPauseChange={noop} onExit={() => setView("")} onReturnToLearn={() => setView("")} onEditCard={(_deckId, _cardId, tab) => toast(`Karteneditor öffnet sich im Tab ${tab === "variants" ? "Varianten" : "Inhalt"}.`)} onEditDeck={noop} flagNames={[]} onSetCardStudyState={() => null} onSetDeckReviewOrder={() => variantStudyDeck} onSetDeckAutoplaySounds={() => null} onReview={noop} onUndoReview={() => null} onAskCardHelp={askCatalogCardHelp} />}
+    {view === "study-variant-image" && catalogMediaStore && <StudyMode deck={imageVariantDeck} decks={[imageVariantDeck]} notes={[imageVariantGraph.note]} deckId={imageVariantDeck.id} mediaStore={catalogMediaStore} getNow={() => selection.now} simulationOffsetMinutes={0} pomodoroTimer={null} onStartPomodoro={noop} onPomodoroPauseChange={noop} onExit={() => setView("")} onReturnToLearn={() => setView("")} onEditCard={(_deckId, _cardId, tab) => toast(`Karteneditor öffnet sich im Tab ${tab === "variants" ? "Varianten" : "Inhalt"}.`)} onEditDeck={noop} flagNames={[]} onSetCardStudyState={() => null} onSetDeckReviewOrder={() => imageVariantDeck} onSetDeckAutoplaySounds={() => null} onReview={noop} onUndoReview={() => null} onAskCardHelp={askCatalogCardHelp} />}
     </AiPlanContext.Provider></WorkspaceStoreContext.Provider></section>
   </div>}</>;
 }
@@ -1076,14 +1098,90 @@ function IconRolesDemo() {
   </>;
 }
 
-function ChoiceOptionListDemo() {
-  const options = ["Porto", "Lissabon", "Coimbra", "Faro"].map((label, index) => ({ id: String(index), label, correct: index === 1 || index === 3 }));
-  const [answers, setAnswers] = useState<Record<string, boolean>>({ 1: true, 2: true });
+const CHOICE_DEMOS: Array<{ title: string; mode: "single" | "multiple" | "kprim"; options: Array<[string, boolean]>; answers: Record<string, boolean>; wide?: boolean }> = [
+  { title: "ChoiceOptionList · Auswahl und Auflösung für Karte und Quiz", mode: "multiple", options: [["Porto", false], ["Lissabon", true], ["Coimbra", false], ["Faro", true]], answers: { 1: true, 2: true } },
+  { title: "ChoiceOptionList · Single Choice", mode: "single", options: [["Porto", false], ["Lissabon", true], ["Coimbra", false]], answers: { 0: true } },
+  { title: "ChoiceOptionList · Kprim mit richtigem, falschem und offenem Urteil", mode: "kprim", wide: true, answers: { 0: true, 1: true, 2: false }, options: [["Lissabon liegt am Tejo.", true], ["Porto ist die Hauptstadt von Portugal.", false], ["Faro liegt im Norden des Landes, nahe der spanischen Grenze, und ist über eine Brücke unmittelbar mit Galicien verbunden.", false], ["Coimbra hat eine alte Universität.", true]] },
+];
+
+function ChoiceOptionListDemo({ title, mode, options, answers: initial, wide }: typeof CHOICE_DEMOS[number]) {
+  const [answers, setAnswers] = useState(initial);
   const [revealed, setRevealed] = useState(false);
-  return <Demo title="ChoiceOptionList · Auswahl und Auflösung für Karte und Quiz">
-    <ChoiceOptionList mode="multiple" options={options} answers={answers} revealed={revealed} onAnswersChange={setAnswers} />
+  return <Demo title={title} wide={wide}>
+    <ChoiceOptionList mode={mode} options={options.map(([label, correct], index) => ({ id: String(index), label, correct }))} answers={answers} revealed={revealed} onAnswersChange={setAnswers} />
     <div className="catalog-row mt-4"><ActionButton variant="secondary" onClick={() => setRevealed((current) => !current)}>{revealed ? "Auswahl ändern" : "Auflösen"}</ActionButton></div>
   </Demo>;
+}
+
+function SoundPlayerDemo() {
+  const [place, setPlace] = useState<Element | null>(null);
+  const states: Array<{ title: string; source: string | null; loop?: boolean }> = [
+    { title: "Spielbar, mit Lautstärke- und Optionsmenü", source: noteDemoLongTone },
+    { title: "Wiederholen eingeschaltet", source: noteDemoTone, loop: true },
+    { title: "Datei fehlt", source: null },
+    { title: "Datei nicht abspielbar", source: "data:audio/wav;base64,AAAA" },
+  ];
+  return <Demo title="CardSoundPlayer · Zustände" wide><div ref={setPlace} className="flex flex-wrap gap-6">{states.map(({ title, source, loop = false }, index) => <div key={title} className="grid gap-2">
+    <p className="core-caption text-core-secondary">{title}</p>
+    <div className="relative" style={{ width: 280, height: 52 }}>{place ? <CardSoundPlayer sound={{ index, place, sources: source ? [{ src: source }] : [], loop, left: 0, top: 0, width: 280, height: 52, hidden: false }} label={title} mediaUrls={{ "Herzton.wav": noteDemoLongTone }} /> : null}</div>
+  </div>)}</div></Demo>;
+}
+
+const demoNotetype = (ankiNotetypeId: string, name: string, cards: number, findings: Partial<ApkgNotetypeReport> = {}): ApkgNotetypeReport => ({
+  ankiNotetypeId, name, translator: { id: "generic", version: 1 }, notes: cards, cards, fallbackNotes: 0, untranslatableNotes: 0, fieldRoles: {}, unmappedFields: [], editorOnlyFields: [],
+  addedCards: 0, droppedCards: 0, missingMedia: [], study: { "fsrs-memory-state": 0, "revlog-replay": 0, "classic-state": 0, new: cards }, layout: "core", ...findings,
+});
+
+const DEMO_IMPORT_REPORT: ApkgTranslationReport = {
+  packageFormat: "anki21b", mediaFormat: "protobuf", detected: { decks: 6, notes: 1_281, cards: 1_285, reviewEvents: 0 }, imported: { decks: 6, notes: 1_278, cards: 1_284, mediaFiles: 212, reviewEvents: 0 },
+  notetypes: [
+    demoNotetype("roles", "Einfach", 640),
+    demoNotetype("readable", "Klinik · Merksatz mit Bild und Hinweis", 318, { layout: "original", missingMedia: ["ekg.png", "herzton.mp3"], editorOnlyFields: ["ID", "Kapitel", "Bearbeitet von"] }),
+    demoNotetype("kprim", "Kprim Innere Medizin", 96, { editorOnlyFields: ["Fach", "Jahr", "Prüfer", "Fundstelle", "Schwierigkeit", "Stand", "Kommentar"] }),
+    demoNotetype("table", "Tabelle mit Differenzialdiagnosen", 74, { fallbackNotes: 12, droppedCards: 2 }),
+    demoNotetype("cloze", "Lückentext", 118, { addedCards: 1, untranslatableNotes: 3 }),
+    demoNotetype("occlusion", "Bildverdeckung", 32),
+    demoNotetype("typed", "Einfach (Antwort eintippen)", 6),
+  ],
+  addedCards: 1, droppedCards: 2, reviewHistory: { skipped: 0, unmapped: 0, duplicates: 0 }, missingMedia: ["ekg.png", "herzton.mp3"], errors: [],
+  warnings: [
+    { message: "2 Karten ohne Frage wurden nicht übernommen.", notetypes: ["Tabelle mit Differenzialdiagnosen"] },
+    { message: "1 fehlende Karte wurde ergänzt.", notetypes: ["Lückentext"] },
+    { message: "3 leere Notizen wurden übersprungen.", notetypes: ["Lückentext"] },
+  ],
+};
+
+function createDemoImportSession(): ApkgImportSession {
+  const fileName = "Medizin.apkg";
+  const file = new File([new Uint8Array(4_200_000)], fileName);
+  const samples = [["original-readable", "readable"], ["roles", "roles"], ["kprim", "kprim"]].map(([caseId, ankiNotetypeId]) => {
+    const { graph } = noteDemoGraphs.find(({ id }) => id === caseId)!;
+    return { note: { ...graph.note, media: { "herz.svg": "catalog-herz" } }, card: graph.cards[0], noteTypeSource: { ...noteDemoReadableLayout, ankiNotetypeId } };
+  });
+  const bytes = new TextEncoder().encode(decodeURIComponent(noteDemoImage.slice(noteDemoImage.indexOf(",") + 1)));
+  return {
+    ...createEmptyApkgImportSession(), selectedFile: file, job: { fileName, fileSize: file.size, status: "preview", warnings: [], errors: [] },
+    preview: {
+      fileName, fileSize: file.size, rootDeckName: "Medizin", ankiDeckIds: [], report: DEMO_IMPORT_REPORT, samples, sampleMedia: [{ name: "herz.svg", sha1: "catalog-herz", size: bytes.length, mimeType: "image/svg+xml", bytes }],
+      commitGraph: { deckCount: 6, noteCount: 1_278, cardCount: 1_284, reviewEventCount: 0, mediaCount: 212, ankiGuids: [], serve: async () => undefined, dispose: () => undefined },
+    },
+  };
+}
+
+const DEMO_REPORT_ACTIONS = {
+  ...DEMO_IMPORT_ACTIONS,
+  commitImport: async (graph: { cardCount: number }) => ({ ...await DEMO_IMPORT_ACTIONS.commitImport(graph), rootDeck: sampleDecks.find(({ name }) => name === "Medizin")! }),
+};
+
+function ImportReportDemo() {
+  const summary = summarizeImport(DEMO_IMPORT_REPORT);
+  return <>
+    <Demo title="ImportNotices · Feldlisten, fehlende Dateien und Warnungen"><ImportNotices summary={summary} className="" /></Demo>
+    <Demo title="ImportNotices · nur fehlende Dateien"><ImportNotices summary={{ ...summary, fieldLists: null, warnings: [] }} className="" /></Demo>
+    <Demo title="ImportNotetypes · Notiztyp der Beispielkarte und alle des Pakets"><ImportNotetypes notetypes={summary.notetypes} currentId="readable" /></Demo>
+    <Demo title="ImportStatus · übersprungene Zeilen im Textimport"><ImportStatus tone="error" summary="2 Zeilen werden übersprungen" items={[{ key: 4, content: "Zeile 4: Gib eine Vorderseite ein." }, { key: 9, content: "Zeile 9: Gib eine Rückseite ein." }]} /></Demo>
+    <ProductViewsDemo kind="import-report" />
+  </>;
 }
 
 function CreationMenuDemo() {
@@ -1142,7 +1240,7 @@ export type CatalogSectionId = "grundlagen" | "primitive" | "shared" | "fachmust
 
 export const DEMO_GROUPS = [
   { id: "aktionen", section: "primitive", title: "Buttons und Aufklapper", description: "Text-, Icon-, Querlink-, Aufklapp-, Aktionskarten-, Markierungs- und Bewertungsbuttons.", components: ["ActionButton", "IconButton", "CloseButton", "CrossLinkButton", "ShowMoreButton", "Disclosure", "CreationActionCard", "CardMarkButton", "CardStudyStateControls"], render: () => <><ActionsDemo section="buttons" /><ControlsDemo section="buttons" /><LearningDemo section="buttons" /></> },
-  { id: "auswahl", section: "primitive", title: "Segmentauswahl", description: "Segmente, gleitende Tabs, reine Icon-Auswahl, Dreifach-Schalter und Richtig-falsch-Urteil.", components: ["CoreSegmentedControl", "CoreSlidingTabs", "CoreIconSegmentedControl", "CoreTriStateControl", "CoreVerdictControl"], render: () => <ControlsDemo section="segments" /> },
+  { id: "auswahl", section: "primitive", title: "Segmentauswahl", description: "Segmente, gleitende Tabs, reine Icon-Auswahl, Dreifach-Schalter und Urteil über eine Aussage.", components: ["CoreSegmentedControl", "CoreSlidingTabs", "CoreIconSegmentedControl", "CoreTriStateControl", "CoreVerdictControl"], render: () => <ControlsDemo section="segments" /> },
   { id: "formulare", section: "primitive", title: "Eingabe- und Auswahlfelder", description: "Text, Zahl mit Einheit, Passwort, mehrzeilige Eingaben, Select, Datum, Datei, Seitenablage, Einstellungszeilen und Lerneinstellungen.", components: ["CoreSelect", "CoreNumberField", "DeckSelect", "DeckMultiSelect", "CoreDatePicker", "FileDropField", "AppFileDrop", "PomodoroTimerControl", "LearningSettingsPanel"], wide: true, render: () => <><FormsDemo section="forms" /><LearningDemo section="forms" /></> },
   { id: "auswahlfelder", section: "primitive", title: "Kontrollkästchen, Optionen und Regler", description: "Auswahl einzelner und mehrerer Werte, Ein/Aus-Zustände und Werte auf einer Skala.", components: ["CoreCheckbox", "CoreRadio", "CoreSwitch", "CoreModeControl", "CoreSlider"], render: ChoiceControlsDemo },
   { id: "badges", section: "primitive", title: "Etiketten", description: "Gemeinsames Tag in fünf Tönen und mit Farbpunkt.", components: ["CoreTag"], render: BadgesDemo },
@@ -1157,9 +1255,10 @@ export const DEMO_GROUPS = [
   { id: "struktur", section: "shared", title: "Abschnittskopf, Schritte und Reiter", description: "Kopf jeder Fläche, nummerierte Schritte und Unterstreichungs-Reiter, im Stapelkopf und im Karteneditor.", components: ["SectionHeader", "Steps", "CoreTabs", "CoreTabPanel"], wide: true, render: () => <StructureDemo section="struktur" /> },
   { id: "headings", section: "shared", title: "Seitenköpfe", description: "Seitentitel sowie Köpfe von Lernen und Kartenverwaltung.", components: ["PageHeader", "LearningAreaHeader"], render: () => <><FoundationsDemo section="headings" /><NavigationDemo section="headings" /></> },
   { id: "navigation", section: "shared", title: "Navigation und Einstellungsdialog", description: "Responsive Hauptnavigation, CoRe-Wortmarke und der gemeinsame Rahmen der Einstellungsdialoge.", components: ["AppNavigation", "IslandLead", "IslandOthers", "CoreWordmark", "SettingsDialog"], render: () => <><NavigationDemo section="navigation" /><ProductViewsDemo kind="settings" /></> },
-  { id: "stapel", section: "shared", title: "Stapelbaum, Menü, Identität und Kartentabelle", description: "Sortierbarer Stapelbaum mit seinen Zeilen, Unterstapel, Optionsmenü mit Löschdialog, Icon und Farbe eines Stapels sowie die Kartentabelle der Kartenverwaltung.", components: ["DeckOptionsMenu", "DeckDeleteDialog", "DeckTree", "DeckAppearanceIcon"], wide: true, render: () => <><DecksDemo section="stapel" /><FoundationsDemo section="symbols" /><ProductViewsDemo kind="decks" /></> },
+  { id: "stapel", section: "shared", title: "Stapelbaum, Menü, Identität und Kartentabelle", description: "Sortierbarer Stapelbaum mit Zeilen, Kacheln und Unterstapel-Blatt, Tagesstand, Optionsmenü mit Löschdialog, Icon und Farbe eines Stapels sowie die Kartentabelle der Kartenverwaltung.", components: ["DeckOptionsMenu", "DeckDeleteDialog", "DeckTree", "DeckStatus", "DeckDone", "DeckStatusBar", "DeckPlayButton", "DeckSheetAnchor", "SubdeckToggle", "DeckAppearanceIcon"], wide: true, render: () => <><DecksDemo section="stapel" /><FoundationsDemo section="symbols" /><ProductViewsDemo kind="decks" /></> },
   { id: "charts", section: "fachmuster", title: "Kennzahlen und Heatmap", description: "Einzelne Kennzahl, Kennzahlkacheln, Kennzahlzeile und Lern-Heatmap.", components: ["StatTile", "StatPosters", "MetricRow", "StudyHeatmap"], wide: true, render: () => <><FoundationsDemo section="charts" /><DecksDemo section="charts" /></> },
-  { id: "inhalt", section: "karten", title: "Kartendarstellung", description: "Kartenfläche der Verwaltungsvorschau mit Vorder- und Rückseite und die Auswahlliste von Karte und Quiz.", components: ["CardPresentationSurface", "NoteCardContent", "ChoiceOptionList"], wide: true, render: () => <><ContentDemo section="inhalt" /><ChoiceOptionListDemo /></> },
+  { id: "inhalt", section: "karten", title: "Kartendarstellung", description: "Kartenfläche der Verwaltungsvorschau mit Vorder- und Rückseite, die Auswahlliste von Karte und Quiz und der Tonspieler.", components: ["CardPresentationSurface", "NoteCardContent", "ChoiceOptionList", "CardSoundPlayer"], wide: true, render: () => <><ContentDemo section="inhalt" />{CHOICE_DEMOS.map((demo) => <ChoiceOptionListDemo key={demo.mode} {...demo} />)}<SoundPlayerDemo /></> },
+  { id: "importbericht", section: "fachmuster", title: "Importbericht", description: "Hinweise zu einem Anki-Paket vor und nach der Übernahme, seine Notiztypen und übersprungene Zeilen im Textimport.", components: ["ImportNotices", "ImportNotetypes", "ImportStatus"], wide: true, render: ImportReportDemo },
   { id: "editor", section: "fachmuster", title: "Texteditor und Inhaltsbausteine", description: "Arbeitsleiste, Rich-Text-Toolbar in voller und schmaler Fassung und Inhaltsbausteine.", components: ["EditorToolbar", "EditorToolbarContext", "RichTextEditor", "NoteBlockControls"], wide: true, render: () => <><EditorToolbarDemo /><ContentDemo section="editor" /><NoteBlocksDemo /></> },
   { id: "bildverdeckung-editor", section: "fachmuster", title: "Bildverdeckungs-Editor", description: "Masken zeichnen, gruppieren und den Verdeckungsmodus wählen.", components: ["OcclusionEditor"], wide: true, render: OcclusionEditorDemo },
   { id: "andere-apps", section: "fachmuster", title: "Karten aus anderen Apps", description: "Schnellfenster für markierten Text und Auswahl für ein geteiltes Bild, nur in der installierten App.", components: ["QuickCardWindow", "SharedImageDialog"], render: QuickCardDemo },
@@ -1177,16 +1276,18 @@ function ShowMoreDemo() {
 const noteDemoField = (id: string, role: NoteField["role"], html: string): NoteField => ({ id, name: id, role, html });
 const noteDemoContent = (fields: NoteField[], interaction: NoteContent["interaction"], speech: NoteContent["speech"] = []): NoteContent => ({ schemaVersion: 1, fields, interaction, speech, tags: [] });
 const noteDemoReveal = (typed = false): NoteContent["interaction"] => ({ kind: "reveal", prompts: [{ key: "forward", name: "Vorwärts", instruction: "", questionFieldIds: ["Frage"], answerFieldIds: ["Antwort"], requires: null, typeInFieldId: typed ? "Antwort" : null }] });
-function noteDemoAudio() {
-  const bytes = new Uint8Array(8044);
+function noteDemoAudio(seconds: number) {
+  const samples = 8000 * seconds;
+  const bytes = new Uint8Array(44 + samples);
   const view = new DataView(bytes.buffer);
   for (const [offset, text] of [[0, "RIFF"], [8, "WAVEfmt "], [36, "data"]] as const) bytes.set(Array.from(text, (letter) => letter.charCodeAt(0)), offset);
-  for (const [offset, value] of [[4, 8036], [16, 16], [24, 8000], [28, 8000], [40, 8000]]) view.setUint32(offset, value, true);
+  for (const [offset, value] of [[4, 36 + samples], [16, 16], [24, 8000], [28, 8000], [40, samples]]) view.setUint32(offset, value, true);
   for (const [offset, value] of [[20, 1], [22, 1], [32, 1], [34, 8]]) view.setUint16(offset, value, true);
-  for (let index = 0; index < 8000; index += 1) bytes[44 + index] = 128 + Math.round(20 * Math.sin(index * 2 * Math.PI * 440 / 8000));
-  return `data:audio/wav;base64,${btoa(String.fromCharCode(...bytes))}`;
+  for (let index = 0; index < samples; index += 1) bytes[44 + index] = 128 + Math.round(20 * Math.sin(index * 2 * Math.PI * 440 / 8000));
+  return `data:audio/wav;base64,${btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""))}`;
 }
-const noteDemoTone = noteDemoAudio();
+const noteDemoTone = noteDemoAudio(1);
+const noteDemoLongTone = noteDemoAudio(12);
 const noteDemoImage = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="320" viewBox="0 0 600 320"><rect width="600" height="320" fill="#edf1f6"/><path d="M190 230C50 140 130 25 220 105C310 25 390 140 250 230Z" fill="#e28b68"/><rect x="390" y="110" width="100" height="80" rx="8" fill="#6f7e9e"/><text x="70" y="285" font-family="sans-serif" font-size="24" fill="#181d25">Herz · schematisches Beispiel</text></svg>')}`;
 const noteDemoMasks: Extract<NoteContent["interaction"], { kind: "image-occlusion" }>["masks"] = [
   { id: "rect", ordinal: 1, shape: { kind: "rect", left: .18, top: .2, width: .24, height: .28, angle: 0 }, alwaysOccluded: false },
@@ -1208,19 +1309,46 @@ const noteDemoLayout: NoteTypeSource = {
   }],
   config: {},
 };
-const noteDemoLayoutSource: NoteLayoutSource = { loadMediaText: async () => null, loadNoteTypeSource: async () => noteDemoLayout, deckName: () => "Pokémon" };
+/** Small everyday font, a light box without a dark counterpart and a pale red: what CoRe evens out by itself. */
+const noteDemoReadableLayout: NoteTypeSource = {
+  id: "catalog-layout-readable", ankiNotetypeId: "catalog-readable", name: "Klinik · Merksatz", translator: { id: "generic", version: 3 }, kind: 0, originalStockKind: 0,
+  css: ".card{font-family:Arial;font-size:14px;color:#333;background:#fff}.merksatz{padding:6px;border-left:4px solid #e0b100;background:#fff8dc}.wichtig{color:#e57373;font-weight:700}",
+  fields: ["Frage", "Antwort", "Bild", "Hinweis"].map((name, ordinal) => ({ name, ordinal })),
+  templates: [{ name: "Karte 1", ordinal: 0, targetDeckId: null, front: '<div class="merksatz">{{Frage}}</div>{{Bild}}{{#Hinweis}}<br>{{hint:Hinweis}}{{/Hinweis}}', back: '{{FrontSide}}<hr id=answer><div class="wichtig">{{Antwort}}</div>' }],
+  config: {},
+};
+const noteDemoVeiledLayout: NoteTypeSource = {
+  id: "catalog-layout-veiled", ankiNotetypeId: "catalog-veiled", name: "Auswahl mit Warnbildern", translator: { id: "multiple-choice-for-anki", version: 3 }, kind: 0, originalStockKind: 0,
+  css: ".card{font-size:20px}img.blur{filter:blur(15px)}", fields: [{ name: "Frage", ordinal: 0 }], templates: [{ name: "Karte 1", ordinal: 0, targetDeckId: null, front: "{{Frage}}", back: "{{Frage}}" }], config: {},
+};
+const noteDemoTypedCloze: NoteTypeSource = {
+  id: "catalog-typed-cloze", ankiNotetypeId: "catalog-typed-cloze", name: "Lückentext mit Eingabe", translator: { id: "generic", version: 3 }, kind: 1, originalStockKind: 1,
+  css: "", fields: [{ name: "Text", ordinal: 0 }],
+  templates: [{ name: "Lückentext", ordinal: 0, targetDeckId: null, front: "{{cloze:Text}}{{type:cloze:Text}}", back: "{{cloze:Text}}{{type:cloze:Text}}" }], config: {},
+};
+const noteDemoLayouts = [noteDemoLayout, noteDemoReadableLayout, noteDemoVeiledLayout, noteDemoTypedCloze];
+const noteDemoLayoutSource: NoteLayoutSource = { loadMediaText: async () => null, loadNoteTypeSource: async (id) => noteDemoLayouts.find((layout) => layout.id === id) ?? null, deckName: () => "Pokémon" };
 const noteDemoCases = [
   { id: "roles", title: "Feldrollen · Frage und Antwort mit Trennlinie, Hinweise, Zusatz und Quellen", value: noteDemoContent([noteDemoField("Frage", "prompt", "Welches Hormon senkt den Blutzucker?"), noteDemoField("Antwort", "answer", "Insulin"), noteDemoField("Hinweis", "hint", "Es wird in den Betazellen gebildet."), noteDemoField("Zusatz", "extra", "Insulin fördert die Aufnahme von Glukose."), noteDemoField("Quelle", "source", '<a href="https://www.amboss.com/de">AMBOSS</a>'), noteDemoField("Intern", "note", "Dieses Feld erscheint nur im Editor.")], noteDemoReveal()) },
   { id: "cloze", title: "Lücken · Mehrfachnummern und Hinweise", value: noteDemoContent([noteDemoField("Text", "prompt", "{{c1,3::Insulin::Hinweis: Hormon}} senkt, {{c2::Glukagon}} hebt den Blutzucker.")], { kind: "cloze" }) },
+  { id: "typed-cloze", title: "Lösung eintippen bei importierter Lücke", layout: noteDemoTypedCloze, value: noteDemoContent([{ id: "f0", name: "Text", role: "prompt", html: "Die Hauptstadt von Portugal ist {{c1::Lissabon}}." }], { kind: "cloze" }) },
   { id: "nested", title: "Lücken · Verschachtelung", value: noteDemoContent([noteDemoField("Text", "prompt", "{{c1::Das Herz hat {{c2::vier}} Hohlräume.}}")], { kind: "cloze" }) },
   { id: "cloze-math", title: "Lücke in Formel", value: noteDemoContent([noteDemoField("Text", "prompt", "\\(E = {{c1::m}}c^2\\)")], { kind: "cloze" }) },
   { id: "occlusion-all", title: "Bildverdeckung · Alle verdecken, eine erraten", value: noteDemoContent([noteDemoField("Frage", "prompt", "Welcher Bereich ist markiert?"), noteDemoField("Zusatz", "extra", "Die aktive Maske zeigt nach dem Aufdecken nur den Umriss.")], { kind: "image-occlusion", image: "herz.svg", mode: "hide-all-guess-one", masks: noteDemoMasks }) },
   { id: "occlusion-one", title: "Bildverdeckung · Eine verdecken", value: noteDemoContent([noteDemoField("Frage", "prompt", "Benenne den verdeckten Bereich.")], { kind: "image-occlusion", image: "herz.svg", mode: "hide-one-guess-one", masks: noteDemoMasks }) },
   { id: "typed", title: "Antwort eintippen", value: noteDemoContent([noteDemoField("Frage", "prompt", "Welches Organ pumpt das Blut?"), noteDemoField("Antwort", "answer", "Herz")], noteDemoReveal(true)) },
   ...(["single", "multiple", "kprim"] as const).map((mode) => ({ id: mode, title: mode === "single" ? "Single Choice" : mode === "multiple" ? "Multiple Choice" : "Kprim", value: noteDemoContent([noteDemoField("Frage", "prompt", "Welche Aussagen zum Herz-Kreislauf-System treffen zu?"), noteDemoField("Antwort", "answer", "Das Herz pumpt Blut. Blut transportiert Sauerstoff.")], { kind: "choice", mode, options: ["Das Herz pumpt Blut.", "Die Lunge produziert Blut.", "Blut transportiert Sauerstoff.", "Alle Gefäße des Körpers – Arterien, Venen und Kapillaren – haben identisch aufgebaute Wände mit gleicher Schichtdicke, gleichem Anteil an glatter Muskulatur und gleicher Elastizität, unabhängig von Druck und Lage im Kreislauf."].map((html, index) => ({ id: `o${index}`, html, correct: index === 0 || (mode !== "single" && index === 2) })) }) })),
-  { id: "math", title: "Formeln · MathJax, Anki-LaTeX und sichtbarer Fehler", value: noteDemoContent([noteDemoField("Frage", "prompt", "Inline: \\(x^2 + y^2 = z^2\\). \\[\\frac{1}{2}\\] [latex]\\sqrt{2}[/latex] [$]\\alpha[/$]"), noteDemoField("Antwort", "answer", "Nicht unterstützte Formel: \\(\\unsupportedcommand\\)")], noteDemoReveal()) },
+  { id: "math", title: "Formeln · MathJax, Anki-LaTeX und sichtbarer Fehler", value: noteDemoContent([noteDemoField("Frage", "prompt", "Inline: \\(x^2 + y^2 = z^2\\). \\[\\frac{1}{2}\\] [latex]\\sqrt{2}[/latex] [$]\\alpha[/$]"), noteDemoField("Antwort", "answer", "Mit MathJax: \\(\\bbox[yellow]{\\frac{1}{4}}\\) Unvollständige Formel: \\(\\frac{1}{2\\)")], noteDemoReveal()) },
   { id: "choice-rich", title: "Auswahl mit Formel und Bild", value: noteDemoContent([noteDemoField("Frage", "prompt", "Wähle den Bruch mit dem schematischen Herz."), noteDemoField("Antwort", "answer", "Die erste Option zeigt den Bruch und das Bild.")], { kind: "choice", mode: "single", options: [{ id: "fraction", html: '\\(\\frac{1}{2}\\)<img src="herz.svg" alt="Schematisches Herz">', correct: true }, { id: "zero", html: "0", correct: false }] }) },
   { id: "rich-media", title: "Rich Text · Tabelle, Farbe, Audio und Video", value: noteDemoContent([noteDemoField("Frage", "prompt", '<p style="color:yellow">Kontrastangepasster gelber Text</p><table style="width:100%;border-collapse:collapse"><tr><td style="border:1px solid gray;padding:4px">Ein langer Begriff zur Prüfung schmaler Ansichten</td><td>Wert</td></tr></table><img src="herz.svg">[sound:ton.wav][sound:film.mp4]'), noteDemoField("Antwort", "answer", "Tabellen bleiben lokal scrollbar; Medien werden über aufgelöste URLs geladen.")], noteDemoReveal()) },
+  { id: "tables", title: "Tabelle mit Zahlenspalte", value: noteDemoContent([noteDemoField("Frage", "prompt", "Welche Messwerte haben sich im zweiten Durchgang geändert?"), noteDemoField("Antwort", "answer", '<table><thead><tr><th>Messgröße</th><th>Vorher</th><th>Nachher</th><th>Einheit</th></tr></thead><tbody><tr><td>Temperatur</td><td>21,5</td><td>23,2</td><td>°C</td></tr><tr><td>Luftdruck</td><td>1013</td><td>1013</td><td>hPa</td></tr><tr><td>Relative Luftfeuchtigkeit</td><td>48</td><td>42</td><td>%</td></tr></tbody></table>')], noteDemoReveal()) },
+  { id: "sounds", title: "Töne · mehrere, lange und fehlende Datei", value: noteDemoContent([noteDemoField("Frage", "prompt", "Ab wann hörst du einen dritten Herzton? [sound:lang.wav]"), noteDemoField("Antwort", "answer", "Kurz nach dem zweiten Ton. [sound:ton.wav] Diese Datei fehlt im Paket: [sound:fehlt.wav]")], noteDemoReveal()) },
+  { id: "choice-veiled", title: "Auswahl mit unscharfen Warnbildern", layout: noteDemoVeiledLayout, value: noteDemoContent([noteDemoField("Frage", "prompt", "Welche Aufnahme zeigt das Herz?")], { kind: "choice", mode: "multiple", options: [{ id: "heart", html: 'Aufnahme 1<br><img class="blur" src="herz.svg" alt="Aufnahme 1">', correct: true }, { id: "none", html: "Keine der Aufnahmen", correct: false }] }) },
+  { id: "original-readable", title: "Originallayout · kleine Schrift, heller Kasten und schwacher Kontrast angeglichen", layout: noteDemoReadableLayout, value: noteDemoContent(
+    [["Frage", "prompt", "Welches Organ pumpt das Blut durch den Körper?"], ["Antwort", "answer", "Das Herz"], ["Bild", "prompt", '<img src="herz.svg" alt="Schematisches Herz">'], ["Hinweis", "hint", "Es liegt im Mediastinum."]]
+      .map(([name, role, html], ordinal): NoteField => ({ id: `f${ordinal}`, name, role: role as NoteField["role"], html })),
+    { kind: "reveal", prompts: [{ key: "anki-0", name: "Karte 1", instruction: "", questionFieldIds: ["f0", "f2"], answerFieldIds: ["f1"], requires: null, typeInFieldId: null }] },
+  ) },
   { id: "original-layout", title: "Originallayout · Template und CSS eines importierten Stapels", layout: noteDemoLayout, value: noteDemoContent(
     [["Name", "answer", "Karpador"], ["Nummer", "prompt", "???"], ["Generation", "prompt", "X"], ["Bild", "prompt", '<img src="herz.svg">'], ["Typ", "answer", '<span class="typ" data-typ="Wasser">Wasser</span>']]
       .map(([name, role, html], ordinal): NoteField => ({ id: `f${ordinal}`, name, role: role as NoteField["role"], html })),
@@ -1231,7 +1359,7 @@ const noteDemoCases = [
 const notePromptLabel = (key: string) => ({ forward: "Vorwärts", reverse: "Rückwärts", choice: "Auswahl" } as Record<string, string>)[key] ?? key.replace(/^cloze:/, "Lücke ").replace(/^io:/, "Maske ");
 const noteDemoGraphs = noteDemoCases.map((item) => {
   const graph = createNote({ id: `note-demo-${item.id}`, content: item.value, deckId: "catalog", createdAt: "2026-10-06T12:00:00.000Z" });
-  return { ...item, graph: "layout" in item && item.layout ? { ...graph, note: { ...graph.note, translator: { id: "generic", version: 3 }, noteTypeSourceId: item.layout.id } } : graph };
+  return { ...item, graph: "layout" in item && item.layout ? { ...graph, note: { ...graph.note, translator: item.layout.translator, noteTypeSourceId: item.layout.id } } : graph };
 });
 
 function NoteDemo({ item, titled = true }: { item: typeof noteDemoGraphs[number]; titled?: boolean }) {
@@ -1247,7 +1375,7 @@ function NoteDemo({ item, titled = true }: { item: typeof noteDemoGraphs[number]
         <CoreSegmentedControl ariaLabel="Darstellung" value={surface} options={[{ value: "review", label: "Review" }, { value: "preview", label: "Vorschau" }]} onValueChange={(value) => { setSurface(value); setRevealed(false); }} />
         {item.graph.cards.length > 1 ? <CoreSelect ariaLabel="Abfrage" value={key} options={item.graph.cards.map((candidate) => ({ value: candidate.promptKey, label: notePromptLabel(candidate.promptKey) }))} onValueChange={(value) => { setKey(value); setRevealed(false); }} /> : null}
       </div>
-      <NoteLayoutContext.Provider value={noteDemoLayoutSource}><NoteCardContent key={`${generation}:${key}`} note={item.graph.note} card={card} revealed={revealed} onReveal={() => setRevealed(true)} surface={surface} mediaUrls={{ "herz.svg": noteDemoImage, "ton.wav": noteDemoTone, "film.mp4": "data:video/mp4;base64,AAAAJGZ0eXBpc29tAAACAGlzb21pc282aXNvMmF2YzFtcDQxAAACy21vb3YAAAB4bXZoZAEAAAAAAAAA5usLYwAAAADm6wtjAAAD6AAAAAAAAAAhAAEAAAEAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAIjdHJhawAAAGh0a2hkAQAAAwAAAADm6wtjAAAAAObrC2MAAAABAAAAAAAAAAAAAAAhAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAACgAAAAWgAAAAABs21kaWEAAAAsbWRoZAEAAAAAAAAA5usLYwAAAADm6wtjAAB1MAAAAAAAAAAhVcQAAAAAAC1oZGxyAAAAAAAAAAB2aWRlAAAAAAAAAAAAAAAAVmlkZW9IYW5kbGVyAAAAAVJtaW5mAAAAFHZtaGQAAAABAAAAAAAAAAAAAAAlZGluZgAAAB1kcmVmAAAAAAAAAAEAAAANdXJsIAAAAAEAAAABEXN0YmwAAAAQc3RzYwAAAAAAAAAAAAAAEHN0dHMAAAAAAAAAAAAAABRzdHN6AAAAAAAAAAAAAAAAAAAAEHN0Y28AAAAAAAAAAAAAAMVzdHNkAAAAAAAAAAEAAAC1YXZjMQAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAACgAFoASAAAAEgAAAAAAAAAAQtBVkMxIENvZGluZwAAAAAAAAAAAAAAAAAAAAAAAAAAABj//wAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAAAAAAAAAAAAAChhdmNDAULADP/hABFnQsAMjGgo15JqDAwMDwiEagEABGjOPIAAAAATY29scm5jbHgABgAGAAYAAAAAKG12ZXgAAAAgdHJleAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAAAAAGhtb29mAAAAEG1maGQAAAAAAAAAAQAAAFB0cmFmAAAAFHRmaGQAAgAgAAAAAQEBAAAAAAAUdGZkdAEAAAAAAAAAAAAAAAAAACB0cnVuAQADBQAAAAEAAABwAgAAAAAAA+cAAAH+AAACBm1kYXQAAAH6ZbgABAQ///4IooABb3k5OTk5OTk5OTrrrrrrrrrrr/4yhxiOANraTfkFrf64Jvrz25kwBEjl99pNlbtyIPr0+dqgeM8AMxs2SY+AbshrpgNlt3gsLfDI0Th9v4xzwGh9YOLTSf/yDWnISdadTOPCqiaOwRf4DADCPKbh8BOLwABAGjVrRvE23+VDaNeF60jxESQx2vegj0UxKTYRTf6Z0epuBUBttNIQvf9YURMZwBXNMmbU3xmWB/+X71LFKtVPqhZPCb1DBGOZdb4YWdggzxfABjZW9LvwS3fOnbUVs3p/PnVzt2EI5+7cxLQ69GlLSDkRjBe2ai0f6zKCW5N82lIV8//FQEYvgCRk02PPL9ACZZuwWFvsbOmlmZme8KF7vCp51p/5RE4p9b/DmR0T9BCyQrz/gbp8EEojkbmj0TG9vPAHjbkPf6uuvpmI/+H4Bj6e6/e+Gkdksv9P+SbYf8JZUlMP9L11z62OSfzv+8O9ikX/bx4pn+YUP/4S7rjX0TWj66U2/y5vW7JF+9/XikP+EsIXJBUoZrv/AfXSGq/bBF/+Ep/dn8J9ZOMLEh7PSJP7f/oF0/+Ery1nD6tq2Ob+t7/wrz+UzC2pd2tNL3//1b//h7L2+yS/35jXf+7/XXXXXXXXXfff/8f4IIHBAgtl999999999+AAAABMbWZyYQAAADR0ZnJhAQAAAAAAAAEAAAA/AAAAAQAAAAAAAAAAAAAAAAAAAu8AAAABAAAAAQAAAAEAAAAQbWZybwAAAAAAAABM" }} /></NoteLayoutContext.Provider>
+      <NoteLayoutContext.Provider value={noteDemoLayoutSource}><NoteCardContent key={`${generation}:${key}`} note={item.graph.note} card={card} revealed={revealed} onReveal={() => setRevealed(true)} surface={surface} mediaUrls={{ "herz.svg": noteDemoImage, "ton.wav": noteDemoTone, "lang.wav": noteDemoLongTone, "film.mp4": "data:video/mp4;base64,AAAAJGZ0eXBpc29tAAACAGlzb21pc282aXNvMmF2YzFtcDQxAAACy21vb3YAAAB4bXZoZAEAAAAAAAAA5usLYwAAAADm6wtjAAAD6AAAAAAAAAAhAAEAAAEAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAIjdHJhawAAAGh0a2hkAQAAAwAAAADm6wtjAAAAAObrC2MAAAABAAAAAAAAAAAAAAAhAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAACgAAAAWgAAAAABs21kaWEAAAAsbWRoZAEAAAAAAAAA5usLYwAAAADm6wtjAAB1MAAAAAAAAAAhVcQAAAAAAC1oZGxyAAAAAAAAAAB2aWRlAAAAAAAAAAAAAAAAVmlkZW9IYW5kbGVyAAAAAVJtaW5mAAAAFHZtaGQAAAABAAAAAAAAAAAAAAAlZGluZgAAAB1kcmVmAAAAAAAAAAEAAAANdXJsIAAAAAEAAAABEXN0YmwAAAAQc3RzYwAAAAAAAAAAAAAAEHN0dHMAAAAAAAAAAAAAABRzdHN6AAAAAAAAAAAAAAAAAAAAEHN0Y28AAAAAAAAAAAAAAMVzdHNkAAAAAAAAAAEAAAC1YXZjMQAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAACgAFoASAAAAEgAAAAAAAAAAQtBVkMxIENvZGluZwAAAAAAAAAAAAAAAAAAAAAAAAAAABj//wAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAAAAAAAAAAAAAChhdmNDAULADP/hABFnQsAMjGgo15JqDAwMDwiEagEABGjOPIAAAAATY29scm5jbHgABgAGAAYAAAAAKG12ZXgAAAAgdHJleAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAAAAAGhtb29mAAAAEG1maGQAAAAAAAAAAQAAAFB0cmFmAAAAFHRmaGQAAgAgAAAAAQEBAAAAAAAUdGZkdAEAAAAAAAAAAAAAAAAAACB0cnVuAQADBQAAAAEAAABwAgAAAAAAA+cAAAH+AAACBm1kYXQAAAH6ZbgABAQ///4IooABb3k5OTk5OTk5OTrrrrrrrrrrr/4yhxiOANraTfkFrf64Jvrz25kwBEjl99pNlbtyIPr0+dqgeM8AMxs2SY+AbshrpgNlt3gsLfDI0Th9v4xzwGh9YOLTSf/yDWnISdadTOPCqiaOwRf4DADCPKbh8BOLwABAGjVrRvE23+VDaNeF60jxESQx2vegj0UxKTYRTf6Z0epuBUBttNIQvf9YURMZwBXNMmbU3xmWB/+X71LFKtVPqhZPCb1DBGOZdb4YWdggzxfABjZW9LvwS3fOnbUVs3p/PnVzt2EI5+7cxLQ69GlLSDkRjBe2ai0f6zKCW5N82lIV8//FQEYvgCRk02PPL9ACZZuwWFvsbOmlmZme8KF7vCp51p/5RE4p9b/DmR0T9BCyQrz/gbp8EEojkbmj0TG9vPAHjbkPf6uuvpmI/+H4Bj6e6/e+Gkdksv9P+SbYf8JZUlMP9L11z62OSfzv+8O9ikX/bx4pn+YUP/4S7rjX0TWj66U2/y5vW7JF+9/XikP+EsIXJBUoZrv/AfXSGq/bBF/+Ep/dn8J9ZOMLEh7PSJP7f/oF0/+Ery1nD6tq2Ob+t7/wrz+UzC2pd2tNL3//1b//h7L2+yS/35jXf+7/XXXXXXXXXfff/8f4IIHBAgtl999999999+AAAABMbWZyYQAAADR0ZnJhAQAAAAAAAAEAAAA/AAAAAQAAAAAAAAAAAAAAAAAAAu8AAAABAAAAAQAAAAEAAAAQbWZybwAAAAAAAABM" }} /></NoteLayoutContext.Provider>
       <div className="flex flex-wrap gap-3"><ActionButton variant="primary" disabled={revealed} onClick={() => setRevealed(true)}>Aufdecken</ActionButton><ActionButton variant="secondary" onClick={() => { setRevealed(false); setGeneration((value) => value + 1); }}>Zurücksetzen</ActionButton></div>
     </div>
   </article>;

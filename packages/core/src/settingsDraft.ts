@@ -31,6 +31,8 @@ export interface DeckSettingsDraft {
   name: string;
   appearance: DeckAppearance;
   learning: DeckLearningSettingsDraft;
+  /** Beside `learning`, which global defaults and profiles share. */
+  autoplaySounds: boolean;
 }
 
 export function createGeneralSettingsDraft(profile: Profile): GeneralSettingsDraft {
@@ -74,6 +76,7 @@ export function createDeckSettingsDraft(deck: Deck): DeckSettingsDraft {
     name: deck.name,
     appearance: normalizeDeckAppearance(deck.deckSettings.appearance),
     learning: createDeckLearningSettingsDraft(deck.deckSettings),
+    autoplaySounds: deck.deckSettings.autoplaySounds === true,
   };
 }
 
@@ -82,6 +85,7 @@ export function normalizeDeckSettingsDraft(draft: DeckSettingsDraft): DeckSettin
     name: draft.name.trim().replace(/\s+/g, " "),
     appearance: normalizeDeckAppearance(draft.appearance),
     learning: createDeckLearningSettingsDraft(draft.learning),
+    autoplaySounds: draft.autoplaySounds,
   };
 }
 
@@ -126,6 +130,7 @@ export function applyDeckSettingsDraftChanges(
       ? changedValue(shownDeckAppearance(baseline.appearance, deckIds.source), draft.appearance, shownDeckAppearance(target.appearance, deckIds.target))
       : target.appearance,
     learning: changedValue(baseline.learning, draft.learning, target.learning),
+    autoplaySounds: changedValue(baseline.autoplaySounds, draft.autoplaySounds, target.autoplaySounds),
   });
 }
 

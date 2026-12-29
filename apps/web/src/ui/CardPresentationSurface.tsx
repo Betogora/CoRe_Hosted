@@ -2,12 +2,19 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { finishFieldTiming } from "../fieldTimings.ts";
 import { LINK_ATTRIBUTE, TARGET_ATTRIBUTE } from "#core/cardScriptProtocol.ts";
-import { resolvePresentationMedia, VEIL_ATTRIBUTE, VEIL_NAMES, ZOOMABLE_IMAGE } from "#core/presentationFrame.ts";
+import { ASKED_ATTRIBUTE } from "#core/cardTypography.ts";
+import { REST_SHOWN_ATTRIBUTE } from "#core/occlusionMarkup.ts";
+import { placeSounds, resolvePresentationMedia, VEIL_ATTRIBUTE, VEIL_NAMES, ZOOMABLE_IMAGE } from "#core/presentationFrame.ts";
 import type { NotePresentationResult } from "#core/notePresentation.ts";
 import { CloseButton } from "./actionUi.tsx";
+import { quietLogos } from "./cardLogos.ts";
+import { CardSoundPlayer, followScrolling, placedSounds, type PlacedSound } from "./CardSoundPlayer.tsx";
 import { ActionDialog } from "./coreUi.tsx";
 import { StatusMessage } from "./feedbackUi.tsx";
+import { fitCardColors, fitCardColorsEarly } from "./frameColors.ts";
+import { fitControlIcons, pressesControl, refocusControl, type PressedControl } from "./frameControls.ts";
 import { limitNesting } from "./frameNesting.ts";
+import { framePictures } from "./pictureFrames.ts";
 import { useModalDialog } from "./useModalDialog.ts";
 
 const PRESENTATION_FONT_SOURCES = [
@@ -25,6 +32,11 @@ export function zoomableImage(target: EventTarget | null) {
 function unveilPicture(image: Element) {
   image.classList.remove("blur");
   for (const name of [VEIL_ATTRIBUTE, ...Object.keys(VEIL_NAMES)]) image.removeAttribute(name);
+}
+
+function veilPicture(image: Element) {
+  image.classList.add("blur");
+  for (const [name, value] of Object.entries({ [VEIL_ATTRIBUTE]: "", ...VEIL_NAMES })) image.setAttribute(name, value);
 }
 
 let cachedPresentationFontCss = "";
@@ -89,6 +101,14 @@ export interface CardPresentationSurfaceProps {
   concealed?: boolean;
   /** Names one showing of a card side: pictures unblurred in it stay so when a click redraws the card. Without it every new card starts blurred. */
   showing?: string;
+  /** The question while its answer stands below in a frame of its own: its words step back, its pictures and place stay. */
+  asked?: boolean;
+  /** The remaining masks of an answered image occlusion are out of the way; those that cover for good stay. */
+  restShown?: boolean;
+  /** The sounds of this showing of the card that had their turn; a side adds its own once people see it. Without it none starts by itself. */
+  offeredSounds?: Set<string>;
+  /** Plays the sounds new to `offeredSounds`, one after the other. */
+  autoplaySounds?: boolean;
   onLoad?: () => void;
   /** A click on, or an entry into, what the card's scripts listen to, by its number in the frame. */
   onAction?: (target: number, value?: string) => void;
@@ -97,7 +117,7 @@ export interface CardPresentationSurfaceProps {
 /** Fields that take an entry report it once it is made; a click only focuses them. */
 const ENTRY_FIELD = "select,textarea,input:not([type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],[type=image])";
 
-interface ActionPad { target: number | null; link: string | null; picture: HTMLImageElement | null; label: string; left: number; top: number; width: number; height: number }
+interface ActionPad { target: number | null; link: string | null; picture: HTMLImageElement | null; label: string; expanded: boolean | undefined; left: number; top: number; width: number; height: number }
 
 /**
  * WebKit runs no listener in a frame without scripts, not even the host's own. There the host lays buttons of its own
@@ -111,12 +131,15 @@ function actionPads(frameDocument: Document): ActionPad[] {
   if (listens) return [];
   const { clientWidth, clientHeight } = frameDocument.documentElement;
   return Array.from(frameDocument.querySelectorAll(`[${TARGET_ATTRIBUTE}]:not(${ENTRY_FIELD}),[${LINK_ATTRIBUTE}],[${VEIL_ATTRIBUTE}]`), (element) => {
+    // The button above it takes the keys; this one would be a stop where they do nothing.
+    element.setAttribute("tabindex", "-1");
     const box = element.getBoundingClientRect();
     const [left, top] = [Math.max(0, box.left), Math.max(0, box.top)];
     const label = (element as Partial<HTMLElement>).innerText ?? element.textContent;
     const link = element.getAttribute(LINK_ATTRIBUTE);
     const target = element.getAttribute(TARGET_ATTRIBUTE);
-    return { target: link === null && target !== null ? Number(target) : null, link, picture: element.hasAttribute(VEIL_ATTRIBUTE) ? element as HTMLImageElement : null, label: (label || element.getAttribute("value") || element.getAttribute("aria-label") || "").trim(), left, top, width: Math.min(clientWidth, box.right) - left, height: Math.min(clientHeight, box.bottom) - top };
+    const expanded = element.getAttribute("aria-expanded");
+    return { target: link === null && target !== null ? Number(target) : null, link, picture: element.hasAttribute(VEIL_ATTRIBUTE) ? element as HTMLImageElement : null, label: (label || element.getAttribute("value") || element.getAttribute("aria-label") || "").trim(), expanded: expanded === null ? undefined : expanded === "true", left, top, width: Math.min(clientWidth, box.right) - left, height: Math.min(clientHeight, box.bottom) - top };
   }).filter((pad) => pad.width > 0 && pad.height > 0);
 }
 
@@ -130,6 +153,10 @@ export function CardPresentationSurface({
   scrollTargetId,
   concealed = false,
   showing,
+  asked = false,
+  restShown = false,
+  offeredSounds,
+  autoplaySounds = false,
   onLoad,
   onAction,
 }: CardPresentationSurfaceProps) {
@@ -143,8 +170,11 @@ export function CardPresentationSurface({
   onActionRef.current = onAction;
   /** Not from a page that the next one is already replacing. */
   const act = (target: number, value?: string) => { if (loadedRef.current) onActionRef.current?.(target, value); };
+  const pressedRef = React.useRef<PressedControl | null>(null);
   const [pads, setPads] = React.useState<ActionPad[]>([]);
-  const unveiledRef = React.useRef({ showing: "", pictures: new Set<string>() });
+  /** Of the page they were measured in, so none outlives it. */
+  const [sounds, setSounds] = React.useState<{ srcdoc: string; placed: PlacedSound[] }>({ srcdoc: "", placed: [] });
+  const unveiledRef = React.useRef({ showing: "", pictures: new Set<string>(), images: new Set<Element>() });
   const measureRef = React.useRef<(() => void) | null>(null);
   const [zoomedImage, setZoomedImage] = React.useState<ZoomedImage | null>(null);
   const [askedLink, setAskedLink] = React.useState<string | null>(null);
@@ -157,12 +187,17 @@ export function CardPresentationSurface({
   // Fixed per document: a later render, or a click that leaves the page as it was, must not put a font loaded meanwhile into `srcdoc`, which would reload the frame.
   const fontFaceCss = React.useMemo(() => cachedPresentationFontCss, [presentation?.srcdoc]);
   const srcdoc = React.useMemo(
-    () => presentation ? resolvePresentationMedia(limitNesting(presentation.srcdoc).replace("<style>", `<style>${fontFaceCss}`), mediaUrls) : "",
-    [fontFaceCss, mediaUrls, presentation],
+    () => {
+      if (!presentation) return "";
+      const page = limitNesting(presentation.srcdoc).replace("<style>", `<style>${fontFaceCss}`);
+      return resolvePresentationMedia(surface === "review" ? placeSounds(page) : page, mediaUrls);
+    },
+    [fontFaceCss, mediaUrls, presentation, surface],
   );
 
   const unveil = (image: Element) => {
     unveiledRef.current.pictures.add(image.getAttribute("src") ?? "");
+    unveiledRef.current.images.add(image);
     unveilPicture(image);
     measureRef.current?.();
   };
@@ -170,9 +205,41 @@ export function CardPresentationSurface({
   // A new document keeps the frame's height until it is measured on load; collapsing here showed as a blank jump.
   React.useLayoutEffect(() => {
     loadedRef.current = false;
-    if (unveiledRef.current.showing !== (showing ?? srcdoc)) unveiledRef.current = { showing: showing ?? srcdoc, pictures: new Set() };
+    unveiledRef.current.images.clear();
     if (surface === "review") frameFitCleanupRef.current?.();
-  }, [showing, srcdoc, surface]);
+  }, [srcdoc, surface]);
+
+  // The same card shown once more keeps its document, but not the pictures someone asked for the last time.
+  React.useLayoutEffect(() => {
+    const { showing: before, images } = unveiledRef.current;
+    if (before === (showing ?? srcdoc)) return;
+    unveiledRef.current = { showing: showing ?? srcdoc, pictures: new Set(), images: new Set() };
+    if (!images.size) return;
+    images.forEach(veilPicture);
+    measureRef.current?.();
+  }, [showing, srcdoc]);
+
+  // Set from outside, so the frame neither reloads nor moves.
+  const stepBack = () => frameRef.current?.contentDocument?.documentElement?.toggleAttribute(ASKED_ATTRIBUTE, asked);
+  React.useLayoutEffect(() => { stepBack(); }, [asked]);
+  const showRest = () => frameRef.current?.contentDocument?.documentElement?.toggleAttribute(REST_SHOWN_ATTRIBUTE, restShown);
+  React.useLayoutEffect(() => { showRest(); }, [restShown]);
+
+  /** Numbers of the sounds that play by themselves, the first one now. */
+  const [soundQueue, setSoundQueue] = React.useState<number[]>([]);
+  React.useEffect(() => {
+    if (concealed || !offeredSounds || sounds.srcdoc !== srcdoc) return;
+    const fresh = sounds.placed.filter(({ hidden, sources }) => !hidden && sources.length && !offeredSounds.has(sources[0].src) && offeredSounds.add(sources[0].src));
+    if (autoplaySounds && fresh.length) setSoundQueue((queue) => [...queue, ...fresh.map(({ index }) => index)]);
+  }, [autoplaySounds, concealed, offeredSounds, sounds, srcdoc]);
+  React.useEffect(() => () => setSoundQueue([]), [autoplaySounds, offeredSounds, srcdoc]);
+
+  const cancelColorsRef = React.useRef<(() => void) | null>(null);
+  React.useLayoutEffect(() => {
+    if (!frameRef.current || presentation?.layout !== "original") return;
+    cancelColorsRef.current = fitCardColorsEarly(frameRef.current, Boolean(presentation.darkens));
+    return () => cancelColorsRef.current?.();
+  }, [srcdoc]);
 
   // A frame loaded ahead is on screen with the commit that shows it; `#answer` is scrolled to after the host's focus.
   React.useLayoutEffect(() => {
@@ -187,24 +254,34 @@ export function CardPresentationSurface({
     return <StatusMessage tone="info" announce="polite" className={className}>{loadingLabel}</StatusMessage>;
   }
 
+  // Under reduced motion every element has a tiny transition, which hid the collapsed height from the measurement.
   const frameClassName = surface === "review"
-    ? `w-full border-0 bg-transparent${presentation.layout === "original" ? " rounded-panel" : ""}`
+    ? `w-full border-0 bg-transparent transition-none${presentation.layout === "original" ? " rounded-panel" : ""}`
     : "min-h-72 w-full rounded-control border border-core-border bg-core-surface";
   const resizeReviewFrame = () => {
-    if (surface !== "review") return;
     const frame = frameRef.current;
     const frameDocument = frame?.contentDocument;
     if (!frame || !frameDocument) return;
+    if (surface !== "review") return framePictures(frameDocument);
+    let stopFollowing = () => {};
+    const measureSounds = () => {
+      const { placed, scrollers } = placedSounds(frameDocument);
+      setSounds((current) => current.placed.length || placed.length ? { srcdoc, placed } : current);
+      stopFollowing();
+      stopFollowing = followScrolling(scrollers, measureSounds);
+    };
     const updateHeight = () => {
       fitReviewFrameToContent(frame, frameDocument, window.innerHeight, !concealedRef.current);
+      framePictures(frameDocument);
       const next = onActionRef.current || frameDocument.querySelector(`[${LINK_ATTRIBUTE}],[${VEIL_ATTRIBUTE}]`) ? actionPads(frameDocument) : [];
       setPads((current) => current.length || next.length ? next : current);
+      measureSounds();
     };
     frameFitCleanupRef.current?.();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateHeight);
     observer?.observe(frameDocument.body);
     window.addEventListener("resize", updateHeight);
-    frameFitCleanupRef.current = () => { observer?.disconnect(); window.removeEventListener("resize", updateHeight); };
+    frameFitCleanupRef.current = () => { observer?.disconnect(); window.removeEventListener("resize", updateHeight); stopFollowing(); };
     measureRef.current = updateHeight;
     updateHeight();
     // A revealed answer or the next card is on screen once its frame has loaded and is fitted.
@@ -224,9 +301,17 @@ export function CardPresentationSurface({
           style={surface === "review" ? { height: initialReviewHeight } : undefined}
           onLoad={() => {
             loadedRef.current = true;
+            stepBack();
+            showRest();
+            if (frameRef.current?.contentDocument) quietLogos(frameRef.current.contentDocument);
             const frameDocument = frameRef.current?.contentDocument;
-            frameDocument?.querySelectorAll(`[${VEIL_ATTRIBUTE}]`).forEach((image) => { if (unveiledRef.current.pictures.has(image.getAttribute("src") ?? "")) unveilPicture(image); });
+            frameDocument?.querySelectorAll(`[${VEIL_ATTRIBUTE}]`).forEach((image) => { if (!unveiledRef.current.pictures.has(image.getAttribute("src") ?? "")) return; unveiledRef.current.images.add(image); unveilPicture(image); });
+            cancelColorsRef.current?.();
+            if (frameRef.current && presentation.layout === "original") fitCardColors(frameRef.current, Boolean(presentation.darkens));
+            if (frameDocument && presentation.scripted) fitControlIcons(frameDocument);
             resizeReviewFrame();
+            if (frameDocument && pressedRef.current && pressedRef.current.showing === showing) refocusControl(frameDocument, pressedRef.current.target);
+            pressedRef.current = null;
             // A font that arrives after the document joins its style instead.
             void loadPresentationFontCss().then((css) => {
               const style = frameDocument?.querySelector("style");
@@ -241,6 +326,7 @@ export function CardPresentationSurface({
               }
               const link = event.key === "Enter" ? (event.target as Element).getAttribute(LINK_ATTRIBUTE) : null;
               if (link) askLink(link);
+              if (pressesControl(event)) { event.preventDefault(); return (event.target as HTMLElement).click(); }
               if (event.target !== frameDocument.body) return;
               const { key, code, repeat, ctrlKey, metaKey, altKey, shiftKey, isComposing } = event;
               const forwarded = new KeyboardEvent("keydown", { key, code, repeat, ctrlKey, metaKey, altKey, shiftKey, isComposing, bubbles: true, cancelable: true });
@@ -262,7 +348,10 @@ export function CardPresentationSurface({
               if (pressed && onActionRef.current && !(event.target as Element).closest("a[href]")) {
                 if (pressed.matches(ENTRY_FIELD)) return;
                 event.preventDefault();
-                act(Number(pressed.getAttribute(TARGET_ATTRIBUTE)));
+                const target = Number(pressed.getAttribute(TARGET_ATTRIBUTE));
+                // A click without a pointer comes from a key.
+                pressedRef.current = event.detail === 0 ? { showing, target } : null;
+                act(target);
                 return;
               }
               const image = zoomableImage(event.target);
@@ -274,7 +363,10 @@ export function CardPresentationSurface({
             onLoad?.();
           }}
         />
-        {pads.map(({ target, link, picture, label, ...style }, index) => <button key={index} type="button" aria-label={label || "Bedienfeld der Karte"} className="absolute cursor-pointer opacity-0 focus-visible:opacity-100" style={style} onClick={() => { if (picture) unveil(picture); else if (link !== null) askLink(link); else if (target !== null) act(target); }} />)}
+        {pads.map(({ target, link, picture, label, expanded, ...style }, index) => <button key={index} type="button" aria-label={label || "Bedienfeld der Karte"} aria-expanded={expanded} className="absolute cursor-pointer opacity-0 focus-visible:opacity-100" style={style} onClick={() => { if (picture) unveil(picture); else if (link !== null) askLink(link); else if (target !== null) act(target); }} />)}
+        {/* What a scrolled table cuts off must not widen the page. */}
+        {concealed || sounds.srcdoc !== srcdoc || !sounds.placed.length ? null : <div className="pointer-events-none absolute inset-0 overflow-clip">{sounds.placed.map((sound, index) => <CardSoundPlayer key={`${showing}:${sound.index}`} sound={sound} label={sounds.placed.length > 1 ? `Ton ${index + 1}` : "Ton"} mediaUrls={mediaUrls}
+          autoplays={soundQueue[0] === sound.index} onAutoplayEnd={(next) => setSoundQueue((queue) => queue[0] !== sound.index ? queue : next ? queue.slice(1) : [])} />)}</div>}
       </div>
       {askedLink ? <ActionDialog open title="Link öffnen?" confirmLabel="Öffnen" cancelLabel="Abbrechen" onCancel={() => setAskedLink(null)}
         description={<><p>Die Adresse enthält Text dieser Karte:</p><p className="mt-2 max-h-60 overflow-y-auto text-core-text [overflow-wrap:anywhere]">{askedLink}</p></>}

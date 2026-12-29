@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm run gate:push",
+  "buildCommand": "if [ \"$VERCEL_ENV\" = production ]; then npm run gate:push; else npm run build; fi",
   "outputDirectory": "dist",
   "functions": {
     "api/ai/*.ts": { "supportsCancellation": true }

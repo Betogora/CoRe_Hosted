@@ -68,8 +68,8 @@ Eine Variante fragt denselben Inhalt mit anderer Formulierung ab.
 - Varianten gibt es für Frage–Antwort-, Lückentext- und Auswahlkarten; Bildverdeckungen und Karten ohne Fragetext erhalten keine.
 - Die KI erhält den Text der Karte in begrenzter Länge und die Fragen vorhandener Varianten, damit die neue sich unterscheidet. Sie soll die Frage möglichst anders beginnen; das ist eine Anweisung, keine Prüfung.
 - Bei diesen Kartenformen prüft CoRe, dass gleich bleibt, was abgefragt wird; eine Variante, die das verletzt, wird abgewiesen, auch nach eigener Bearbeitung:
-- **Lückentext:** dieselbe Lückengruppe mit derselben Lösung; andere Lücken stehen als Text, die Lösung nie im übrigen Text.
-- **Eingetippte Antwort:** Die Antwort bleibt zeichengleich, und auch die Variante wird eingetippt.
+- **Lückentext:** dieselbe Lückengruppe mit derselben Lösung. Andere Lücken stehen als Text, die Lösung nie im übrigen Text. Die Variante hat keine Anki-Vorlage und wird auch dann ohne Eingabefeld gezeigt, wenn die importierte Karte zum Eintippen auffordert.
+- **Frage–Antwort mit Eingabe:** Die Antwort bleibt zeichengleich, und auch die Variante wird eingetippt.
 - **Auswahl:** dieselben Optionen, jede gleich richtig oder falsch, ohne gewonnene oder verlorene Verneinung; die Variante hat eine eigene feste Reihenfolge, bearbeitbar ist nur die Frage. Karten mit zu langem Text, weniger als zwei oder mehr als zehn Optionen erhalten keine Varianten.
 - Ergibt eine Karte keinen erkennbaren Sinn oder braucht sie privaten Kontext, meldet die KI sie als nicht umformulierbar, statt eine Deutung zu erfinden. Das oder drei abgewiesene Ergebnisse in Folge sperren die Karte für Stapelläufe und Vorausschau, bis ihr Inhalt sich ändert oder ein eigener Versuch gelingt.
 - Eine Karte erhält Varianten bis zur Höchstzahl aktiver Varianten ihres Stapels. Gespeichert wird nur, wenn sie während der Anfrage unverändert blieb und die Formulierung neu ist.

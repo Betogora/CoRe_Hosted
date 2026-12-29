@@ -114,6 +114,8 @@ Die installierte App zeigt den Lernstand auch, während sie im Hintergrund ist. 
 - Vor dem Aufdecken zeigt die Sitzung nur den Lerninhalt, ohne Hinweis auf Herkunft, Variante, Reife oder Planung.
 - Sie nennt Stapel und Tagesfortschritt, aber keine Kartenposition.
 - Die Karte wechselt erst mit ihrer Bewertung; die nächsten samt Medien werden währenddessen vorbereitet.
+- Die automatische Wiedergabe der CoRe-Tonspieler ist pro Stapel einschaltbar und standardmäßig aus. Es gilt die Einstellung des gestarteten Stapels. CoRe spielt auf der sichtbaren Lernkarte die Töne der Vorderseite und beim Aufdecken nur neu hinzugekommene Töne. Beim Kartenwechsel endet die Wiedergabe. Wer die Wiedergabe anhält, stoppt auch die weiteren Töne dieser Seite.
+- Der Schalter hat keinen Einfluss auf Videos, Sprachausgabe oder Ton, den eine Originalvorlage ohne Bedienelemente selbst startet. In Vorschau und Editor starten CoRe-Tonspieler nur von Hand.
 - Kein eigener Sitzungsstand: Nach Reload, Verlassen und Sync folgt der Fortschritt aus gespeicherten Bewertungen und Lernständen.
 - Das Ende nennt die Zahl beantworteter Karten und führt zum Ausgangspunkt zurück. Ein Reload erhält Sitzung und Rückweg; fremde Rücksprungziele werden nicht angenommen.
 - In der installierten App bleibt der Bildschirm während der Sitzung an, bis sie fünf Minuten lang niemand berührt.
@@ -122,7 +124,7 @@ Die installierte App zeigt den Lernstand auch, während sie im Hintergrund ist. 
 - Aussetzen pausiert die Karte samt Varianten, ohne ihren Lernstand zu ändern; sie fehlt dann in Runde, Tageszahlen und Fortschritt. Nach dem Reaktivieren ist ein vergangener Termin sofort wieder relevant.
 - Löst eine Bewertung die Lernbremse aus, weist die Sitzung einmal darauf hin.
 - Bewertungen und Aussetzen der laufenden Sitzung lassen sich rückwärts zurücknehmen, mit dem Lernstand von davor; eine Bewertung verschwindet auf allen Geräten aus Verlauf, Statistik und Tageszahlen. Flagge, Markierung oder Aussetzung sperren das für frühere Bewertungen derselben Karte; Kartenreihenfolge, neuer Lerntag oder Verlassen beenden es.
-- Inhalte mit Vorlese-Angabe aus Anki lassen sich über die Sprachausgabe des Geräts vorlesen.
+- Inhalte mit Vorlese-Angabe aus Anki lassen sich über die Sprachausgabe des Geräts vorlesen: Text, Sprache, Tempo und bevorzugte Stimme wie in der Vorlage, eine Lücke als „Lücke“. Auf der Antwortseite stehen auch die Texte der Frage bereit.
 - In der Sitzung lassen sich die [Zusammenfassungen](lernmaterialien.md#zusammenfassungen) des Stapels lesen und von Hand schreiben, ohne dabei Karten zu bewerten; ein ungespeicherter Entwurf fragt beim Verlassen nach.
 
 ### Lerntimer

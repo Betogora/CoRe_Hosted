@@ -7,7 +7,7 @@
 | Was funktioniert? | [Produktstand und Grenzen](status.md) |
 | Was steht an? | [Jetzt](todo.md#jetzt), [vor Release](todo.md#vor-release), [Entscheidung erforderlich](todo.md#entscheidung-erforderlich), [später](todo.md#später) |
 | Wie prüfe ich Verhalten? | [Kernjourneys](journeys.html), [Specs als Leseseite](specs.html), [Themenindex mit Quelldateien](specs.md) |
-| Was sehe ich in der App? | [Screens und UI-Bausteine](ui-elements.html), [Kartenbausteine](card-types.html) |
+| Was sehe ich in der App? | [Screens und UI-Bausteine](ui-elements.html), [Kartenbausteine](card-types.html), [Anki und CoRe im Kartenatlas](kartenatlas.html) |
 | Wie ist die Qualität? | [KI-Eval](ai-eval.html), [Performance](test-portfolio.md#performance-gates), [Abnahme](specs/qualitaet.md#beta-abnahme) |
 | Wo liegt die Verantwortung? | [Technische Leseseite](reference.html), [Systembild](architecture.md#systembild), [Modulkarte](modules.md), [Entscheidungen](decisions.md) |
 

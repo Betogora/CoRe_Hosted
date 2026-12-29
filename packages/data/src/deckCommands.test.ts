@@ -5,7 +5,7 @@ import { createBasicNote, createCoreDeck } from "#core/coreModel.ts";
 import type { Card, Deck, Note } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { createDeckCommands } from "./deckCommands.ts";
-import { getGlobalSchedulerPreferences, markLearningSettingsCustom } from "#core/deckSettings.ts";
+import { BUILT_IN_LEARNING_PROFILE_TEMPLATES, getGlobalSchedulerPreferences, markLearningSettingsCustom } from "#core/deckSettings.ts";
 import { localHydration, openTestRepository } from "../../../tests/support/localReplica.ts";
 import { createDeckSettingsDraft, createGlobalCardSettingsDraft, type DeckSettingsDraft } from "#core/settingsDraft.ts";
 import { createWorkspaceStore } from "./workspaceStore.ts";
@@ -79,6 +79,30 @@ test("Stapeleinstellungen gelten je nach Geltungsbereich für den Stapel allein 
   assert.equal(deck("deck-child")?.deckSettings.newCardsPerDay, 9, "der Unterstapel bleibt");
   assert.equal(studyDecks()?.[0]?.deckSettings.newCardsPerDay, 7, "die laufende Sitzung übernimmt die Einstellung");
   assert.equal(studyDecks()?.[0]?.cards.length, 1, "und behält ihre Karten");
+});
+
+test("automatische Töne eines Stapels überstehen Lernprofil und globale Werte und erreichen Unterstapel nur auf Wunsch", async () => {
+  const { store, commands, deck, studyDecks } = await setup();
+  const off = createDeckSettingsDraft(deck("deck-parent")!);
+  assert.equal(off.autoplaySounds, false);
+  commands.saveDeckSettings("deck-parent", { ...off, autoplaySounds: true }, "deck", off);
+  assert.equal(deck("deck-parent")?.deckSettings.autoplaySounds, true);
+  assert.equal(deck("deck-parent")?.deckSettings.learningProfileSource?.id, "builtin:standard", "das Lernprofil bleibt angewendet");
+  assert.equal(deck("deck-child")?.deckSettings.autoplaySounds, false);
+  assert.equal(studyDecks()?.[0]?.deckSettings.autoplaySounds, true, "die laufende Sitzung übernimmt die Einstellung");
+
+  commands.saveDeckLearningSettings("deck-parent", BUILT_IN_LEARNING_PROFILE_TEMPLATES[1].settings);
+  const preferences = getGlobalSchedulerPreferences(store.get().state!.profile);
+  commands.saveGlobalCardSettings(createGlobalCardSettingsDraft(preferences, []), "all-decks");
+  assert.equal(deck("deck-parent")?.deckSettings.autoplaySounds, true);
+
+  const other = createDeckSettingsDraft(deck("deck-parent")!);
+  commands.saveDeckSettings("deck-parent", withNewCardsPerDay(other, 9), "deck-tree", other);
+  assert.equal(deck("deck-child")?.deckSettings.autoplaySounds, false, "ein unveränderter Wert geht nicht an Unterstapel");
+  commands.saveDeckSettings("deck-parent", { ...other, autoplaySounds: false }, "deck-tree", other);
+  const again = createDeckSettingsDraft(deck("deck-parent")!);
+  commands.saveDeckSettings("deck-parent", { ...again, autoplaySounds: true }, "deck-tree", again);
+  assert.equal(deck("deck-child")?.deckSettings.autoplaySounds, true);
 });
 
 test("globale Lerneinstellungen gelten für neue Stapel oder zusätzlich für alle bestehenden", async () => {

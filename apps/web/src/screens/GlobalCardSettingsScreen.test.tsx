@@ -38,6 +38,7 @@ test("learning settings render exactly the requested dialog area without a page 
     assert.equal(html.match(/<h2 /g)?.length, 1);
     assert.match(html, new RegExp(`<h2[^>]*tabindex="-1"[^>]*>${heading}</h2>`));
     assert.doesNotMatch(html, />Lerneinstellungen</);
+    assert.doesNotMatch(html, /Töne automatisch abspielen/, "a setting of each deck, not of the account");
   }
   assert.doesNotMatch(renderSettings("tagesrunde"), /Einstellungen eines Stapels|card-settings-open-deck/);
 });

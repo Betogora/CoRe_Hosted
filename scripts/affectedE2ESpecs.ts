@@ -3,15 +3,13 @@ import { CATALOG_SPECS } from "../tests/e2e/support/catalogSpecs.ts";
 export type AffectedE2ESpecs = { full: true } | { full: false; supabase: string[]; rls: boolean };
 
 // Fixed lists instead of Playwright's `--shard`, which balances by test count rather than by measured seconds.
-// Balanced on the `affected-e2e-timings-*` artifacts; the first shard also runs RLS, schema, type and beta checks (about 20 s).
+// Balanced on the `affected-e2e-timings-*` artifacts; the first shard also runs RLS, schema, type and beta checks (about 50 s).
 export const SUPABASE_SHARDS = [
-  ["first-learning", "auth-gate", "auth-resilience", "replica-crash"],
-  ["navigation-context", "feedback"],
-  ["card-lifecycle"],
-  ["batch-resilience", "exam-planning", "apkg-quality-report"],
-  ["core-stabilization", "app-navigation", "auth-lifecycle"],
-  ["product-surfaces", "learning-content", "ai-plan", "zz-media-import"],
-  ["card-content", "world-capitals-hierarchy"],
+  ["auth-gate", "auth-lifecycle", "auth-resilience", "replica-crash", "ai-plan", "zz-media-import", "learning-content"],
+  ["navigation-context", "world-capitals-hierarchy", "feedback"],
+  ["card-lifecycle", "batch-resilience"],
+  ["core-stabilization", "product-surfaces", "app-navigation"],
+  ["card-content", "first-learning", "exam-planning", "apkg-quality-report"],
 ];
 
 const FULL_RUN = [

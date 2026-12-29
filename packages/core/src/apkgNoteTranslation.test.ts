@@ -64,6 +64,21 @@ test("Medien werden normalisiert, je SHA-1 einmal übernommen und nur aus src, p
   assert.deepEqual(graph.report.missingMedia, ["fehlt.mp3"]);
 });
 
+test("Ein [latex]-Block, den nur LaTeX setzen kann, wird zum fertigen Bild des Pakets", async () => {
+  const table = String.raw`\begin{tabular}{ll}a &amp; b\\c & d\end{tabular}`;
+  const picture = "latex-e42335b5f3308ff25cd8c15e3d7b88eb55a31d72.png";
+  const translate = async (field: string, name = picture) => {
+    const graph = await translateAnkiPackage(ankiPackage({ models: { 1: basic }, notes: [note("100", "1", [field, "x"])], cards: [card("200", "100")], media: { format: "media-entries", files: [media(name, "aaa")] } }), { importedAt: IMPORTED_AT });
+    return { html: graph.notes[0].content.fields[0].html, media: graph.mediaFiles.map((file) => file.name) };
+  };
+  const drawn = await translate(`Tabelle [latex]${table}[/latex]`);
+  assert.match(drawn.html, new RegExp(`^Tabelle <img class="latex" src="${picture}" alt="[^"]*tabular`));
+  assert.deepEqual(drawn.media, [picture]);
+  assert.match((await translate(`[latex]${table}[/latex]`, "anderes.png")).html, /^\[latex\]/, "ohne Bild im Paket bleibt der Quelltext");
+  const formula = await translate("[latex]$x^2$[/latex]", "latex-5ad3a4d0c3f0eb8c5dd8b8ea2d6f5a4d8c1a0d0e.png");
+  assert.deepEqual([formula.html, formula.media], ["[latex]$x^2$[/latex]", []], "Formeln setzt CoRe selbst");
+});
+
 test("Ungültige Übersetzungen fallen auf eine Feldliste zurück, ohne die Anki-Karte zu verlieren", async () => {
   const choice = model("2", ["Question", "QType (0=kprim,1=mc,2=sc)", "Q_1", "Q_2", "Q_3", "Answers"], [[
     '{{Question}}<table id="qtable"></table><div id="Q_solutions">{{Answers}}</div>', "{{Question}}",
@@ -217,6 +232,23 @@ test("Geänderte Basic-Vorlagen und Zusatzfelder werden generisch übersetzt; nu
   const instruction = graph.notes[1].content.interaction;
   assert.equal(instruction.kind === "reveal" && instruction.prompts[0].instruction, "Frage: …");
   assert.equal(graph.notes[0].importedContentRevision, graph.notes[0].contentRevision);
+});
+
+test("Nur beim Bearbeiten sichtbar sind Felder, die keine Vorlage nennt, auch nicht als Schalter oder im Script", async () => {
+  const editorOnly = async (fields: string[], front: string, back: string, options = {}) => {
+    const graph = await translateAnkiPackage(ankiPackage({
+      models: { 1: model("1", fields, [[front, back]], options) }, notes: [note("100", "1", fields.map((_, index) => index ? "Wert" : "{{c1::A}} Frage"))], cards: [card("200", "100")],
+    }), { importedAt: IMPORTED_AT });
+    const [report] = graph.report.notetypes;
+    return [report.unmappedFields, report.editorOnlyFields];
+  };
+  const back = "{{FrontSide}}<hr id=answer>{{Back}}";
+  assert.deepEqual(await editorOnly(["Front", "Back", "Notiz"], "{{Front}}", back), [["Notiz"], ["Notiz"]]);
+  assert.deepEqual(await editorOnly(["Front", "Back", "Umkehren"], "{{#Umkehren}}{{Front}}{{/Umkehren}}", back), [["Umkehren"], []], "Bedingung");
+  assert.deepEqual(await editorOnly(["Front", "Back", "Ohne"], "{{^ Ohne }}{{Front}}{{/ Ohne }}{{Front}}", back), [["Ohne"], []], "verneinte Bedingung mit Leerzeichen");
+  assert.deepEqual(await editorOnly(["Front", "Back", "Farbe"], '<p class="{{Farbe}}">{{Front}}</p>', back), [["Farbe"], []], "Attribut");
+  assert.deepEqual(await editorOnly(["Text", "Extra", "One by one", "Datum"], "{{cloze:Text}}", "{{cloze:Text}}<br>{{Extra}}<script>var einzeln = '{{One by one}}'</script>", { kind: 1, stock: 5 }).then(([, only]) => only), ["Datum"], "Script");
+  assert.deepEqual(await editorOnly(["Front", "Back", "Note ID"], "{{Front}}", `${back}<p>{{Note ID}}</p>`), [["Note ID"], []], "steht auf der Karte");
 });
 
 test("Ankizin-artige Vorlagen: Kopfzeilen-Metadaten, Rückseiten-Buttons, Link-Ziele und Anweisung aus der Fragezeile", async () => {
@@ -474,6 +506,11 @@ test("Fehlende Karten werden aus dem Inhalt abgeleitet, überzählige Anki-Karte
 
   assert.deepEqual(graph.cards.map((item) => [item.promptKey, item.ankiCardId]), [["cloze:1", "200"], ["cloze:2", null]]);
   assert.deepEqual([graph.report.addedCards, graph.report.droppedCards], [1, 1]);
+  assert.deepEqual([graph.report.notetypes[0].addedCards, graph.report.notetypes[0].droppedCards], [1, 1]);
+  assert.deepEqual(graph.report.warnings, [
+    { message: "1 Karte ohne Frage wurde nicht übernommen.", notetypes: [graph.report.notetypes[0].name] },
+    { message: "1 fehlende Karte wurde ergänzt.", notetypes: [graph.report.notetypes[0].name] },
+  ]);
   assert.equal(graph.report.notetypes[0].translator.id, "anki-cloze");
 });
 

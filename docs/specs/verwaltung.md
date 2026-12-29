@@ -116,9 +116,9 @@ Jede Einstellung gilt für genau einen Bereich. Stapelwerte nennen sichtbar ihr 
 
 ### Hilfe
 
-- Die Hilfe erklärt, wie man mit CoRe lernt und ehrlich bewertet; jede Seite hat eine teilbare Adresse.
-- Zwei geführte Geschichten erklären, warum CoRe Abrufreize wechselt (Active Recall wird Smarter Recall) und wie der Scheduler plant (Spaced Repetition wird Content Repetition).
-- Sie erklärt Abrufwahrscheinlichkeit, Haltbarkeit und Schwierigkeit qualitativ, ohne scheinbar exakte Werte, und verspricht keine feste Wiederholungsnummer für Varianten.
+- Die Hilfe hat drei Teile: eine Beispielkarte zum Abrufen, Bewerten und Wiederholen, die beiden Methoden und Antworten zum Nachschlagen. Tabs führen zu den Teilen und bleiben beim Scrollen oben.
+- Zwei Unterseiten erklären, warum CoRe die Frage wechselt (Content Variation) und warum die Abstände wachsen (Spaced Repetition). Jede Unterseite, die Abschnitte zu Varianten und Planung und die Antworten zu Prüfungssitzung und Kartenverwaltung haben eine teilbare Adresse.
+- Alle Werte der Beispiele berechnet der Scheduler mit den Standardeinstellungen; sie gelten erkennbar nur für das Beispiel.
 - Die Hilfe verändert weder Karten noch Lernstand; ihre Aussagen stimmen mit Kapitel [Lernen](lernen.md#5-lernen) überein.
 
 ### Simulator

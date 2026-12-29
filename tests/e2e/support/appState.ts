@@ -140,6 +140,8 @@ async function openSynchronizedApp(page: Page, path: string, waitForCloud = true
 export function shareFreshLocalState() {
   let page!: Page;
   let reset = false;
+  // Keeps the block on one worker, whose other tests would reset the account in between.
+  test.describe.configure({ mode: "default" });
   test.beforeAll(async ({ browser }) => {
     page = await browser.newPage();
   });

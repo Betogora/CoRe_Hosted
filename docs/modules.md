@@ -70,9 +70,10 @@ Befehlsmodule laufen ohne React; `workspace.ts` erzeugt sie je Arbeitsbereich au
 | `examPlanning.ts`, `examPlanSettings.ts`, `examDailyTasks.ts`, `examCalendarModel.ts` | Prüfungsplanung, Planablage im Profil, Tagesaufgaben, Kalenderprojektion (ADR-042) |
 | `statisticsModel.ts`, `studyHeatmapModel.ts` | Statistikreihen, Tageszähler, Streak, Kalender |
 | `creationWorkflow.ts`, `creationBatch.ts`, `manualCreationDraft.ts` | manuelle Erstellung mit Bildverdeckung, Medienvorbereitung und Entwurf im Tab |
-| `notePresentation.ts`, `presentationFrame.ts`, `originalLayout.ts`, `htmlSafety.ts` | Kartenrenderer, CSP-Rahmen, Regel des Originallayouts, Sanitizer |
+| `notePresentation.ts`, `mathJaxFormula.ts`, `presentationFrame.ts`, `originalLayout.ts`, `htmlSafety.ts` | Kartenrenderer, Formelreserve, CSP-Rahmen, Regel des Originallayouts, Sanitizer |
+| `cardTypography.ts`, `cardTables.ts`, `cardColors.ts`, `cardControls.ts`, `deckOptions.ts`, `occlusionMarkup.ts` | Anpassung importierter Karten an CoRe: Schrift und Abstände, Tabellen, lesbare Farben, Bedienelemente und Antwortknöpfe der Scripts; Masken der Bildverdeckung |
 | `cardScripts.ts`, `cardScriptWorker.ts`, `cardScriptEngine.ts`, `cardScriptProtocol.ts`, `packages/core/engine/` | Scripts importierter Karten: Client, Worker, Interpreter, Vertrag und Quellen des Interpreters |
-| `apkgImport.ts`, `apkgNoteTranslation.ts`, `importRetranslation.ts` | APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung |
+| `apkgImport.ts`, `apkgNoteTranslation.ts`, `importRetranslation.ts`, `apkgImportReport.ts` | APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung, Texte des Importberichts |
 | `apkgImportInternal.ts`, `apkgImportGraph.ts`, `apkgTranslation.ts` | Paket öffnen, Blöcke auf Threads verteilen und gepackt halten; privat hinter `apkgImport.ts` |
 | `ankiCollection.ts`, `packages/core/rust` | Anki-Datenbank und Zstandard in WebAssembly (ADR-063) |
 | `textImport.ts` | Text- und CSV-Import |

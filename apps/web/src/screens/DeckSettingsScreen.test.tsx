@@ -131,6 +131,14 @@ test("deck profiles are copy-on-apply and global learn-ahead is absent", () => {
   assert.doesNotMatch(html, /Lernkarten vorziehen|Neuer Tag beginnt/);
 });
 
+test("the daily area switches the deck's automatic sounds, off unless stored", () => {
+  const toggle = (currentDeck: Deck) => renderScreen(currentDeck, [currentDeck], null, "tagesrunde").match(/<input[^>]*data-testid="deck-settings-autoplay-sounds"[^>]*>/)?.[0] ?? "";
+  assert.match(toggle(deck), /role="switch"/);
+  assert.doesNotMatch(toggle(deck), /checked/);
+  assert.match(toggle({ ...deck, deckSettings: { ...deck.deckSettings, autoplaySounds: true } }), /checked=""/);
+  for (const section of ["stapel", "scheduler"] as const) assert.doesNotMatch(renderScreen(deck, [deck], null, section), /automatisch abspielen/);
+});
+
 test("deckless settings route offers a real searchable deck selector", () => {
   const html = renderScreen(null, [deck]);
   assert.match(html, />Stapel auswählen</);

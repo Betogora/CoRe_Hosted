@@ -1,0 +1,87 @@
+name: Node, Abhängigkeiten und Browser
+description: Holt fertige node_modules und optional einen Playwright-Browser aus dem Cache
+
+inputs:
+  browser:
+    description: chromium, webkit oder leer
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Node.js einrichten
+      uses: actions/setup-node@v6
+      with:
+        node-version: 24
+        package-manager-cache: false
+
+    # Unpacking the finished directory takes less time than `npm ci` from the download cache. It is saved right after
+    # the installation, before Vite and tsc write their own caches into it.
+    - name: Abhängigkeiten aus dem Cache holen
+      id: modules
+      uses: actions/cache/restore@v5
+      with:
+        path: node_modules
+        key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+    - name: Abhängigkeiten installieren
+      if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci --no-audit --no-fund
+
+    - name: Abhängigkeiten im Cache ablegen
+      if: steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: node_modules
+        key: ${{ steps.modules.outputs.cache-primary-key }}
+
+    # WebKit's system packages have to match the runner image; Chromium's are part of it.
+    - name: Browserversion bestimmen
+      id: browser
+      if: inputs.browser != ''
+      shell: bash
+      env:
+        BROWSER: ${{ inputs.browser }}
+      run: |
+        version=$(node -p "require('./node_modules/playwright-core/package.json').version")
+        image=$([ "$BROWSER" = webkit ] && echo "-$ImageOS-$ImageVersion" || true)
+        echo "key=playwright-$version-$BROWSER$image" >> "$GITHUB_OUTPUT"
+
+    - name: Browser aus dem Cache holen
+      id: browser-cache
+      if: inputs.browser != ''
+      uses: actions/cache/restore@v5
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/browser-debs
+        key: ${{ steps.browser.outputs.key }}
+
+    - name: Browser installieren
+      if: inputs.browser != '' && steps.browser-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        BROWSER: ${{ inputs.browser }}
+      run: |
+        mkdir -p ~/.cache/browser-debs
+        if [ "$BROWSER" = webkit ]; then
+          npx playwright install-deps webkit
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/browser-debs {} +
+        fi
+        npx playwright install --only-shell "$BROWSER"
+
+    - name: Browser im Cache ablegen
+      if: inputs.browser != '' && steps.browser-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/browser-debs
+        key: ${{ steps.browser.outputs.key }}
+
+    # Without apt: its package lists alone took 5 s, and the Ubuntu mirror stalled for up to 12 minutes.
+    - name: Systempakete für WebKit einspielen
+      if: inputs.browser == 'webkit' && steps.browser-cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: sudo dpkg --force-unsafe-io -i ~/.cache/browser-debs/*.deb > "$RUNNER_TEMP/dpkg.log" 2>&1 || { tail -40 "$RUNNER_TEMP/dpkg.log"; npx playwright install-deps webkit; }

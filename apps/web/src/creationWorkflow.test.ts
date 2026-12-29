@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { ANKI_PACKAGE_MAX_BYTES } from "./apkgImport.ts";
+import { ANKI_PACKAGE_MAX_BYTES } from "#core/apkgImportInternal.ts";
 import { createBasicNote, createCoreDeck, createNote } from "#core/coreModel.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { createCreationWorkflow, createImportCloudSyncTask, type CommitImport } from "./creationWorkflow.ts";

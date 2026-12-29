@@ -7,7 +7,7 @@ import { createApkgImportPreview } from "./apkgImport.ts";
 import { APKG_WORKER_PROTOCOL_VERSION, APKG_WORKER_VERSION_MESSAGE } from "./apkgImportWorkerProtocol.ts";
 import { zstdCompressSync } from "node:zlib";
 import { createImportGraphChunks, createImportMediaGroups, encodeTranslationPart } from "#core/apkgImportGraph.ts";
-import { attachPackageHead, decodeAnkiPackageRows, detachPackageHead, openAnkiPackage } from "#core/apkgImportInternal.ts";
+import { ANKI_PACKAGE_MAX_BYTES, attachPackageHead, decodeAnkiPackageRows, detachPackageHead, openAnkiPackage } from "#core/apkgImportInternal.ts";
 import { createPackageTranslator, importIds } from "#core/apkgNoteTranslation.ts";
 import { noteText } from "#data/replica/replicaRows.ts";
 import { readZipArchive } from "#core/zipReader.ts";
@@ -322,6 +322,24 @@ test("ohne Worker verweigert ein Browser den APKG-Import", async () => {
   Object.defineProperty(globalThis, "window", { configurable: true, value: {} });
   try {
     await assert.rejects(createApkgImportPreview(await fixtureFile("world-capitals.apkg")), { message: "Der Import wurde unerwartet beendet. Lade die Seite neu und versuche es erneut." });
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "window", descriptor);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
+test("ein zu großes Paket wird vor Worker und Lesen mit derselben Meldung abgelehnt, auch in einem Browser ohne Worker", async () => {
+  const unread = () => assert.fail("Die Datei wurde gelesen.");
+  const oversized = { name: "gross.apkg", size: ANKI_PACKAGE_MAX_BYTES + 1, arrayBuffer: unread, slice: unread, stream: unread } as unknown as File;
+  const tooLarge = { message: "Die Datei ist zu groß (höchstens 2 GB). Exportiere in Anki einzelne Stapel." };
+  await withFakeWorker(() => undefined, async () => {
+    await assert.rejects(createApkgImportPreview(oversized), tooLarge);
+    assert.equal(FakeWorker.instances.length, 0);
+  });
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: globalThis });
+  try {
+    await assert.rejects(createApkgImportPreview(oversized), tooLarge);
   } finally {
     if (descriptor) Object.defineProperty(globalThis, "window", descriptor);
     else Reflect.deleteProperty(globalThis, "window");

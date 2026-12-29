@@ -1,21 +1,22 @@
 import React from "react";
-import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, Database } from "lucide-react";
+import { ChevronLeft, ChevronRight, Database } from "lucide-react";
 import type { CreationWorkflow } from "../creationWorkflow.ts";
 import type { ApkgImportJob, ApkgImportSession, ApkgProgressPhase, ImportCompletion } from "../apkgImportSession.ts";
-import { ANKI_PACKAGE_MAX_BYTES, type ImportSample } from "../apkgImport.ts";
+import type { ImportSample } from "../apkgImport.ts";
+import { summarizeImport } from "../apkgImportReport.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
 import { NoteCardContent } from "../ui/NoteCardContent.tsx";
 import { NoteLayoutContext, type NoteLayoutSource } from "../ui/noteLayoutContext.ts";
 import { CoreModeControl, CoreSegmentedControl, SoftPanel } from "../ui/coreUi.tsx";
 import { CoreVariantHint } from "../ui/InfoHint.tsx";
 import { FileDropField } from "../ui/FileDropField.tsx";
-import { MetricRow } from "../ui/MetricRow.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { sharedFileTarget } from "../sharedFile.ts";
 import { isTextImportFile } from "#core/textImport.ts";
 import type { Deck } from "#core/coreTypes.ts";
 import { shownMedia } from "#core/coreModel.ts";
 import { ImportFileCard } from "./ImportFileCard.tsx";
+import { ImportNotetypes, ImportNotices } from "./importReportUi.tsx";
 import type { InterruptedImport, ImportMediaFile } from "#data/workspaceRepository.ts";
 
 type ApkgWorkflow = Pick<CreationWorkflow, "commitApkgPreview" | "parseApkgFile">;
@@ -82,7 +83,7 @@ function ImportCardSample({ note, card, noteTypeSource, urlsBySha1 }: ImportSamp
     deckName: () => "",
   }), [noteTypeSource, urlsBySha1]);
   return (
-    <div className="grid content-center rounded-panel border border-core-border py-2">
+    <div className="-mx-4 grid flex-1 content-center border-t border-core-border pt-2 sm:-mx-6 sm:px-2">
       <NoteLayoutContext.Provider value={layout}>
         <NoteCardContent note={note} card={card} surface="preview" revealed onReveal={() => undefined} mediaUrls={mediaUrls} />
       </NoteLayoutContext.Provider>
@@ -90,8 +91,8 @@ function ImportCardSample({ note, card, noteTypeSource, urlsBySha1 }: ImportSamp
   );
 }
 
-/** Pages through the samples of an import; `samples` is never empty. */
-export function ImportSamplePreview({ samples, urlsBySha1, className = "" }: { samples: ImportSample[]; urlsBySha1: Record<string, string>; className?: string }) {
+/** Pages through the samples of an import; `samples` is never empty. `details` stands below the shown card. */
+export function ImportSamplePreview({ samples, urlsBySha1, className = "", details }: { samples: ImportSample[]; urlsBySha1: Record<string, string>; className?: string; details?: (sample: ImportSample) => React.ReactNode }) {
   const headingId = React.useId();
   const [requested, setRequested] = React.useState(0);
   const shown = Math.min(requested, samples.length - 1);
@@ -104,7 +105,7 @@ export function ImportSamplePreview({ samples, urlsBySha1, className = "" }: { s
     if (index === samples.length - 1) previousRef.current?.focus();
   };
   return (
-    <section className={`core-surface-raised grid min-w-0 grid-rows-[auto_1fr] gap-4 rounded-panel p-4 sm:p-6 ${className}`} aria-labelledby={headingId} data-testid="import-sample-preview">
+    <section className={`core-surface-raised flex min-w-0 flex-col gap-4 rounded-panel p-4 sm:p-6 ${className}`} aria-labelledby={headingId} data-testid="import-sample-preview">
       <div className="flex min-h-control items-center justify-between gap-4">
         <h3 id={headingId} className="core-heading-2 text-core-text">Vorschau</h3>
         {samples.length > 1 ? (
@@ -116,6 +117,7 @@ export function ImportSamplePreview({ samples, urlsBySha1, className = "" }: { s
         ) : null}
       </div>
       <ImportCardSample key={samples[shown].card.id} {...samples[shown]} urlsBySha1={urlsBySha1} />
+      {details ? <div className="-mx-4 border-t border-core-border px-4 pt-4 sm:-mx-6 sm:px-6">{details(samples[shown])}</div> : null}
     </section>
   );
 }
@@ -175,17 +177,6 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
   async function parseFile(file: File) {
     preview?.commitGraph.dispose();
     updateSession((current) => ({ ...current, selectedFile: file, preview: null, coreMode: null, allDueVariants: false, completion: null, phaseProgress: { phase: "analyzing", percent: 0 } }));
-    if (file.size > ANKI_PACKAGE_MAX_BYTES) {
-      setPhaseProgress(null);
-      setJob({
-        fileName: file.name,
-        fileSize: file.size,
-        status: "error",
-        warnings: [],
-        errors: ["Die Datei ist zu groß (höchstens 2 GB). Exportiere in Anki einzelne Stapel."],
-      });
-      return;
-    }
     setJob({ fileName: file.name, fileSize: file.size, status: "parsing", warnings: [], errors: [] });
     setIsParsing(true);
     const analysisAbort = new AbortController();
@@ -251,6 +242,7 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
           reimport: keptLocalEdits > 0 || olderInPackage > 0 || missingInPackage > 0 ? { keptLocalEdits, olderInPackage, missingInPackage } : null,
           rootDeckIds,
           allDueVariants: coreMode === "on" && session.allDueVariants,
+          report: preview.report,
         },
       }));
     } catch (error) {
@@ -267,8 +259,7 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
   }
 
   const report = preview?.report ?? null;
-  const previewWarnings = [...new Set(report?.warnings ?? [])];
-  const fallbackNotes = report?.notetypes.reduce((sum, notetype) => sum + notetype.fallbackNotes, 0) ?? 0;
+  const summary = React.useMemo(() => report && summarizeImport(report), [report]);
   const previewErrors = [...new Set([...(job?.errors ?? []), ...(report?.errors ?? [])])];
   const uiStatus: ImportUiStatus = job?.status === "error" ? "failed"
     : job?.status === "cancelled" ? "cancelled"
@@ -333,31 +324,7 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
               <p>Abgebrochen. Es wurden keine Karten importiert.</p>
             </div>
           ) : null}
-          {previewVisible && report && (fallbackNotes > 0 || report.missingMedia.length > 0 || previewWarnings.length > 0) ? (
-            <div className="mt-4 grid gap-3">
-              {fallbackNotes > 0 ? <p className="core-body text-core-secondary" data-testid="apkg-fallback-notes">Bei {formatCount(fallbackNotes)} {fallbackNotes === 1 ? "Inhalt" : "Inhalten"} zeigt CoRe die Felder als Liste.</p> : null}
-              {report.missingMedia.length > 0 ? (
-                <div className="core-status-warning flex gap-3">
-                  <AlertCircle className="mt-0.5 shrink-0" size={16} aria-hidden="true" />
-                  <span>Im Paket {report.missingMedia.length === 1 ? "fehlt 1 Datei" : `fehlen ${formatCount(report.missingMedia.length)} Dateien`}. Auf manchen Karten kann deshalb Bild oder Ton fehlen.</span>
-                </div>
-              ) : null}
-              {previewWarnings.length > 0 ? (
-                <section className="core-status-warning !py-1" aria-labelledby="apkg-warnings-heading">
-                  <details>
-                    <summary id="apkg-warnings-heading" className="flex min-h-control cursor-pointer items-center gap-3 font-semibold">
-                      <AlertCircle className="shrink-0 text-[color:var(--core-status-tone)]" size={16} aria-hidden="true" />
-                      {previewWarnings.length} {previewWarnings.length === 1 ? "Warnung" : "Warnungen"}
-                      <ChevronDown className="ml-auto shrink-0" size={16} aria-hidden="true" />
-                    </summary>
-                    <ul className="mt-2 list-disc space-y-1 pl-6">
-                      {previewWarnings.map((warning) => <li key={warning}>{warning}</li>)}
-                    </ul>
-                  </details>
-                </section>
-              ) : null}
-            </div>
-          ) : null}
+          {previewVisible && summary ? <ImportNotices summary={summary} className="mb-1 mt-4 sm:mb-2" /> : null}
         </ImportFileCard>
       ) : (
         <SoftPanel className="grid gap-4 p-4 sm:p-6 lg:[&_.core-file-drop]:min-h-64">
@@ -378,17 +345,13 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
         </SoftPanel>
       )}
 
-      {previewVisible && preview && report ? (
-        <div className={`grid gap-4 ${preview.samples.length ? IMPORT_COLUMNS : ""}`}>
+      {previewVisible && preview && summary ? (
+        <div className={`grid items-start gap-4 ${preview.samples.length ? IMPORT_COLUMNS : ""}`}>
           <SoftPanel className="grid content-start gap-6 p-4 sm:p-6">
-            <div className="grid min-w-0 gap-4">
+            <div className="grid min-w-0 gap-1">
               <h3 className="core-heading-2 flex min-w-0 items-center text-core-text lg:min-h-control"><span className="min-w-0 break-words">{preview.rootDeckName}</span></h3>
-              <MetricRow aria-label="Inhalt des Pakets" data-testid="apkg-metrics" items={[
-                { label: "Karten", value: formatCount(report.imported.cards) },
-                { label: "Stapel", value: formatCount(report.imported.decks) },
-                { label: "Medien", value: formatCount(report.imported.mediaFiles) },
-                { label: "Medien fehlen", value: formatCount(report.missingMedia.length), dot: report.missingMedia.length ? "var(--core-warning)" : undefined },
-              ]} />
+              <p className="core-body text-core-secondary" data-testid="apkg-metrics">{summary.contents}</p>
+              {preview.samples.length ? null : <div className="mt-3"><ImportNotetypes notetypes={summary.notetypes} /></div>}
             </div>
             <fieldset className="grid min-w-0 gap-4 border-t border-core-border pt-4" disabled={uiStatus === "committing"} aria-label="Varianten" data-testid="apkg-variant-settings">
               <div className="flex items-center justify-between gap-4">
@@ -405,7 +368,7 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
             </fieldset>
             <ActionButton type="button" variant="primary" icon={Database} className="w-full sm:max-lg:w-auto sm:max-lg:justify-self-end" loading={uiStatus === "committing"} disabled={previewErrors.length > 0 || uiStatus === "committing"} onClick={() => void handleCommit()}>Import übernehmen</ActionButton>
           </SoftPanel>
-          {preview.samples.length > 0 ? <ImportSamplePreview samples={preview.samples.slice(0, APKG_SAMPLE_CARD_LIMIT)} urlsBySha1={sampleUrlsBySha1} /> : null}
+          {preview.samples.length > 0 ? <ImportSamplePreview samples={preview.samples.slice(0, APKG_SAMPLE_CARD_LIMIT)} urlsBySha1={sampleUrlsBySha1} details={(sample) => <ImportNotetypes notetypes={summary.notetypes} currentId={sample.noteTypeSource?.ankiNotetypeId} />} /> : null}
         </div>
       ) : null}
     </div>

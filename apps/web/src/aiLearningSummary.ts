@@ -8,6 +8,7 @@ import type { Deck, Note, NoteFieldRole } from "#core/coreTypes.ts";
 import type { Database } from "#data/database.types.ts";
 import type { TransientSourceDocument } from "./documentModel.ts";
 import { SUMMARY_NOTES_HEADING, type SummaryGeneration } from "./learningSummaries.ts";
+import { withoutHidden } from "#core/htmlSafety.ts";
 import { notePlainText } from "#core/notePresentation.ts";
 import { escapeCardHtmlText } from "#core/richText.ts";
 import type { SummarySettings } from "#core/learningSummarySettings.ts";
@@ -70,7 +71,7 @@ export function summaryScopeDeckIds(decks: Deck[], deckId: string, scope: Summar
 }
 
 function cardText(value: string): string {
-  return notePlainText(value).replace(/\{\{c\d+::([\s\S]*?)(?:::[\s\S]*?)?\}\}/g, "$1");
+  return notePlainText(withoutHidden(value)).replace(/\{\{c\d+::([\s\S]*?)(?:::[\s\S]*?)?\}\}/g, "$1");
 }
 
 const FIELD_ROLE_LABELS: Record<Exclude<NoteFieldRole, "source">, string> = { prompt: "F", answer: "A", hint: "Hinweis", extra: "Zusatz", note: "Notiz" };

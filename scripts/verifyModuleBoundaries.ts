@@ -1,7 +1,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { API } from "typescript/sync";
 
 const SCRIPT = "scripts/verifyModuleBoundaries.ts";
 
@@ -122,16 +123,18 @@ const MEASURES = {
     let count = 0;
     const visit = (node: ts.Node) => {
       if (node.kind === ts.SyntaxKind.AnyKeyword) count += 1;
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
     visit(parseSource(file, text));
     return count;
   },
 } satisfies Record<string, (file: string, text: string) => number>;
 
+const compiler = new API();
+
 function parseSource(file: string, text: string) {
   const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-  return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, kind);
+  return compiler.createSourceFile(file, text, { scriptKind: kind }).sourceFile;
 }
 
 const PACKAGE_DIRECTORIES = { core: "packages/core", data: "packages/data", web: "apps/web" };
@@ -147,7 +150,7 @@ function resolveTarget(file: string, specifier: string) {
 export function collectImports(file: string, text: string): ImportReference[] {
   const references: ImportReference[] = [];
   const add = (specifier: ts.Node | undefined, typeOnly: boolean) => {
-    if (specifier && ts.isStringLiteralLike(specifier)) {
+    if (specifier && (ts.isStringLiteral(specifier) || ts.isNoSubstitutionTemplateLiteral(specifier))) {
       references.push({ specifier: specifier.text, target: resolveTarget(file, specifier.text), typeOnly });
     }
   };
@@ -157,7 +160,7 @@ export function collectImports(file: string, text: string): ImportReference[] {
       const bindings = clause?.namedBindings;
       const onlyTypeElements = !clause?.name && bindings !== undefined && ts.isNamedImports(bindings)
         && bindings.elements.length > 0 && bindings.elements.every((element) => element.isTypeOnly);
-      add(node.moduleSpecifier, Boolean(clause?.isTypeOnly) || onlyTypeElements);
+      add(node.moduleSpecifier, clause?.phaseModifier === ts.SyntaxKind.TypeKeyword || onlyTypeElements);
     } else if (ts.isExportDeclaration(node)) {
       const clause = node.exportClause;
       const onlyTypeElements = clause !== undefined && ts.isNamedExports(clause)
@@ -168,7 +171,7 @@ export function collectImports(file: string, text: string): ImportReference[] {
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
       add(node.argument.literal, true);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(parseSource(file, text));
   return references;

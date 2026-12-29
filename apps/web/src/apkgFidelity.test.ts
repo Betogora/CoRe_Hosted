@@ -3,13 +3,13 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import type { AnkiPackage } from "#core/apkgImportInternal.ts";
 import { translateAnkiPackage } from "#core/apkgNoteTranslation.ts";
-import { notePlainText, renderCard, type NotePresentationTheme } from "#core/notePresentation.ts";
+import { notePlainText, renderCard, renderNoteSpeech, type NotePresentationTheme, type SpokenText } from "#core/notePresentation.ts";
 import { checkImportedPackage, checkSecondImport } from "../../../tests/support/apkgCheck.ts";
 
 // The decks of medical students and the ones that AI agents build, as self-written templates of the same construction.
 // Every type passes the checks of `apkgCheck.ts`; the expected texts say what its author wanted on each side.
 
-const THEME: NotePresentationTheme = { mode: "light", colors: { surface: "#ffffff", "surface-muted": "#edf1f6", text: "#181d25", "text-muted": "#667492", border: "#d5dbe5", "border-interactive": "#6f7e9e", success: "#177a4c", "success-surface": "#d8f1e1", danger: "#b3261e", "danger-surface": "#fbe0dc" } };
+const THEME: NotePresentationTheme = { mode: "light", colors: { surface: "#ffffff", "surface-muted": "#edf1f6", text: "#181d25", "text-muted": "#667492", border: "#d5dbe5", "border-interactive": "#6f7e9e", success: "#177a4c", "success-surface": "#d8f1e1", danger: "#b3261e", "danger-surface": "#fbe0dc", "action-primary": "#003049", "action-soft": "#dcebf3" } };
 
 interface Case {
   name: string;
@@ -170,13 +170,15 @@ test("Stapel aus Medizinstudium und KI-Agenten kommen vollständig an und zeigen
   }
 });
 
-type AnkiRule = Omit<Case, "cards"> & { cards: Array<{ ord: number; front: string; back: string }> };
+type AnkiSpeech = Omit<SpokenText, "label">;
+type AnkiRule = Omit<Case, "cards"> & { cards: Array<{ ord: number; front: string; back: string; frontSpeech?: AnkiSpeech[]; backSpeech?: AnkiSpeech[] }> };
+const speechText = (items: AnkiSpeech[]) => items.map(({ language, speed, voices, text }) => `${language} ${speed.toFixed(2)} ${voices.join()} ${text.replace(/\bblank\b/g, "Lücke")}`);
 
 /** The text a learner reads: without hidden elements, sounds and spacing, and with one sign for a deletion. */
 const readText = (html: string) => notePlainText(html
   .replace(/^[\s\S]*<body[^>]*>|<style>[\s\S]*?<\/style>|<div class="core-note-hint">[\s\S]*?<\/div>(?=<\/details>)|\[(?:sound|anki:play|\[type):[^\]]*\]\]?/g, "")
   .replace(/<(\w+)\b[^>]*(?:\shidden\b|display:\s*none|visibility:\s*hidden|opacity:\s*0\b|font-size:\s*0\b)[^>]*>.*?<\/\1>/g, "")
-  .replace(/\[…\]/g, "[...]")).replace(/\s+/g, "");
+  .replace(/…/g, "...")).replace(/\s+/g, "");
 
 /** Rules CoRe answers differently, on purpose or not yet. */
 const DIFFERS_FROM_ANKI: Record<string, string> = {
@@ -186,11 +188,9 @@ const DIFFERS_FROM_ANKI: Record<string, string> = {
   "C10 geschweift": "Klammern in einer Lücke bleiben gepaart",
   "C23 im Attribut": "eine Lücke im Attribut zerbricht das Element nicht",
   "F01 text": "maskierte spitze Klammern bleiben Text",
-  "F06 cloze-only": "offen: cloze-only",
   "F08 hint+furigana": "Lesungen stehen auf beiden Seiten über dem Wort",
   "F14 nur eintippen Lücke": "ohne Eingabe steht die Lösung da",
   "F16 eintippen ohne FrontSide": "die Frage bleibt stehen",
-  "T08 Karten-ID": "offen: CardID",
   "T18 Feld doppelt": "die Frage bleibt stehen",
   "T19 zwei Karten": "die Frage bleibt stehen",
   "T20 nur Text vorn": "statt einer Fehlermeldung erscheint die Karte",
@@ -204,7 +204,7 @@ test("Karten zeigen je Regel denselben Text wie Anki, bekannte Abweichungen ausg
   const { rules } = JSON.parse(await readFile(new URL("../../../fixtures/apkg/anki-rules.json", import.meta.url), "utf8")) as { rules: AnkiRule[] };
   const graph = await translateAnkiPackage(packageOf(rules.map((rule) => ({ ...rule, cards: rule.cards.map(({ ord }) => ({ ord, front: [], back: [] })) }))));
   const differences = new Map<string, string>();
-  for (const [index, { name, cards }] of rules.entries()) for (const { ord, front, back } of cards) {
+  for (const [index, { name, cards }] of rules.entries()) for (const { ord, front, back, frontSpeech = [], backSpeech = [] } of cards) {
     const card = graph.cards.find(({ ankiCardId }) => ankiCardId === String(1_000 + index * 10 + ord));
     const note = graph.notes.find(({ id }) => id === card?.noteId);
     if (!card || !note) { differences.set(name, `Karte ${ord} fehlt`); continue; }
@@ -212,6 +212,10 @@ test("Karten zeigen je Regel denselben Text wie Anki, bekannte Abweichungen ausg
     for (const [side, anki] of [["question", front], ["answer", back]] as const) {
       const shown = readText((await renderCard({ note, card, side, surface: "preview", theme: THEME, noteTypeSource, deckName: "Medizin::Klinik" })).srcdoc);
       if (shown !== readText(anki)) differences.set(name, `${side} ${ord}: „${shown}“ statt „${readText(anki)}“`);
+      // Anki plays the back alone; CoRe offers the front's texts there too.
+      const spoken = speechText(await renderNoteSpeech(note, card, side, THEME, noteTypeSource, "Medizin::Klinik"));
+      const expected = [...new Set(speechText(side === "question" ? frontSpeech : [...frontSpeech, ...backSpeech]))];
+      if (spoken.join("\n") !== expected.filter((text) => side === "question" || !text.includes("Lücke")).join("\n")) differences.set(name, `Vorlesen ${side} ${ord}: „${spoken}“ statt „${expected}“`);
     }
   }
   assert.deepEqual([...differences].filter(([name]) => !(name in DIFFERS_FROM_ANKI)), []);

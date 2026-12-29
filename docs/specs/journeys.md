@@ -134,9 +134,9 @@ Die Hilfe erklärt, warum CoRe Abrufreize wechselt und wie der Scheduler plant, 
 Ablauf:
 
 1. Hilfe öffnen.
-2. Active Recall und Spaced Repetition verstehen.
-3. Smarter Recall und Content Repetition verstehen.
-4. Scheduler und Varianten nachvollziehen.
+2. An der Beispielkarte abrufen, bewerten und die nächste Wiederholung sehen.
+3. Content Variation und Spaced Repetition verstehen.
+4. Planung und Varianten mit eigenen Werten nachvollziehen.
 
 Akzeptanz:
 

@@ -11,6 +11,7 @@ export const DOC_PAGES = [
   { file: "journeys.html", label: "Journeys", search: "Journeys durchsuchen", placeholder: "Ablauf, Regel …" },
   { file: "ui-elements.html", label: "UI-Elements", search: "Katalog durchsuchen", placeholder: "Komponente, Zustand …" },
   { file: "card-types.html", label: "Kartenbausteine", search: "Kartenbausteine durchsuchen", placeholder: "Baustein, Beispiel …" },
+  { file: "kartenatlas.html", label: "Kartenatlas", search: "Kartenatlas durchsuchen", placeholder: "Kartenform, Beispiel …" },
   { file: "ai-eval.html", label: "KI-Eval", search: "KI-Eval durchsuchen", placeholder: "Anfragetyp, Kriterium …" },
   { file: "reference.html", label: "Referenz", search: "Referenz durchsuchen", placeholder: "Modul, Entscheidung …" },
 ] as const;

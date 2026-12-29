@@ -8,7 +8,8 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as lucide from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { API } from "typescript/sync";
 import { build, transformWithEsbuild, type Rollup } from "vite";
 import postcss from "postcss";
 import tailwindcss from "tailwindcss";
@@ -46,7 +47,7 @@ export function codeFootprint() {
     { label: "Prüfungen", files: ["ExamPlanningScreen", "ExamPlanEditor"], color: "var(--core-action-primary)" },
     { label: "Statistik", files: ["StatisticsScreen", "StatisticsDeckTable"], color: "var(--core-learning-status-due)" },
     { label: "Konto & Sync", files: ["AuthGateScreen", "SettingsDialog", "SettingsDialogFrame", "SettingsScreen", "SyncConflictPanel"], color: "var(--core-learning-progress-completed)" },
-    { label: "Hilfe", files: ["HelpScreen", "help/helpStories", "help/helpReference"], color: "var(--core-text-secondary)" },
+    { label: "Hilfe", files: ["HelpScreen", "help/TryOut", "help/RecallCurve", "help/Methods", "help/MethodPage", "help/Reference"], color: "var(--core-text-secondary)" },
   ];
   const files = [...SOURCE_ROOTS.flatMap(sourceFiles), ...sourceFiles("api"), "apps/web/src/styles.css"].filter((file) => !file.endsWith(".d.ts") && file !== "packages/data/src/database.types.ts");
   const counts = files.map((file) => ({ file, lines: text(file).split("\n").filter((line) => line.trim()).length }));
@@ -131,6 +132,8 @@ export function specsDocument(markdown: string, appendix?: { title: string; html
   return `<article id="specs--document" class="docs-document">${html}</article>`;
 }
 
+const compiler = new API();
+
 export function createCatalogData(): Omit<CatalogData, "sourceHash"> {
   const sources = SOURCE_ROOTS.flatMap(sourceFiles).map((file) => ({ file, source: text(file) }));
   const assignments = DEMO_GROUPS.flatMap((group) => group.components.map((name) => [name, group.id] as const));
@@ -139,7 +142,7 @@ export function createCatalogData(): Omit<CatalogData, "sourceHash"> {
   const components: CatalogData["components"] = [];
   const iconFiles = new Map<string, Set<string>>();
   for (const { file, source } of sources.filter(({ file }) => file.endsWith(".tsx"))) {
-    const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const ast = compiler.createSourceFile(file, source, { scriptKind: ts.ScriptKind.TSX }).sourceFile;
     for (const statement of ast.statements) {
       if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === "lucide-react") {
         const bindings = statement.importClause?.namedBindings;
@@ -150,7 +153,7 @@ export function createCatalogData(): Omit<CatalogData, "sourceHash"> {
         }
       }
       if (!(file.startsWith("apps/web/src/ui/") || file.startsWith("apps/web/src/screens/"))) continue;
-      if (!ts.canHaveModifiers(statement) || !ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) continue;
+      if (!ts.canHaveModifiers(statement) || !statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) continue;
       const names = ts.isFunctionDeclaration(statement) && statement.name ? [statement.name.text]
         : ts.isVariableStatement(statement) ? statement.declarationList.declarations.filter((declaration) => ts.isIdentifier(declaration.name)).map((declaration) => declaration.name.getText(ast)) : [];
       for (const name of names.filter((name) => /^[A-Z][A-Za-z]+$/.test(name) && /[a-z]/.test(name))) {
@@ -269,6 +272,31 @@ async function buildCatalogRuntime(fonts: Map<string, string>, images: Map<strin
   return (Array.isArray(bundle) ? bundle : [bundle]).flatMap((output) => output.output).filter((entry): entry is Rollup.OutputChunk => entry.type === "chunk").map((entry) => entry.code).join("\n").replace(/^[ \t]+$/gm, "");
 }
 
+function cardAtlas() {
+  const entries: { group: string; title: string; front: number; back: number }[] = JSON.parse(text("docs/karten/atlas.json"));
+  let group = "";
+  let html = `# Kartenatlas\n\n${entries.length} eigene Beispielkarten in Anki 26.5 und CoRe bei 390 Pixeln Breite. Mit dem Schalter oben wechselst du für beide Karten zwischen Hell und Dunkel. Die medizinischen Vorlagen sind vereinfachte Beispiele.\n\n`;
+  for (const [index, entry] of entries.entries()) {
+    if (group !== entry.group) {
+      group = entry.group;
+      html += `## ${group}\n\n`;
+    }
+    const number = String(index + 1).padStart(2, "0");
+    html += `### ${number} – ${entry.title}\n\n`;
+    for (const side of ["front", "back"] as const) {
+      const file = `karten/${number}-${side}.webp`;
+      const image = readFileSync(path.join(docs, file)).toString("base64");
+      const label = side === "front" ? "Vorderseite" : "Rückseite";
+      html += `<div class="atlas-pair" style="--atlas-image:url(data:image/webp;base64,${image})">`;
+      for (const app of ["Anki", "CoRe"]) {
+        html += `<figure><figcaption>${app}, ${label}</figcaption><div style="aspect-ratio:390/${entry[side]}" role="img" aria-label="${entry.title}, ${app}, ${label}"></div></figure>`;
+      }
+      html += "</div>\n\n";
+    }
+  }
+  return `<article class="docs-document">${renderMarkdown(html, "kartenatlas.md")}</article>`;
+}
+
 export async function synchronizeDocs(mode: "write" | "check") {
   await synchronizeBrainLogo(mode);
   const inputs = catalogInputHash();
@@ -280,8 +308,8 @@ export async function synchronizeDocs(mode: "write" | "check") {
     .map((file) => [`/fonts/${file.replaceAll("\\", "/")}`, `data:font/woff2;base64,${readFileSync(path.join(root, "apps/web/public/fonts", file)).toString("base64")}`]));
   for (const [file, url] of fonts) styles = styles.replaceAll(file, url);
   const images = new Map([["/core-brain.svg", `data:image/svg+xml;base64,${Buffer.from(text("apps/web/public/core-brain.svg")).toString("base64")}`]]);
-  const css = `${styles}\n${text("apps/web/src/ui/brainMascot.css")}\n${text("scripts/docsSite.css")}\n${text("scripts/uiCatalog.css")}`;
-  const viewer = ts.transpileModule(text("scripts/docsViewer.ts"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
+  const css = `${styles}\n${text("apps/web/src/ui/brainMascot.css")}\n${text("apps/web/src/screens/help/help.css")}\n${text("scripts/docsSite.css")}\n${text("scripts/uiCatalog.css")}`;
+  const viewer = compiler.transpileModule(text("scripts/docsViewer.ts"), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   const runtime = currentRuntime(inputs) ?? inlineScript(await buildCatalogRuntime(fonts, images));
   const results = new Map<string, string>();
   function reader(file: string, contents: string) {
@@ -290,6 +318,7 @@ export async function synchronizeDocs(mode: "write" | "check") {
   function document(file: string) { return `<article id="${documentId(file)}--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="${file}">${file}</a></p>${renderMarkdown(text(`docs/${file}`), file)}</article>`; }
   const specs = readSpecs();
   results.set("specs.md", specs.index);
+  reader("kartenatlas.html", cardAtlas());
   reader("index.html", document("status.md") + document("README.md") + document("todo.md"));
   reader("reference.html", REFERENCE_FILES.map(document).join(""));
   const footprint = { title: "Codeumfang der Produktbereiche", html: `<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p>${codeFootprintMarkup()}` };

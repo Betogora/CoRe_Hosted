@@ -14,6 +14,7 @@ function renderOverlay(overrides: Partial<React.ComponentProps<typeof StudySetti
       flag={0}
       flagNames={[]}
       reviewOrder="reviews-first"
+      autoplaySounds={false}
       pomodoroTimer={null}
       onOpenChange={() => undefined}
       onEditCard={() => undefined}
@@ -22,6 +23,7 @@ function renderOverlay(overrides: Partial<React.ComponentProps<typeof StudySetti
       onSuspendedChange={() => undefined}
       onFlagChange={() => undefined}
       onReviewOrderChange={() => undefined}
+      onAutoplaySoundsChange={() => undefined}
       onStartPomodoro={() => undefined}
       {...overrides}
     />,
@@ -79,6 +81,11 @@ test("StudySettingsOverlay shows the persisted mixed card order", () => {
   assert.match(markup, /aria-label="Kartenreihenfolge"/);
   assert.match(markup, /Neue und fällige mischen/);
   assert.doesNotMatch(markup, /Noch nicht verfügbar/);
+});
+
+test("StudySettingsOverlay switches the deck's automatic sounds", () => {
+  assert.match(renderOverlay(), /role="switch" aria-label="Töne automatisch abspielen"\/>/);
+  assert.match(renderOverlay({ autoplaySounds: true }), /role="switch" aria-label="Töne automatisch abspielen" checked=""\/>/);
 });
 
 test("StudySettingsOverlay renders nothing while closed", () => {

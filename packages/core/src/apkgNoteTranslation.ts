@@ -31,7 +31,7 @@ import { cssMediaNames, hasOwnDesign, needsScript, showsOwnTemplate, SCRIPT_FILE
 import { escapeCardHtmlText } from "./richText.ts";
 import { compileSafeTemplate, fieldUses, rubyText, scriptFieldUses, visibleTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
 import { scheduleWithFsrs } from "./scheduler.ts";
-import { sha1DigestHex } from "./sha1.ts";
+import { sha1DigestHex, sha1HexSync } from "./sha1.ts";
 
 type PackageFacts = Omit<AnkiPackage, keyof AnkiPackageRows | "detected">;
 
@@ -97,9 +97,19 @@ export interface ApkgNotetypeReport {
   fieldRoles: Record<string, FieldRole>;
   /** Fields that keep no visible role in the review and remain editor-only notes. */
   unmappedFields: string[];
+  /** Of those, the ones that never touch a review, as no template names them. */
+  editorOnlyFields: string[];
+  addedCards: number;
+  droppedCards: number;
   missingMedia: string[];
   study: Record<StudyMigration, number>;
   layout: "original" | "core";
+}
+
+export interface ApkgImportWarning {
+  message: string;
+  /** Names of the note types it comes from. */
+  notetypes: string[];
 }
 
 export interface ApkgTranslationReport {
@@ -114,7 +124,7 @@ export interface ApkgTranslationReport {
   droppedCards: number;
   reviewHistory: { skipped: number; unmapped: number; duplicates: number };
   missingMedia: string[];
-  warnings: string[];
+  warnings: ApkgImportWarning[];
   errors: string[];
 }
 
@@ -378,6 +388,12 @@ function scriptedFieldNames(model: AnkiModel): Set<string> {
   const source = templateSource(model);
   const elsewhere = fieldNames(fieldUses(source.replace(/<script\b[\s\S]*?<\/script>/gi, "")));
   return new Set([...fieldNames(scriptFieldUses(source))].filter((name) => !elsewhere.has(name)));
+}
+
+/** The `note` fields no template names: a named one steers the card as a condition, in a script or in a tag, or stands on it. */
+function editorOnlyFields(model: AnkiModel, roles: Record<string, FieldRole>): string[] {
+  const named = fieldNames((templateSource(model).match(/\{\{[^{}]+\}\}/g) ?? []).map((tag) => tag.replace(/^\{\{\s*[#^/]/, "{{")));
+  return model.fields.filter((name) => roles[name] === "note" && !named.has(name.trim()));
 }
 
 /** A field that only sets something for a script, such as `Shuffle: true`, holds no content of the note. */
@@ -1074,6 +1090,11 @@ function reviewEvent(entry: AnkiReviewHistoryEntry, cardId: string): ImportRevie
   };
 }
 
+/** What a formula or the simple text of a `[latex]` block may hold; anything else, such as a table or a drawing, needs LaTeX itself. */
+const SETTABLE_LATEX = /^(?:itemize|enumerate|(?:align|alignat|flalign|gather|equation|eqnarray|multline|xx?alignat)\*?|(?:align|alignedat|lgather|rgather|gather|multlin)(?:ed)?|split|array|(?:cramped)?subarray|(?:[pbBvV]?(?:small)?matrix|(?:d|r|dr|num|subnum)?cases)\*?|CD|prooftree)$/;
+const needsLatex = (source: string) => /\\(?:includegraphics|tikz|chemfig|schemestart|Tree|qtree|verb)(?![a-z])/i.test(source)
+  || [...source.matchAll(/\\begin\s*\{([^{}]*)\}/g)].some(([, name]) => !SETTABLE_LATEX.test(name));
+
 function mediaResolver(files: AnkiPackageMediaFile[]) {
   const canonicalBySha1 = new Map<string, AnkiPackageMediaFile>();
   const byName = new Map<string, AnkiPackageMediaFile>();
@@ -1089,8 +1110,17 @@ function mediaResolver(files: AnkiPackageMediaFile[]) {
     const candidates = [raw.trim(), html, url].map((name) => name.normalize("NFC"));
     return candidates.map((name) => byName.get(name)?.name).find(Boolean) ?? candidates.at(-1)!;
   };
+  // Anki names the picture it made of a block after the block's text; a block with a cloze has one per card and side.
+  const latexPicture = (block: string, text?: string, inline?: string, display?: string) => {
+    const plain = decodeHtmlEntities((text ?? inline ?? display ?? "").replace(/<br(?: ?\/)?>|<div>/g, "\n").replace(/<[^>]*>/g, "")).replace(/\u00a0/g, " ");
+    if (!needsLatex(plain) || /\{\{c\d/i.test(plain)) return block;
+    const source = inline !== undefined ? `$${plain}$` : display !== undefined ? `\\begin{displaymath}${plain}\\end{displaymath}` : plain;
+    const name = `latex-${sha1HexSync(new TextEncoder().encode(source))}`;
+    const file = byName.get(`${name}.svg`) ?? byName.get(`${name}.png`);
+    return file ? `<img class="latex" src="${escapeCardHtmlText(file.name)}" alt="${escapeCardHtmlText(plain.trim())}">` : block;
+  };
   // Only `src`, `poster` and `[sound:…]` reference media; links (`href`) and template CSS never do.
-  const rewrite = (html: string) => html
+  const rewrite = (html: string) => (/\[(?:latex|\$)/i.test(html) ? html.replace(/\[latex\]([\s\S]*?)\[\/latex\]|\[\$\]([\s\S]*?)\[\/\$\]|\[\$\$\]([\s\S]*?)\[\/\$\$\]/gi, latexPicture) : html)
     .replace(/(\s(?:src|poster)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/gi, (match, prefix: string, double?: string, single?: string, bare?: string) => {
       const value = double ?? single ?? bare ?? "";
       if (!value || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(value.trim())) return match;
@@ -1194,6 +1224,9 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
         untranslatableNotes: 0,
         fieldRoles: plan.fieldRoles,
         unmappedFields: Object.entries(plan.fieldRoles).filter(([, role]) => role === "note").map(([name]) => name),
+        editorOnlyFields: editorOnlyFields(model, plan.fieldRoles),
+        addedCards: 0,
+        droppedCards: 0,
         missingMedia: layoutNames.filter((name) => !name.includes("{{") && !media.byName.has(name)),
         study: { "fsrs-memory-state": 0, "revlog-replay": 0, "classic-state": 0, new: 0 },
         layout,
@@ -1294,11 +1327,14 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
       const note: Note = { ...created.note, marked };
       const firstCardIndex = cards.length;
       const ankiCardByKey = new Map(ankiCards.map((card) => [keyOf(Number(card.ord ?? 0)), card]));
-      droppedCards += ankiCards.filter((card) => !created.cards.some((candidate) => candidate.promptKey === keyOf(Number(card.ord ?? 0)))).length;
+      const dropped = ankiCards.filter((card) => !created.cards.some((candidate) => candidate.promptKey === keyOf(Number(card.ord ?? 0)))).length;
+      droppedCards += dropped;
+      entry.report.droppedCards += dropped;
       for (const card of created.cards) {
         const ankiCard = ankiCardByKey.get(card.promptKey);
         if (!ankiCard) {
           addedCards += 1;
+          entry.report.addedCards += 1;
           entry.report.study.new += 1;
           cards.push(card);
           continue;
@@ -1379,7 +1415,7 @@ export function mergeTranslations(
       notetypes.set(report.ankiNotetypeId, { ...report, study: { ...report.study } });
       continue;
     }
-    for (const count of ["notes", "cards", "fallbackNotes", "untranslatableNotes"] as const) known[count] += report[count];
+    for (const count of ["notes", "cards", "fallbackNotes", "untranslatableNotes", "addedCards", "droppedCards"] as const) known[count] += report[count];
     for (const migration of Object.keys(known.study) as StudyMigration[]) known.study[migration] += report.study[migration];
     known.missingMedia = [...new Set([...known.missingMedia, ...report.missingMedia])];
   }
@@ -1390,11 +1426,14 @@ export function mergeTranslations(
   const mediaFiles = [...mediaResolver(pkg.media.files).canonical].filter((file) => usedMedia.has(file.name));
   const missingMedia = [...new Set([...notetypes.values()].flatMap((report) => report.missingMedia))].sort();
   const [notes, cards, addedCards, droppedCards] = [total((part) => part.noteCount), total((part) => part.cardCount), total((part) => part.addedCards), total((part) => part.droppedCards)];
-  const warnings: string[] = [];
-  if (droppedCards) warnings.push(droppedCards === 1 ? "1 Karte ohne Frage wurde nicht übernommen." : `${droppedCards} Karten ohne Frage wurden nicht übernommen.`);
-  if (addedCards) warnings.push(addedCards === 1 ? "1 fehlende Karte wurde ergänzt." : `${addedCards} fehlende Karten wurden ergänzt.`);
   const untranslatableNotes = [...notetypes.values()].reduce((sum, report) => sum + report.untranslatableNotes, 0);
-  if (untranslatableNotes) warnings.push(untranslatableNotes === 1 ? "1 leere Notiz wurde übersprungen." : `${untranslatableNotes} leere Notizen wurden übersprungen.`);
+  const warning = (key: "droppedCards" | "addedCards" | "untranslatableNotes", count: number, one: string, many: string): ApkgImportWarning[] =>
+    count ? [{ message: count === 1 ? `1 ${one}` : `${count.toLocaleString("de-DE")} ${many}`, notetypes: [...new Set([...notetypes.values()].filter((report) => report[key]).map((report) => report.name))] }] : [];
+  const warnings = [
+    ...warning("droppedCards", droppedCards, "Karte ohne Frage wurde nicht übernommen.", "Karten ohne Frage wurden nicht übernommen."),
+    ...warning("addedCards", addedCards, "fehlende Karte wurde ergänzt.", "fehlende Karten wurden ergänzt."),
+    ...warning("untranslatableNotes", untranslatableNotes, "leere Notiz wurde übersprungen.", "leere Notizen wurden übersprungen."),
+  ];
   return {
     decks,
     mediaFiles,

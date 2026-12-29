@@ -4,7 +4,7 @@ import { expect, test as setup } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import { hasSupabaseAuthStorage, readSyncDeviceId, resetTestAccount, sanitizeStorageState } from "./support/appState.ts";
-import { e2eAuthStatePath, ensureLocalE2EAccount, hostedE2EEntryPath, loadE2EEnvironment } from "./support/e2eEnvironment.ts";
+import { authStatePathFor, ensureLocalE2EAccount, hostedE2EEntryPath, loadE2EEnvironment } from "./support/e2eEnvironment.ts";
 import { stableId } from "#core/ids.ts";
 
 async function readRegisteredDevices(environment: { supabaseUrl: any; publishableKey: any; email: any; password: any; }) {
@@ -32,10 +32,10 @@ async function readRegisteredDevices(environment: { supabaseUrl: any; publishabl
   }
 }
 
-setup("dedizierten Testaccount zurücksetzen und Auth-Session speichern", async ({ page }: any) => {
+for (let worker = 0; worker < Number(process.env.CORE_E2E_WORKERS ?? 1); worker += 1) setup(`dedizierten Testaccount ${worker + 1} zurücksetzen und Auth-Session speichern`, async ({ page }: any) => {
   // Der erste Aufruf transformiert alle Module des frisch gestarteten Vite-Servers.
   setup.setTimeout(60_000);
-  const environment = loadE2EEnvironment();
+  const environment = loadE2EEnvironment(worker);
   await ensureLocalE2EAccount(environment);
   await resetTestAccount(environment);
 
@@ -72,6 +72,7 @@ setup("dedizierten Testaccount zurücksetzen und Auth-Session speichern", async 
   expect(hasSupabaseAuthStorage(storageState)).toBe(true);
   expect(storageState.origins.flatMap((origin: { localStorage: any; }) => origin.localStorage ?? []).some(({ name }: any) => name.startsWith("core."))).toBe(false);
 
-  await mkdir(path.dirname(e2eAuthStatePath), { recursive: true });
-  await writeFile(e2eAuthStatePath, `${JSON.stringify(storageState, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+  const statePath = authStatePathFor(worker);
+  await mkdir(path.dirname(statePath), { recursive: true });
+  await writeFile(statePath, `${JSON.stringify(storageState, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
 });

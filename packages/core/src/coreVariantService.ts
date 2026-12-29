@@ -1,5 +1,5 @@
 import { activeVariantRefusal, createDefaultDeckSettings, getActiveVariants } from "./coreModel.ts";
-import { stripSanitizedHtml } from "./htmlSafety.ts";
+import { mathText, stripSanitizedHtml, withoutHidden } from "./htmlSafety.ts";
 import { chainVariants, isCardReadyForVariants, reachedVariantStage, selectReviewVariant, variantGapElapsed } from "./coreVariantService/variantSelection.ts";
 import { getDurabilityDays } from "./scheduler.ts";
 import { AI_CARD_VARIANT_PROMPT_VERSIONS, answerListText, choiceAnswerText, clozeVariantGaps, createAiCardVariantRequest, type AiCardVariantSource } from "./aiCardVariantContract.ts";
@@ -11,7 +11,7 @@ type DeckSettingsInput = Parameters<typeof createDefaultDeckSettings>[0];
 export { nextVariantStage, selectReviewVariant, variantGapElapsed } from "./coreVariantService/variantSelection.ts";
 
 function plainText(html: string): string {
-  return stripSanitizedHtml(html).replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
+  return stripSanitizedHtml(mathText(withoutHidden(html))).replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
 }
 
 /**

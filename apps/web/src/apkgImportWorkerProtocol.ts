@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
 /** Raised with every change of the messages: a tab of an older deploy must not drive a newer worker chunk, or the reverse. */
-export const APKG_WORKER_PROTOCOL_VERSION = 5;
+export const APKG_WORKER_PROTOCOL_VERSION = 6;
 
 export const APKG_WORKER_VERSION_MESSAGE = "Es gibt eine neue Version von CoRe. Lade die Seite neu und starte den Import noch einmal.";
 export const importStopped = (cause?: string) => new Error("Der Import wurde unerwartet beendet. Lade die Seite neu und versuche es erneut.", { cause });

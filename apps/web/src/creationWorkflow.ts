@@ -4,7 +4,7 @@ import { appendPlainTextToCardHtml } from "#core/richText.ts";
 import { downscaleImageToFullHd } from "./imageDownscale.ts";
 import { createAccountMediaStore, type MediaSyncProgress, type MediaSyncStatus, type MediaSyncTask } from "./mediaStore.ts";
 import type { CoreMode, Deck, NoteContent, OcclusionMask } from "#core/coreTypes.ts";
-import { ANKI_PACKAGE_MAX_BYTES, type ApkgImportPreview } from "./apkgImport.ts";
+import type { ApkgImportPreview } from "./apkgImport.ts";
 import { createImportCloudSyncTask, type ImportCloudSyncTask } from "#data/importCloudSyncTask.ts";
 import type { ApkgImportJob } from "./apkgImportSession.ts";
 import type { ImportCommands } from "#data/importCommands.ts";
@@ -233,12 +233,9 @@ export function createCreationWorkflow({
 
     async parseApkgFile(file: File, { onStep, signal }: { onStep?: (step: string) => void; signal?: AbortSignal } = {}) {
       try {
-        if (file.size > ANKI_PACKAGE_MAX_BYTES) {
-          throw new Error("Die Datei ist zu groß (höchstens 2 GB). Exportiere in Anki einzelne Stapel.");
-        }
         const { createApkgImportPreview } = await import("./apkgImport.ts");
         const preview = await createApkgImportPreview(file, { onStep, signal });
-        return { preview, job: createApkgJob(file, "preview", { warnings: preview.report.warnings }) };
+        return { preview, job: createApkgJob(file, "preview", { warnings: preview.report.warnings.map(({ message }) => message) }) };
       } catch (error) {
         return {
           preview: null,

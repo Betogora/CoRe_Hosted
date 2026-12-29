@@ -6,6 +6,7 @@ import {
   MessageSquareText,
   Pencil,
   Settings,
+  Volume2,
 } from "lucide-react";
 import type { NewReviewOrder } from "#core/coreTypes.ts";
 import type { PomodoroTimer } from "../pomodoroTimer.ts";
@@ -13,6 +14,7 @@ import { CloseButton } from "./actionUi.tsx";
 import { CardStudyStateControls } from "./CardStudyStateControls.tsx";
 import { FeedbackEntryContext } from "./feedbackEntry.ts";
 import { FlagPicker } from "./flagUi.tsx";
+import { CoreSwitch } from "./formControls.tsx";
 import { PomodoroTimerControl } from "./pomodoroTimerUi.tsx";
 import { CoreSelect } from "./selectUi.tsx";
 import { useModalDialog } from "./useModalDialog.ts";
@@ -31,6 +33,7 @@ export interface StudySettingsOverlayProps {
   flag: number;
   flagNames: readonly string[];
   reviewOrder: NewReviewOrder;
+  autoplaySounds: boolean;
   pomodoroTimer: PomodoroTimer | null;
   returnFocusRef?: React.RefObject<HTMLElement | null>;
   onOpenChange: (open: boolean) => void;
@@ -40,6 +43,7 @@ export interface StudySettingsOverlayProps {
   onSuspendedChange: (suspended: boolean) => void;
   onFlagChange: (flag: number) => void;
   onReviewOrderChange: (order: NewReviewOrder) => void;
+  onAutoplaySoundsChange: (autoplaySounds: boolean) => void;
   onStartPomodoro: (minutes: number) => void;
 }
 
@@ -74,6 +78,7 @@ export function StudySettingsOverlay({
   flag,
   flagNames,
   reviewOrder,
+  autoplaySounds,
   pomodoroTimer,
   returnFocusRef,
   onOpenChange,
@@ -83,6 +88,7 @@ export function StudySettingsOverlay({
   onSuspendedChange,
   onFlagChange,
   onReviewOrderChange,
+  onAutoplaySoundsChange,
   onStartPomodoro,
 }: StudySettingsOverlayProps) {
   const titleId = React.useId();
@@ -175,6 +181,13 @@ export function StudySettingsOverlay({
                   onValueChange={(value) => onReviewOrderChange(value as NewReviewOrder)}
                 />
               </div>
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+                <span className="core-control-label flex min-w-0 items-center gap-2 text-core-text">
+                  <Volume2 className="shrink-0 text-core-muted" size={16} aria-hidden="true" />
+                  <span>Töne automatisch abspielen</span>
+                </span>
+                <CoreSwitch aria-label="Töne automatisch abspielen" checked={autoplaySounds} onCheckedChange={onAutoplaySoundsChange} />
+              </label>
               {/* The session's header has no room for it on a phone. */}
               {openFeedback ? <EditMenuRow
                 className="sm:hidden"

@@ -88,8 +88,8 @@ export function readableTextOn(color: string) {
   return colorContrast(color, "#ffffff") >= colorContrast(color, "#111827") ? "#ffffff" : "#111827";
 }
 
-export function ensureTextContrast(color: string, background: string): string {
-  if (colorContrast(color, background) >= 4.5) return color;
+export function ensureTextContrast(color: string, background: string, minimum = 4.5): string {
+  if (colorContrast(color, background) >= minimum) return color;
   const hsv = hexToHsv(color);
   const max = hsv.value;
   const min = max * (1 - hsv.saturation);
@@ -104,7 +104,7 @@ export function ensureTextContrast(color: string, background: string): string {
     const chroma = (1 - Math.abs(2 * nextLightness - 1)) * saturation;
     const value = nextLightness + chroma / 2;
     const candidate = hsvToHex({ hue: hsv.hue, value, saturation: value === 0 ? 0 : chroma / value });
-    if (colorContrast(candidate, background) >= 4.5) {
+    if (colorContrast(candidate, background) >= minimum) {
       result = candidate;
       high = step - 1;
     } else low = step + 1;

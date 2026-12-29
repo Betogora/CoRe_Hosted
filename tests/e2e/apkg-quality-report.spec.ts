@@ -47,7 +47,7 @@ test("latest APKG preview shows the complete quality report without mutating acc
   await expect(page.getByRole("button", { name: "Import übernehmen" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Import übernehmen" })).toBeEnabled();
   await expect(page.getByRole("heading", { name: "Matrix Medien" })).toBeVisible();
-  await expect(page.getByTestId("apkg-metrics").getByRole("definition")).toHaveText(["6", "1", "3", "1"]);
+  await expect(page.getByTestId("apkg-metrics")).toHaveText("6 Karten, 1 Stapel, 3 Mediendateien");
   await expect(page.getByText("Notiztypen", { exact: true }), "ohne Befund nennt der Bericht keine Notiztypen").toHaveCount(0);
   await expect(page.getByText("Im Paket fehlt 1 Datei. Auf manchen Karten kann deshalb Bild oder Ton fehlen.", { exact: true })).toBeVisible();
   await expect(page.getByText(/^\d+ Warnung/), "das fehlende Medium steht nur einmal da").toHaveCount(0);
@@ -98,6 +98,7 @@ test("latest APKG preview shows the complete quality report without mutating acc
   await page.getByRole("button", { name: "Import übernehmen" }).click();
   expect(await progressObserved).toBe(true);
   await expect(page.getByRole("heading", { name: "Import erfolgreich" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("apkg-notices"), "der Hinweis bleibt nach der Übernahme stehen").toContainText("Im Paket fehlt 1 Datei.");
 });
 
 test("defective APKG offers exactly one recommended recovery action", async ({ page }) => {
