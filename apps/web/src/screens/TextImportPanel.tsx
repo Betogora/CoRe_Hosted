@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertCircle, ChevronDown, Database, Plus } from "lucide-react";
+import { Database, Plus } from "lucide-react";
 import type { CreationScreenProps } from "../appScreenProps.ts";
 import type { ImportSample } from "../apkgImport.ts";
 import { createNote } from "#core/coreModel.ts";
@@ -20,6 +20,7 @@ import { CoreSelect, DeckSelect } from "../ui/selectUi.tsx";
 import { useUnloadWarning } from "../useUnloadWarning.ts";
 import { IMPORT_COLUMNS, ImportSamplePreview } from "./ApkgImportPanel.tsx";
 import { ImportFileCard } from "./ImportFileCard.tsx";
+import { ImportStatus } from "./importReportUi.tsx";
 
 export interface TextImportCompletion {
   deck: Deck;
@@ -166,33 +167,17 @@ export function TextImportPreview({ parsed, fileName, decks, listDeckContents, o
         {current && "error" in current ? <p className="core-status-error core-body" role="alert">{current.error}</p> : null}
         {importError ? <p className="core-status-error core-body" role="alert">{importError}</p> : null}
         {plan?.errors.length ? (
-          <section className="core-status-error !py-1" aria-labelledby="text-import-errors-heading">
-            <details>
-              <summary id="text-import-errors-heading" className="flex min-h-control cursor-pointer items-center gap-2 font-semibold">
-                <AlertCircle className="shrink-0 text-[color:var(--core-status-tone)]" size={16} aria-hidden="true" />
-                {plan.errors.length.toLocaleString("de-DE")} {plan.errors.length === 1 ? "Zeile wird" : "Zeilen werden"} übersprungen
-                <ChevronDown className="ml-auto shrink-0" size={16} aria-hidden="true" />
-              </summary>
-              <ul className="mt-2 list-disc space-y-1 pl-6">
-                {plan.errors.slice(0, ERROR_LIMIT).map((error) => <li key={error.line}>Zeile {error.line}: {error.message}</li>)}
-                {plan.errors.length > ERROR_LIMIT ? <li>… {(plan.errors.length - ERROR_LIMIT).toLocaleString("de-DE")} weitere</li> : null}
-              </ul>
-            </details>
-          </section>
+          <ImportStatus
+            tone="error"
+            summary={`${plan.errors.length.toLocaleString("de-DE")} ${plan.errors.length === 1 ? "Zeile wird" : "Zeilen werden"} übersprungen`}
+            items={[
+              ...plan.errors.slice(0, ERROR_LIMIT).map((error) => ({ key: error.line, content: `Zeile ${error.line}: ${error.message}` })),
+              ...(plan.errors.length > ERROR_LIMIT ? [{ key: "more", content: `… ${(plan.errors.length - ERROR_LIMIT).toLocaleString("de-DE")} weitere` }] : []),
+            ]}
+          />
         ) : null}
         {parsed.warnings.length ? (
-          <section className="core-status-warning !py-1" aria-labelledby="text-import-warnings-heading">
-            <details>
-              <summary id="text-import-warnings-heading" className="flex min-h-control cursor-pointer items-center gap-2 font-semibold">
-                <AlertCircle className="shrink-0 text-[color:var(--core-status-tone)]" size={16} aria-hidden="true" />
-                {parsed.warnings.length} {parsed.warnings.length === 1 ? "Warnung" : "Warnungen"}
-                <ChevronDown className="ml-auto shrink-0" size={16} aria-hidden="true" />
-              </summary>
-              <ul className="mt-2 list-disc space-y-1 pl-6">
-                {parsed.warnings.map((warning) => <li key={warning}>{warning}</li>)}
-              </ul>
-            </details>
-          </section>
+          <ImportStatus tone="warning" summary={`${parsed.warnings.length} ${parsed.warnings.length === 1 ? "Warnung" : "Warnungen"}`} items={parsed.warnings.map((warning) => ({ key: warning, content: warning }))} />
         ) : null}
         <ActionButton type="button" variant="primary" icon={Database} className="w-full sm:max-lg:w-auto sm:max-lg:justify-self-end" loading={importing} disabled={!canImport} onClick={() => void runImport()}>
           {plan ? `${plan.cardCount.toLocaleString("de-DE")} ${plan.cardCount === 1 ? "Karte" : "Karten"} importieren` : "Karten importieren"}

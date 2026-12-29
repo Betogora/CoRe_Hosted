@@ -771,14 +771,22 @@ video {
     transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 260ms cubic-bezier(0.4, 0, 0.2, 1) 20ms, opacity 200ms ease;
   }
 
-  .core-verdict-control[data-tri-value="none"] .core-tri-state-indicator { opacity: 0; }
   .core-tri-state-control[data-tri-value="any"] .core-tri-state-indicator { background: color-mix(in srgb, var(--core-text-muted) 28%, var(--core-surface)); box-shadow: none; }
   .core-tri-state-control[data-tri-value="any"] .core-tri-state-option[aria-checked="true"] { color: var(--core-text); }
   .core-tri-state-control[data-tri-value="in"] .core-tri-state-indicator { background: var(--core-action-primary); }
   .core-tri-state-control[data-tri-value="in"] .core-tri-state-option[aria-checked="true"] { color: var(--core-text-on-accent); }
   .core-tri-state-control[data-tri-value="out"] .core-tri-state-indicator { background: var(--core-danger); }
   .core-tri-state-control[data-tri-value="out"] .core-tri-state-option[aria-checked="true"] { color: var(--core-text-on-danger); }
-  .core-verdict-control[data-tri-value="in"] .core-tri-state-indicator { background: var(--core-success); }
+
+  /* The choice is blue on both sides: green and red belong to the result alone. */
+  .core-verdict-control { height: auto; min-width: min(15rem, 100%); }
+  .core-verdict-option { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: var(--core-space-sm); min-width: 0; min-height: 2.75rem; padding-inline: var(--core-space-md); border-radius: var(--core-radius-selection); color: var(--core-text-secondary); font: var(--core-weight-emphasis) var(--core-type-body-large)/var(--core-leading-body-large) var(--core-font-sans); transition: color 200ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .core-verdict-option > svg { flex-shrink: 0; }
+  .core-verdict-option:not(:disabled):hover { color: var(--core-text); }
+  .core-verdict-option[aria-checked="true"], .core-verdict-option[aria-checked="true"]:not(:disabled):hover { color: var(--core-text-on-accent); }
+  .core-verdict-option:disabled { cursor: default; }
+  .core-verdict-indicator { position: absolute; inset-block: 3px; left: 3px; width: calc((100% - 6px - 0.25rem) / 2); border-radius: var(--core-radius-selection); background: var(--core-action-primary); pointer-events: none; transform: translateX(calc(var(--core-verdict-index) * (100% + 0.25rem))); transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease; }
+  .core-verdict-control[data-decided="false"] > .core-verdict-indicator { opacity: 0; }
 
   .core-icon-segmented-control .core-segmented-control-option {
     padding-inline: 0;
@@ -1320,6 +1328,13 @@ video {
   .core-slider:has(input:active) .core-slider-thumb { cursor: grabbing; }
   .core-slider:has(input:focus-visible) .core-slider-thumb { z-index: 1; outline: 2px solid var(--core-focus); outline-offset: 3px; }
   .core-slider:hover .core-slider-thumb { background: var(--core-action-primary-hover); }
+  .core-slider[data-size="sm"] { --core-slider-cap: 0.4375rem; }
+  .core-slider[data-size="sm"] .core-slider-track { height: 0.25rem; background: var(--core-border-interactive); }
+  .core-slider[data-size="sm"] .core-slider-thumb { inset-block: -0.3125rem; width: 0.875rem; }
+  .core-slider[data-size="sm"] .core-slider-thumb::after { content: none; }
+  .core-slider[data-size="sm"] input { inset: calc((0.25rem - var(--core-button-height)) / 2) 0; height: var(--core-button-height); }
+  .core-slider[data-size="sm"] input::-webkit-slider-thumb { width: 0.875rem; }
+  .core-slider[data-size="sm"] input::-moz-range-thumb { width: 0.875rem; }
   .core-slider[data-disabled] { opacity: 0.5; }
   .core-slider[data-disabled] input { cursor: not-allowed; }
 
@@ -1931,6 +1946,9 @@ video {
 .contents {
   display: contents;
 }
+.\!hidden {
+  display: none !important;
+}
 .hidden {
   display: none;
 }
@@ -2226,8 +2244,14 @@ video {
 .w-5 {
   width: 1.25rem;
 }
+.w-64 {
+  width: 16rem;
+}
 .w-8 {
   width: 2rem;
+}
+.w-80 {
+  width: 20rem;
 }
 .w-\[5\.5rem\] {
   width: 5.5rem;
@@ -2538,14 +2562,14 @@ video {
 .grid-cols-\[repeat\(auto-fill\2c minmax\(5rem\2c 1fr\)\)\] {
   grid-template-columns: repeat(auto-fill,minmax(5rem,1fr));
 }
-.grid-rows-\[auto_1fr\] {
-  grid-template-rows: auto 1fr;
-}
 .grid-rows-\[auto_minmax\(0\2c 1fr\)\] {
   grid-template-rows: auto minmax(0,1fr);
 }
 .grid-rows-\[minmax\(0\2c 1fr\)\] {
   grid-template-rows: minmax(0,1fr);
+}
+.grid-rows-\[minmax\(max-content\2c 1fr\)\] {
+  grid-template-rows: minmax(max-content,1fr);
 }
 .flex-col {
   flex-direction: column;
@@ -2932,10 +2956,6 @@ video {
 .p-6 {
   padding: 1.5rem;
 }
-.\!py-1 {
-  padding-top: 0.25rem !important;
-  padding-bottom: 0.25rem !important;
-}
 .px-1 {
   padding-left: 0.25rem;
   padding-right: 0.25rem;
@@ -3208,9 +3228,6 @@ video {
 .\!text-core-action {
   color: var(--core-action-primary) !important;
 }
-.text-\[color\:var\(--core-status-tone\)\] {
-  color: var(--core-status-tone);
-}
 .text-core-action {
   color: var(--core-action-primary);
 }
@@ -3237,9 +3254,6 @@ video {
 }
 .text-core-warning {
   color: var(--core-warning);
-}
-.text-inherit {
-  color: inherit;
 }
 .underline {
   text-decoration-line: underline;
@@ -3312,6 +3326,10 @@ video {
   --tw-blur: blur(8px);
   filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);
 }
+.invert {
+  --tw-invert: invert(100%);
+  filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);
+}
 .filter {
   filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);
 }
@@ -3329,6 +3347,9 @@ video {
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 150ms;
+}
+.transition-none {
+  transition-property: none;
 }
 .transition-transform {
   transition-property: transform;
@@ -3359,8 +3380,14 @@ video {
 .\[scrollbar-gutter\:stable\] {
   scrollbar-gutter: stable;
 }
+.\[sound\:fehlt\.wav\] {
+  sound: fehlt.wav;
+}
 .\[sound\:film\.mp4\] {
   sound: film.mp4;
+}
+.\[sound\:lang\.wav\] {
+  sound: lang.wav;
 }
 .\[sound\:ton\.wav\] {
   sound: ton.wav;
@@ -4837,27 +4864,45 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   from { opacity: 0; }
 }
 
-.core-mcq-option, .core-kprim-option { border: var(--core-border-width) solid var(--core-border); border-radius: var(--core-radius-panel); background: var(--core-surface); color: var(--core-text); transition: box-shadow 150ms cubic-bezier(0, 0, 0.2, 1), border-color 150ms cubic-bezier(0, 0, 0.2, 1), background-color 150ms cubic-bezier(0, 0, 0.2, 1), color 150ms ease; }
-.core-mcq-option { display: flex; width: 100%; min-height: 3rem; align-items: center; gap: var(--core-space-md); padding: var(--core-space-md) var(--core-space-lg); text-align: start; }
-.core-kprim-option { padding: var(--core-space-md) var(--core-space-lg); }
+/* Sizes of a card's options; the quiz sets its own below. */
+.core-choice-list { --core-choice-font: var(--core-weight-body) 1.0625rem/1.625rem var(--core-font-sans); --core-choice-mark: 1.25rem; --core-choice-icon: 1.5rem; container: core-choice-list / inline-size; display: grid; gap: var(--core-space-sm); min-width: 0; }
+/* The padding keeps a tall formula inside the area that scrolls sideways. */
+.core-choice-text { flex: 1; min-width: 0; margin-block: calc(-1 * var(--core-space-sm)); padding-block: var(--core-space-sm); overflow-x: auto; overflow-wrap: anywhere; color: inherit; font: var(--core-choice-font); }
+.core-choice-text > :first-child { margin-top: 0; }
+.core-choice-text > :last-child { margin-bottom: 0; }
+.core-mcq-option, .core-kprim-option { min-width: 0; padding: var(--core-space-md) var(--core-space-lg); border: var(--core-border-width) solid var(--core-border); border-radius: var(--core-radius-panel); background: var(--core-surface); color: var(--core-text); transition: border-color 150ms cubic-bezier(0, 0, 0.2, 1), background-color 150ms cubic-bezier(0, 0, 0.2, 1), color 150ms ease; }
+.core-mcq-option { display: flex; width: 100%; min-height: 3rem; align-items: center; gap: var(--core-space-md); text-align: start; }
 .core-mcq-option:not(:disabled):hover { border-color: var(--core-border-interactive); }
-:is(.core-mcq-option, .core-kprim-option):is([data-tone="selected"], [data-tone="correct"], [data-tone="missed"], [data-tone="wrong"]) { border-color: transparent; box-shadow: inset 0 0 0 2px var(--core-mcq-role); }
-:is(.core-mcq-option, .core-kprim-option)[data-tone="selected"] { --core-mcq-role: var(--core-action-primary); background: var(--core-action-soft); }
-:is(.core-mcq-option, .core-kprim-option)[data-tone="correct"] { --core-mcq-role: var(--core-success); background: var(--core-success-surface); }
-:is(.core-mcq-option, .core-kprim-option)[data-tone="missed"] { --core-mcq-role: var(--core-success); box-shadow: none; outline: 2px dashed var(--core-mcq-role); outline-offset: -2px; }
-:is(.core-mcq-option, .core-kprim-option)[data-tone="wrong"] { --core-mcq-role: var(--core-danger); background: var(--core-danger-surface); }
+/* A state is a tint or a frame, never both: tinted options were chosen, the dashed one was missed. */
+:is(.core-mcq-option, .core-kprim-option):is([data-tone="selected"], [data-tone="correct"], [data-tone="wrong"]) { border-color: transparent; }
+:is(.core-mcq-option, .core-kprim-option)[data-tone="selected"] { background: var(--core-action-soft); }
+:is(.core-mcq-option, .core-kprim-option)[data-tone="correct"] { --core-mcq-role: var(--core-success); --core-mcq-on-role: var(--core-text-on-accent); background: var(--core-success-surface); }
+.core-mcq-option[data-tone="missed"] { --core-mcq-role: var(--core-success); border-color: transparent; outline: 2px dashed var(--core-mcq-role); outline-offset: -2px; }
+:is(.core-mcq-option, .core-kprim-option)[data-tone="wrong"] { --core-mcq-role: var(--core-danger); --core-mcq-on-role: var(--core-text-on-danger); background: var(--core-danger-surface); }
 .core-mcq-option[data-tone="muted"] { color: var(--core-text-muted); }
-.core-mcq-indicator { display: grid; width: 1rem; height: 1rem; flex-shrink: 0; place-items: center; border: var(--core-border-width) solid color-mix(in srgb, var(--core-text-muted) 80%, var(--core-surface)); border-radius: var(--core-radius-marker); background: var(--core-surface); color: var(--core-text-on-accent); transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1), border-color 200ms cubic-bezier(0, 0, 0.2, 1); }
+.core-kprim-option { display: grid; gap: var(--core-space-md); }
+.core-kprim-statement { display: flex; min-width: 0; align-items: start; gap: var(--core-space-md); }
+.core-kprim-solution { display: flex; flex-wrap: wrap; align-items: center; gap: var(--core-space-xs) var(--core-space-md); font: var(--core-weight-emphasis) var(--core-type-body)/var(--core-leading-body-large) var(--core-font-sans); }
+.core-kprim-option .core-mcq-letter { line-height: 1.625rem; }
+:is([data-tone="correct"], [data-tone="wrong"]) > .core-verdict-control { background: color-mix(in srgb, var(--core-surface) 60%, transparent); }
+@container core-choice-list (min-width: 36rem) {
+  .core-kprim-option { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--core-space-lg); }
+}
+/* The host's controls line up with the card text, which its frame insets by the same amount. The frames themselves keep the full width. */
+[data-note-card] > :not(:has(iframe)) { margin-inline: clamp(1rem, 3%, 2rem); }
+.core-mcq-indicator { display: grid; width: var(--core-choice-mark); height: var(--core-choice-mark); margin-inline: calc((var(--core-choice-icon) - var(--core-choice-mark)) / 2); flex-shrink: 0; place-items: center; border: var(--core-border-width) solid color-mix(in srgb, var(--core-text-muted) 80%, var(--core-surface)); border-radius: var(--core-radius-marker); background: var(--core-surface); color: var(--core-text-on-accent); transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1), border-color 200ms cubic-bezier(0, 0, 0.2, 1); }
 .core-mcq-indicator[data-shape="dot"] { border-radius: var(--core-radius-round); }
 .core-mcq-indicator[data-shape="dot"]::after { content: ""; width: 42.86%; height: 42.86%; border-radius: inherit; background: currentColor; scale: 0; transition: scale 200ms cubic-bezier(0, 0, 0.2, 1); }
-.core-mcq-indicator > svg { width: 0.625rem; height: 0.625rem; fill: none; stroke: currentColor; stroke-width: 2.5px; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 22; stroke-dashoffset: 66; }
+.core-mcq-indicator > svg { width: 62.5%; height: 62.5%; fill: none; stroke: currentColor; stroke-width: 2.5px; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 22; stroke-dashoffset: 66; }
 .core-mcq-option[data-tone="selected"] .core-mcq-indicator { border-color: transparent; background: var(--core-action-primary); }
 .core-mcq-option[data-tone="selected"] .core-mcq-indicator[data-shape="dot"]::after { scale: 1; }
 .core-mcq-option[data-tone="selected"] .core-mcq-indicator > svg { stroke-dashoffset: 44; transition: stroke-dashoffset 150ms linear 15ms; }
-.core-mcq-state-icon { flex-shrink: 0; color: var(--core-mcq-role); }
+.core-mcq-state-icon { width: var(--core-choice-icon); height: var(--core-choice-icon); flex-shrink: 0; color: var(--core-mcq-role); }
+.core-mcq-state-icon[data-chosen="true"] { stroke: var(--core-mcq-on-role); }
+.core-mcq-state-icon[data-chosen="true"] > circle { fill: var(--core-mcq-role); stroke: var(--core-mcq-role); }
+.core-kprim-solution > .core-mcq-state-icon { width: 1.25rem; height: 1.25rem; }
 .core-mcq-letter { width: 1.25rem; flex-shrink: 0; text-align: center; font-size: 1rem; font-weight: var(--core-weight-heading); line-height: 1.75rem; color: var(--core-text-muted); transition: color 150ms ease; }
-[data-tone="selected"] .core-mcq-letter { color: var(--core-action-primary); }
-:is([data-tone="correct"], [data-tone="missed"], [data-tone="wrong"]) .core-mcq-letter { color: var(--core-mcq-role); }
+:is([data-tone="selected"], [data-tone="correct"], [data-tone="missed"], [data-tone="wrong"]) .core-mcq-letter { color: inherit; }
 
 .core-mcq-option-correct {
   animation: core-answer-pulse 360ms ease-out;
@@ -4865,14 +4910,6 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
 
 .core-mcq-option-wrong {
   animation: core-answer-shake 240ms ease-in-out;
-}
-
-.core-study-card .card-html {
-  overflow: visible;
-}
-
-.core-study-card .core-mcq-option {
-  font: var(--core-weight-emphasis) clamp(1.125rem, 1.4vw, 1.375rem)/1.4 var(--core-font-sans);
 }
 
 .core-study-settings-backdrop {
@@ -6471,13 +6508,16 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   z-index: 30;
   flex-direction: column;
   gap: 0.5rem;
-  width: calc(2.25rem + env(safe-area-inset-right));
+  width: calc(1.75rem + env(safe-area-inset-right));
   height: auto;
   padding: 1.125rem env(safe-area-inset-right) 1.125rem 0;
   border: 0;
   border-radius: var(--core-radius-panel) 0 0 var(--core-radius-panel);
   line-height: 1;
 }
+
+/* The tab stays clear of the card's text column; its touch area reaches further than it shows. */
+.core-study-ai-entry::before { position: absolute; inset-block: 0; right: 100%; width: 0.5rem; content: ""; }
 
 .core-study-ai-entry:not(:disabled) { background: var(--core-action-soft); color: var(--core-action-primary); }
 .core-study-ai-entry:not(:disabled):hover { background: color-mix(in srgb, var(--core-action-soft) 88%, var(--core-action-primary)); }
@@ -6925,7 +6965,8 @@ button.core-statistics-deck-toggle:hover { color: var(--core-text); }
 .core-quiz-question > span { min-width: 1.25rem; color: var(--core-text-muted); font: var(--core-weight-control) var(--core-type-heading-2)/var(--core-leading-heading-2) var(--core-font-sans); font-variant-numeric: tabular-nums; }
 .core-quiz-question > h4 { overflow-wrap: anywhere; }
 .core-quiz-question > [role="group"] { grid-column: 1 / -1; }
-.core-quiz-question .core-mcq-option .core-body { font: var(--core-weight-control) var(--core-type-body-large)/var(--core-leading-body-large) var(--core-font-sans); }
+.core-quiz-question > .core-choice-list { --core-choice-font: var(--core-weight-control) var(--core-type-body-large)/var(--core-leading-body-large) var(--core-font-sans); --core-choice-mark: 1rem; --core-choice-icon: 1rem; }
+.core-quiz-result-detail > .core-choice-list { --core-choice-font: var(--core-weight-body) var(--core-type-body)/var(--core-leading-body) var(--core-font-sans); --core-choice-mark: 1rem; --core-choice-icon: 1.25rem; }
 .core-quiz-bar { position: sticky; bottom: max(0.75rem, env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; gap: var(--core-space-md); min-width: 0; padding: var(--core-space-sm) var(--core-space-sm) var(--core-space-sm) var(--core-space-md); border-radius: var(--core-radius-panel); }
 /* Below 48rem the bottom navigation of the app lies over the content. */
 @media (max-width: 47.9375rem) {
@@ -7356,6 +7397,38 @@ button.core-statistics-deck-toggle:hover { color: var(--core-text); }
 .core-play-button-soft:not(:disabled) { background: var(--core-brand-secondary); color: var(--core-text); }
 .core-play-button-soft:not(:disabled):hover { background: color-mix(in srgb, var(--core-brand-secondary) 88%, var(--core-text)); }
 .core-play-button .lucide-play { margin-inline-start: 0.125rem; }
+
+/* It lies over the card, whose own colours it cannot know, so it brings its ground. */
+.core-sound-player { position: absolute; pointer-events: auto; display: flex; align-items: center; overflow: hidden; border-radius: var(--core-radius-round); padding-inline: 0.375rem; background: var(--core-surface-hover); color: var(--core-text); container-type: inline-size; }
+.core-sound-player .lucide-pause { fill: currentColor; }
+.core-sound-button.core-action-ghost { flex: none; border-radius: var(--core-radius-round); }
+.core-sound-button.core-action-ghost svg { width: 1.125rem; height: 1.125rem; }
+.core-sound-button.core-action-ghost:is(:not(:disabled):hover, [data-state="open"]) { background: var(--core-border-interactive); }
+/* The times stand below the line, so it stays long enough to seek in a narrow card. */
+.core-sound-progress { display: grid; flex: 1; gap: 0.5rem; min-width: 0; padding: 0.375rem var(--core-space-sm) 0; }
+.core-sound-times { display: flex; height: 1rem; flex-wrap: wrap; justify-content: space-between; overflow: hidden; -moz-column-gap: 0.25rem; column-gap: 0.25rem; white-space: nowrap; font: 500 var(--core-type-caption)/1rem var(--core-font-sans); font-variant-numeric: tabular-nums; }
+.core-sound-times > span { overflow: hidden; text-overflow: ellipsis; }
+.core-sound-failed { flex: 1; min-width: 0; overflow: hidden; padding-inline: var(--core-space-sm); font: 500 var(--core-type-caption)/var(--core-leading-caption) var(--core-font-sans); }
+/* The card shows before its files are read, so this waits a moment. */
+.core-sound-missing { animation: core-sound-missing 1ms 600ms both; }
+@keyframes core-sound-missing { from { visibility: hidden; } }
+/* In a table cell two times of more than an hour fit side by side; where they do not, the total wraps out of sight. */
+@container (max-width: 16rem) {
+  .core-sound-progress { padding-inline: var(--core-space-xs); }
+  .core-sound-button.core-action-ghost { width: var(--core-button-height); min-width: 0; padding-inline: 0; }
+}
+@media (pointer: fine) { @container (max-width: 12.5rem) { .core-sound-button.core-action-ghost { width: 2rem; } } }
+/* A column too narrow to seek in keeps the buttons. */
+@container (max-width: 10rem) { .core-sound-progress { display: none; } .core-sound-button { margin-inline: auto; } }
+.core-sound-volume { padding: 0.375rem 0.625rem 0.25rem; }
+/* Room for the slider's touch height, so it takes no tap meant for the row below. */
+.core-sound-volume .core-slider-track { margin-block: 0.75rem; }
+.core-sound-row { display: flex; min-height: var(--core-menu-row-height); align-items: center; gap: 0.625rem; padding-inline: 0.625rem; color: var(--core-text); font: var(--core-weight-control) var(--core-type-body)/var(--core-leading-body) var(--core-font-sans); }
+.core-sound-row > svg { flex: none; color: var(--core-text-muted); }
+.core-sound-row > :last-child { margin-inline-start: auto; }
+.core-sound-rates { width: 100%; }
+.core-sound-rates .core-segmented-control-option { padding-inline: 0; }
+@media (max-width: 30rem), (pointer: coarse) { .core-sound-rates { height: auto; grid-auto-flow: row; grid-auto-rows: 2.75rem; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .dashboard-pin-replace { display: grid; gap: var(--core-space-sm); }
 .dashboard-widget .core-section-header { min-height: 1.5rem; }
 .dashboard-widget .core-section-header .core-action-ghost { margin-block: -0.375rem; margin-inline-end: -0.5rem; }
@@ -8774,6 +8847,10 @@ thead[data-stuck] > tr > th {
     margin-top: calc(calc(1.5rem + var(--core-border-width) - var(--core-dialog-corner-inset)) * -1);
   }
 
+  .sm\:mb-2 {
+    margin-bottom: 0.5rem;
+  }
+
   .sm\:block {
     display: block;
   }
@@ -8904,10 +8981,6 @@ thead[data-stuck] > tr > th {
 
   .sm\:justify-center {
     justify-content: center;
-  }
-
-  .sm\:justify-items-end {
-    justify-items: end;
   }
 
   .sm\:gap-2 {
@@ -9503,6 +9576,15 @@ thead[data-stuck] > tr > th {
   }
 }
 
+.\[\&\>summary\:hover\]\:bg-transparent>summary:hover {
+  background-color: transparent;
+}
+
+.\[\&\>summary\]\:-my-1>summary {
+  margin-top: -0.25rem;
+  margin-bottom: -0.25rem;
+}
+
 .\[\&\>svg\]\:relative>svg {
   position: relative;
 }
@@ -9555,6 +9637,13 @@ thead[data-stuck] > tr > th {
 
 .\[\&_svg\]\:animate-spin svg {
   animation: spin 1s linear infinite;
+}
+
+@media(pointer:coarse) {
+
+  .\[\@media\(pointer\:coarse\)\]\:has-\[details\]\:mb-3:has(details) {
+    margin-bottom: 0.75rem;
+  }
 }
 
 @media(pointer:fine) {
@@ -10083,6 +10172,15 @@ body { margin: 0; color: var(--core-text); background: var(--core-canvas); font:
 }
 @media print { .docs-sidebar { display: none; } .docs-frame { display: block; padding: 0; } .docs-document { max-width: none; } }
 
+.atlas-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 390px)); gap: var(--core-space-md); margin-bottom: var(--core-space-md); }
+.atlas-pair figcaption { color: var(--core-text-secondary); margin-bottom: var(--core-space-xs); }
+.atlas-pair figure > div { background: var(--atlas-image) var(--atlas-x, left) var(--atlas-y, top) / 200% 200% no-repeat; outline: 1px solid var(--core-border); }
+.atlas-pair figure + figure { --atlas-x: right; }
+[data-core-theme="dark"] .atlas-pair { --atlas-y: bottom; }
+@media (max-width: 1050px) {
+  .docs-sidebar:has([href="kartenatlas.html"][aria-current]):has(#docs-search:not(:placeholder-shown)) .docs-panel-links a[data-depth="3"]:not([hidden]) { display: block; }
+}
+
 .catalog { font-family: var(--core-font-sans); color: var(--core-text); }
 .catalog code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .84em; }
 
@@ -10182,7 +10280,6 @@ body:has([aria-modal="true"]) .catalog-product-flow > section { height: 100dvh; 
 .catalog-inventory td:first-child { min-width: 120px; }
 .catalog-inventory td:nth-child(2) { min-width: 150px; }
 .catalog-inventory a { color: var(--core-action-primary); }
-.catalog details ul { padding-left: 18px; list-style: disc; }
 .catalog-shell-preview { position: fixed; inset: 0; z-index: 70; background: var(--core-canvas); overflow: auto; }
 .catalog-shell-content { padding: 100px 24px; min-width: 0; }
 .catalog-shell-content h2 { margin-bottom: 24px; }
@@ -10206,7 +10303,7 @@ html { scroll-behavior: smooth; }
 /* The preview harness has no jump links; smooth scrolling would only delay its pointer interactions. */
 html:has(.catalog-preview) { scroll-behavior: auto; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-</style></head><body><div class="docs-frame"><aside class="docs-sidebar"><nav class="docs-panel docs-pages" aria-label="Doku-Seiten"><div class="docs-panel-head"><a class="docs-brand" href="index.html">CoRe <span>Docs</span></a><button type="button" id="docs-theme" aria-label="Dark Mode einschalten" style="color:var(--core-text)" class="core-action-ghost min-w-button p-2 size-button shrink-0 rounded-control"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg></button></div><div class="docs-panel-links"><a href="index.html">Docs</a><a href="specs.html">Specs</a><a href="journeys.html">Journeys</a><a href="ui-elements.html">UI-Elements</a><a href="card-types.html">Kartenbausteine</a><a href="ai-eval.html">KI-Eval</a><a href="reference.html" aria-current="page">Referenz</a></div></nav><div class="docs-panel docs-search-panel" role="search"><label class="catalog-search"><span class="catalog-search-label">Referenz durchsuchen</span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><input id="docs-search" type="search" placeholder="Modul, Entscheidung …" autocomplete="off"></label><p id="docs-search-count" class="docs-count" role="status"></p></div><nav class="docs-panel docs-toc" aria-label="Inhalt"><strong>Inhalt</strong><div id="docs-toc" class="docs-panel-links"></div></nav></aside><main class="docs-main"><article id="architecture--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="architecture.md">architecture.md</a></p><h1 id="architecture--core-architektur" class="core-heading-1" tabindex="-1">CoRe-Architektur <a class="docs-anchor" href="#architecture--core-architektur" aria-label="Link zu CoRe-Architektur">#</a></h1>
+</style></head><body><div class="docs-frame"><aside class="docs-sidebar"><nav class="docs-panel docs-pages" aria-label="Doku-Seiten"><div class="docs-panel-head"><a class="docs-brand" href="index.html">CoRe <span>Docs</span></a><button type="button" id="docs-theme" aria-label="Dark Mode einschalten" style="color:var(--core-text)" class="core-action-ghost min-w-button p-2 size-button shrink-0 rounded-control"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg></button></div><div class="docs-panel-links"><a href="index.html">Docs</a><a href="specs.html">Specs</a><a href="journeys.html">Journeys</a><a href="ui-elements.html">UI-Elements</a><a href="card-types.html">Kartenbausteine</a><a href="kartenatlas.html">Kartenatlas</a><a href="ai-eval.html">KI-Eval</a><a href="reference.html" aria-current="page">Referenz</a></div></nav><div class="docs-panel docs-search-panel" role="search"><label class="catalog-search"><span class="catalog-search-label">Referenz durchsuchen</span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><input id="docs-search" type="search" placeholder="Modul, Entscheidung …" autocomplete="off"></label><p id="docs-search-count" class="docs-count" role="status"></p></div><nav class="docs-panel docs-toc" aria-label="Inhalt"><strong>Inhalt</strong><div id="docs-toc" class="docs-panel-links"></div></nav></aside><main class="docs-main"><article id="architecture--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="architecture.md">architecture.md</a></p><h1 id="architecture--core-architektur" class="core-heading-1" tabindex="-1">CoRe-Architektur <a class="docs-anchor" href="#architecture--core-architektur" aria-label="Link zu CoRe-Architektur">#</a></h1>
 <p><strong>Rolle:</strong> Aufbau der Codebase, Eigentümer, Invarianten und öffentliche Schnittstellen.
 Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#status--document">Status</a>. Betrieb: <a href="reference.html#operations--document">Operations</a>. Abwägungen: <a href="reference.html#decisions--document">Entscheidungen</a>. Offene Umbauten: <a href="index.html#todo--document">TODO</a>. Anki-Format: <a href="reference.html#anki-format-analysis--document">Anki-Referenz</a>.</p>
 <h2 id="architecture--systembild" class="core-heading-2" tabindex="-1">Systembild <a class="docs-anchor" href="#architecture--systembild" aria-label="Link zu Systembild">#</a></h2>
@@ -10335,11 +10432,11 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="architecture--kartendarstellung" class="core-heading-2" tabindex="-1">Kartendarstellung <a class="docs-anchor" href="#architecture--kartendarstellung" aria-label="Link zu Kartendarstellung">#</a></h2>
 <ul>
 <li><code>notePresentation.ts</code> rendert validierte <code>Note</code>/<code>Card</code>-Paare asynchron. Das Ergebnis trägt <code>srcdoc</code>, zugänglichen Text, Medienverweise, Interaktionen, Diagnosen und das Layout <code>core</code> oder <code>original</code>.</li>
-<li><code>presentationFrame.ts</code> besitzt das gemeinsame CSP-Gerüst und die Auflösung zu <code>blob:</code>/<code>data:</code>-URLs. <code>CardPresentationSurface</code> zeigt das Ergebnis im Sandbox-Iframe; Schriften kommen als <code>blob:</code> vom Host; der Rahmen lädt nichts nach. Vor dem Anzeigen begrenzt <code>limitNesting</code> (<code>frameNesting.ts</code>), wie tief Raster und Elemente verschachtelt sind (ADR-064). Eingebettete Webseiten macht die Bereinigung über <code>embeddedPages.ts</code> zu Links (ADR-065).</li>
+<li><code>presentationFrame.ts</code> besitzt das gemeinsame CSP-Gerüst und die Auflösung zu <code>blob:</code>/<code>data:</code>-URLs. <code>CardPresentationSurface</code> zeigt das Ergebnis im Sandbox-Iframe; Schriften kommen als <code>blob:</code> vom Host; der Rahmen lädt nichts nach. Vor dem Anzeigen begrenzt <code>limitNesting</code> (<code>frameNesting.ts</code>), wie tief Raster und Elemente verschachtelt sind (ADR-064). Eingebettete Webseiten macht die Bereinigung über <code>embeddedPages.ts</code> zu Links (ADR-065). Töne spielt der Host: Der Rahmen hält nur ihre Stelle frei (<code>placeSounds</code>), <code>CardSoundPlayer</code> liegt darüber.</li>
 <li><code>ui/NoteCardContent.tsx</code> ist der einzige Host für Review, Vorschau, Kartenverwaltung, Erstellung und Importvorschau und besitzt nur transienten Zustand. Medien nennt <code>shownMedia</code>: die des Inhalts und die seines Notiztyps. Sein Wurzelelement nennt Inhalt, Karte und Revisionen als <code>data-*</code> (Feedback).</li>
 <li>Feld-HTML durchläuft <code>sanitizeNoteHtml</code>, beim Speichern generisch übersetzter Notizen <code>sanitizeStyledNoteHtml</code>, das ihre Inline-Gestaltung für das Originallayout behält; Vorlagen-HTML durchläuft <code>sanitizeLayoutHtml</code> (<code>htmlSafety.ts</code>). Eingabevergleich und Auswahlauswertung bleiben reine Helfer des Renderers.</li>
 <li><code>safeTemplate.ts</code> liefert mit <code>visibleTemplate</code> die Vorlage ohne Scripts, Bedienelemente und alles, was ihr CSS auf der Seite versteckt, aber mit den Wörtern aus <code>::before</code> und <code>::after</code>. <code>visibleField</code> wertet dasselbe CSS im Inhalt eines Felds aus. Daraus bestimmt der Übersetzer die Fragefelder und der Renderer den Vorlagenaufbau im CoRe-Design; Varianten und die Feldliste folgen den Feldrollen.</li>
-<li>Originallayout (ADR-047): Die Regel steht einmal in <code>originalLayout.ts</code>, das auch der Importbericht nutzt. Der Host liest Vorlage und Stapelpfad über <code>NoteLayoutContext</code>, den die App an die replizierten <code>noteTypeSources</code> und die Importvorschau an ihre Vorlage bindet; bei leerer Vorderseite gilt das CoRe-Design mit Diagnose. Unter dem CSS des Stapels liegt Ankis Grundgestaltung aus <code>presentationFrame.ts</code> (Schriftgröße, Ränder, Links, Hintergrund), weil Vorlagen darauf aufbauen.</li>
+<li>Originallayout (ADR-047): Die Regel steht einmal in <code>originalLayout.ts</code>, das auch der Importbericht nutzt. Der Host liest Vorlage und Stapelpfad über <code>NoteLayoutContext</code>, den die App an die replizierten <code>noteTypeSources</code> und die Importvorschau an ihre Vorlage bindet; bei leerer Vorderseite gilt das CoRe-Design mit Diagnose. Unter dem CSS des Stapels liegt Ankis Grundgestaltung aus <code>presentationFrame.ts</code> (Ränder, Links, Hintergrund), weil Vorlagen darauf aufbauen. CoRes Typografie und Abstände setzt <code>cardTypography.ts</code> in CSS und HTML der Vorlage ein, die Bedienelemente der Scripts ordnet <code>cardControls.ts</code> ein. Über Farben entscheidet <code>cardColors.ts</code> erst im Rahmen, weil nur der Browser die wirksamen kennt. Alles gilt nur für die Anzeige; Vorlage und Felder bleiben, wie sie importiert wurden.</li>
 <li>Karten-Scripts (ADR-064): <code>renderCard</code> gibt beide Seiten in Ankis Markup an <code>CardScripts</code> (<code>cardScriptProtocol.ts</code>) und macht aus dem Ergebnis über <code>sanitizeScriptedHtml</code> das Originallayout. <code>apps/web/src/cardScripts.ts</code> liefert Startwert, Dateien des Pakets und Klicks und lädt den Worker mit <code>cardScriptEngine.wasm</code> erst bei der ersten Karte, die ihn braucht, oder mit dem Offline-Download eines Stapels. Jede Karte bekommt eine frische Kopie des vorbereiteten Speichers; ein Klick setzt eine Kopie des Stands fort, den er sonst neu abspielen würde. Klicks kommen vor Karten dran, die nur vorbereitet werden. <code>packages/core/engine/</code> hält die Quellen dieser Datei: C-Anbindung, Zählwerk und das nachgebildete Dokument (<code>document.ts</code>), das im Interpreter läuft und keinen App-Code importiert. Bedienbare Elemente tragen im Rahmen <code>data-core-target</code>; <code>CardPresentationSurface</code> meldet Klicks darauf an den Host, der die Karte neu rendert.</li>
 <li>Eigene Elemente und Attribute eines Autors stehen im Rahmen unter Namen mit Bindestrich (<code>x-…</code>, <code>data-x-…</code>), denen kein Browser je eine Bedeutung gibt; das CSS folgt.</li>
 <li>Vorgerenderte Ergebnisse und aufgelöste Medien werden je Inhaltsobjekt bzw. Medienmenge geteilt; Varianten sind eigene Objekte und teilen nichts mit ihrem Original.</li>
@@ -10552,6 +10649,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li>Rust (<code>packages/core/rust</code>, ADR-063) entpackt Zstandard, liest die SQLite-Datei und gibt Blöcke aus höchstens 500 Notizen mit allen ihren Karten und Bewertungen aus. Jeder Block lässt sich allein übersetzen: <code>translatePackageFile</code> verteilt sie bei Paketen mit mehr als 16 Blöcken auf zwei <code>apkgTranslationWorker</code> und fügt die Teile in Paketreihenfolge zusammen. Alle Threads leiten die IDs von Stapeln und Notiztypen aus demselben Startwert ab. Fertige Teile liegen bei großen Paketen gepackt im Speicher.</li>
 <li><code>ankiCollection.ts</code> ist der einzige Aufrufer des WebAssembly-Moduls. Größen und Verweise aus dem Paket sind bis zu ihrer Prüfung unglaubwürdig; ein beschädigtes Paket endet mit einer Meldung. Je Paket entsteht eine eigene Instanz, ihr Speicher geht mit ihr.</li>
 <li>Beim Commit reicht der Worker Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker. Der schreibt die ersten Karten sofort und danach bis zu vier Chunks samt Suchtext (ohne DOM) und Outbox je Transaktion, solange kein anderer Aufruf wartet. Der Main Thread speichert daneben die SHA-1-geprüften Medien in Gruppen und zeigt den Fortschritt. Ein Medienfehler beendet den Import erst nach den Karten.</li>
+<li><code>ApkgTranslationReport</code> nennt Zahlen und Befunde je Notiztyp; Texte und Reihenfolge des Importberichts bildet daraus allein <code>apkgImportReport.ts</code>, gleich für Vorschau und Abschluss. Der Bericht lebt nur in der Importsitzung und wird nicht gespeichert.</li>
 <li>Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen oder Abmelden laufen nur Outbox und Medienqueue weiter. <code>interruptedImport</code> (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.</li>
 </ul>
 <h3 id="architecture--reimport" class="core-heading-3" tabindex="-1">Reimport <a class="docs-anchor" href="#architecture--reimport" aria-label="Link zu Reimport">#</a></h3>
@@ -10849,12 +10947,16 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Kartenrenderer, Formelreserve, CSP-Rahmen, Regel des Originallayouts, Sanitizer</td>
 </tr>
 <tr>
+<td><code>cardTypography.ts</code>, <code>cardTables.ts</code>, <code>cardColors.ts</code>, <code>cardControls.ts</code>, <code>deckOptions.ts</code>, <code>occlusionMarkup.ts</code></td>
+<td>Anpassung importierter Karten an CoRe: Schrift und Abstände, Tabellen, lesbare Farben, Bedienelemente und Antwortknöpfe der Scripts; Masken der Bildverdeckung</td>
+</tr>
+<tr>
 <td><code>cardScripts.ts</code>, <code>cardScriptWorker.ts</code>, <code>cardScriptEngine.ts</code>, <code>cardScriptProtocol.ts</code>, <code>packages/core/engine/</code></td>
 <td>Scripts importierter Karten: Client, Worker, Interpreter, Vertrag und Quellen des Interpreters</td>
 </tr>
 <tr>
-<td><code>apkgImport.ts</code>, <code>apkgNoteTranslation.ts</code>, <code>importRetranslation.ts</code></td>
-<td>APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung</td>
+<td><code>apkgImport.ts</code>, <code>apkgNoteTranslation.ts</code>, <code>importRetranslation.ts</code>, <code>apkgImportReport.ts</code></td>
+<td>APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung, Texte des Importberichts</td>
 </tr>
 <tr>
 <td><code>apkgImportInternal.ts</code>, <code>apkgImportGraph.ts</code>, <code>apkgTranslation.ts</code></td>
@@ -11045,7 +11147,8 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="decisions--adr-045--tags-flaggen-und-lernbremse-ankitreu-speichern" class="core-heading-2" tabindex="-1">ADR-045 — Tags, Flaggen und Lernbremse ankitreu speichern <a class="docs-anchor" href="#decisions--adr-045--tags-flaggen-und-lernbremse-ankitreu-speichern" aria-label="Link zu ADR-045 — Tags, Flaggen und Lernbremse ankitreu speichern">#</a></h2>
 <p>Tags dürfen weder Inhaltsänderungen vortäuschen noch beim Reimport verloren gehen. Deshalb bleiben Anki-Semantik und Rohwerte erhalten. Der Abgleich nutzt den letzten Import als dritte Vergleichsbasis. Flaggennamen fehlen im APKG.</p>
 <h2 id="decisions--adr-047--originallayout-importierter-karten" class="core-heading-2" tabindex="-1">ADR-047 — Originallayout importierter Karten <a class="docs-anchor" href="#decisions--adr-047--originallayout-importierter-karten" aria-label="Link zu ADR-047 — Originallayout importierter Karten">#</a></h2>
-<p>Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Vorlagen mit Scripts folgen ADR-064. Die <a href="specs.html#specs--kartendarstellung">Darstellungsregeln</a> gelten geräteübergreifend.</p>
+<p>Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Vorlagen mit Scripts folgen ADR-064.</p>
+<p>Unverändert wirken viele Vorlagen fremd und sind klein oder kontrastarm; ganz im CoRe-Design verlieren sie, was ihr Autor damit zeigt. CoRe mischt deshalb automatisch: Alltagsschriften, Größen, Abstände, Bedienelemente und zu schwache Kontraste folgen CoRe. Was der Autor sichtbar gewählt hat (Farbtöne, Kästen, besondere Schriften, Reihenfolge, Hervorhebungen), bleibt, ebenso jede Funktion; im Zweifel ändert CoRe nichts. Text, den der Autor versteckt, bleibt versteckt. Es gibt keinen Umschalter und keine Regel nach Stapelnamen. Die <a href="specs.html#specs--kartendarstellung">Darstellungsregeln</a> gelten geräteübergreifend.</p>
 <h2 id="decisions--adr-048--kartensuche-lokal-über-den-vollständigen-katalog" class="core-heading-2" tabindex="-1">ADR-048 — Kartensuche lokal über den vollständigen Katalog <a class="docs-anchor" href="#decisions--adr-048--kartensuche-lokal-über-den-vollständigen-katalog" aria-label="Link zu ADR-048 — Kartensuche lokal über den vollständigen Katalog">#</a></h2>
 <p>Netzlaufzeit verhindert schnelle interaktive Suche. Gesucht wird deshalb nur lokal in einem Speicherindex über den Katalog. Eine zweite Suche in der Cloud für den unvollständigen Katalog entfiel (ADR-060): Sie musste jede Suchregel doppelt führen, und das Verzeichnis ist nach Sekunden vollständig. Die Dublettensuche braucht den vollständigen Katalog. Feldtexte werden pro Inhalt übertragen, damit Bewertungen sie nicht erneut laden.</p>
 <p><code>prop:r</code> (Abrufwahrscheinlichkeit) entfällt, weil sie sich mit der Uhrzeit ändert; <code>is:buried</code> umfasst nur manuell zurückgestellte Karten, weil zurückgestellte Geschwister erst beim Aufbau der Sitzung entstehen. <code>npm run benchmark:search</code> hält das Budget fest (p95 höchstens 100 ms, erste Suche höchstens 250 ms bei 50.000 Karten).</p>
@@ -11124,7 +11227,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <p>Entscheidung des Nutzers vom 25.12.2026 zu importierten Karten.</p>
 <ul>
 <li><strong>Webinhalte werden Links.</strong> Ein eingebetteter Rahmen lädt von selbst und erfährt, wer wann welche Karte lernt; ihn wegzulassen verschweigt Lerninhalt. <code>embeddedPages.ts</code> setzt deshalb an seine Stelle einen Link, ohne Vorschaubild und ohne Anfrage. Die Bereinigung wandelt um, damit Import, Editor und Anzeige dasselbe zeigen. Als Text eingefügter Einbettungscode wird nur bei YouTube ein Link: Anderer Code kann das sein, was die Karte lehrt. Ein Karten-Script findet den Rahmen noch vor, denn einen Link an seiner Stelle könnte es still übergehen; ersetzt wird erst danach. Greift es in die Seite hinein, wartet es auf Nachrichten oder ändert es die Adresse, endet der Lauf. Ein Rahmen, den die Karte verbirgt, ergibt keinen Link; auf seine Nachrichten zu warten beendet den Lauf ebenso, denn auch er kann Inhalt liefern.</li>
-<li><strong>Warnbilder bleiben bis zum Antippen unscharf</strong>, wenn die Vorlage <code>.blur</code> wirklich als Unschärfe eines Bilds definiert. Die Klasse allein genügt nicht, weil sie anderswo etwas anderes heißt. Im Karten-HTML steht nur, dass das Bild verhüllt ist; ob es offen ist, weiß allein <code>CardPresentationSurface</code>, für diese eine Anzeige.</li>
+<li><strong>Warnbilder bleiben bis zum Antippen unscharf</strong>, wenn die Vorlage <code>.blur</code> wirklich als Unschärfe eines Bilds definiert. Die Klasse allein genügt nicht, weil sie anderswo etwas anderes heißt; nur wenn die Vorlage nicht zu lesen ist, bleibt das Bild vorsorglich unscharf. Im Karten-HTML steht nur, dass das Bild verhüllt ist; ob es offen ist, weiß allein der Host (<code>CardPresentationSurface</code>, für Antwortoptionen <code>NoteCardContent</code>), für diese eine Anzeige.</li>
 <li><strong>Überschriften des Autors</strong> ersetzen im CoRe-Design den Feldnamen. Die Vorlage beschriftet Felder für Menschen, der Feldname ist oft ein Kürzel.</li>
 <li><strong>Countdowns entfallen</strong> ohne leere Stelle; CoRe hat keine Zeitvorgabe je Karte.</li>
 </ul>
@@ -11274,6 +11377,10 @@ Rasterumbrüche und beide Themes.</p>
 scheitert dann mit „Zugriff auf einen Socket … unzulässig“. Ohne Systemeingriff
 hilft, die Ports in <code>supabase/config.toml</code> für den Lauf zu verschieben und die
 Datei danach zurückzusetzen; die Testskripte lesen URLs aus <code>supabase status</code>.</p>
+<h3 id="test-portfolio--kartenatlas" class="core-heading-3" tabindex="-1">Kartenatlas <a class="docs-anchor" href="#test-portfolio--kartenatlas" aria-label="Link zu Kartenatlas">#</a></h3>
+<p>Der <a href="kartenatlas.html">Kartenatlas</a> zeigt dieselben selbst erstellten Notizen in Anki und CoRe, jeweils vor und nach dem Aufdecken. Die Beispiele decken typische Darstellungsformen ab. Sie messen weder deren Häufigkeit noch die Bedienung. Ankizin und Ankiphil sind durch eigene, vereinfachte Vorlagen vertreten. Die Aufnahmen zeigen den ersten Zustand ohne weitere Klicks. Beim Eingabebeispiel wird vor dem Aufdecken „Hous“ eingegeben.</p>
+<p>Für neue Aufnahmen lokal Python mit <code>anki==26.5</code> und Pillow 12.3, den entpackten Webordner aus <code>aqt==26.5</code> und Playwright mit Chromium verwenden. Im Projektstamm <code>python scripts/create_card_atlas.py &lt;Pfad-zu-_aqt/data/web&gt;</code> ausführen. Die temporäre Anki-Sammlung liefert die Referenz und das APKG für den regulären CoRe-Import. Chromium zeigt Ankis Reviewer mit lokalem Webinhalt und die CoRe-Lernkarte. Die Anki-Eingabe ist für die Aufnahme nachgebildet, den Vergleich berechnet Anki selbst.</p>
+<p>Nach Änderungen an Beispielen oder Renderer die Bilder in beiden Modi prüfen und mit <code>npm run docs:build</code> die Leseseiten erneuern. Der normale Dokumentationsbuild verwendet nur die gespeicherten Aufnahmen und braucht keine lokale Anki-Installation.</p>
 <h2 id="test-portfolio--visuelle-pflichtmatrix" class="core-heading-2" tabindex="-1">Visuelle Pflichtmatrix <a class="docs-anchor" href="#test-portfolio--visuelle-pflichtmatrix" aria-label="Link zu Visuelle Pflichtmatrix">#</a></h2>
 <p>Jede visuelle UI-Änderung wird in den Viewports ihrer Stufe gerendert und anhand
 von Screenshots geprüft. Die Matrix gilt für alle betroffenen Ansichten und
@@ -11760,6 +11867,12 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td><code>integration</code></td>
 <td>Karten-Scripts (ADR-064): dieselben Bytes wie in Node, auch nach fortgesetzten Klicks, nachgespielte Klicks, Bedienbarkeit bei Endlosschleife, Rekursion und Speicherbombe im Worker, keine Anfrage nach außen, Rückfrage bei Links mit Kartentext, Warnbilder unscharf bis zum Antippen (ADR-065), keine Fläche über der App; tief verschachtelte Kartenrahmen.</td>
 <td>Chromium, WebKit, generierte Doku</td>
+</tr>
+<tr>
+<td><code>tests/e2e/card-colors.spec.ts</code></td>
+<td><code>integration</code></td>
+<td>Lesbare Farben im Originallayout (ADR-047): Kontrast in beiden Designs, eigene Dunkelfassung bleibt, versteckter Text bleibt versteckt.</td>
+<td>Chromium, WebKit</td>
 </tr>
 <tr>
 <td><code>tests/e2e/replica-crash.spec.ts</code></td>

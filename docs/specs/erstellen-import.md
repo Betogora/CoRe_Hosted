@@ -50,7 +50,7 @@ Gruppe: Synchronisierung ins Konto
 
 - Pakete über 2 GiB weist CoRe ab.
 - Die Analyse ist abbrechbar, nicht die Übernahme.
-- Der Bericht nennt Umfang und Probleme (nur generisch oder nicht Übernommenes, fehlende Medien), nicht jeden Notiztyp; die Vorschau zeigt Beispielkarten wie im Review, ohne technische Kennungen.
+- Der Bericht nennt Umfang und Probleme (nur generisch oder nicht Übernommenes, fehlende Medien) mit den betroffenen Notiztypen, vor und direkt nach der Übernahme gleich. Vorher lassen sich alle Notiztypen nachschlagen, auch welche ihrer Felder nur beim Bearbeiten sichtbar sind. Die Vorschau zeigt Beispielkarten wie im Review, ohne technische Kennungen.
 - Jede Anki-Notiz wird ein Inhalt, jede Anki-Karte eine CoRe-Karte; die Stapelhierarchie bleibt vollständig.
 - Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg führt zum importierten Stapel. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.
 - Medien werden erst bei der Übernahme gelesen und gegen ihre Prüfsumme geprüft.

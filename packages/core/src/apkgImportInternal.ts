@@ -317,6 +317,10 @@ async function parseAnkiPackageMetadata(archive: ZipArchive) {
 
 export const ANKI_PACKAGE_MAX_BYTES = 2 * 1024 ** 3;
 
+export function assertAnkiPackageSize({ size }: Pick<Blob, "size">) {
+  if (size > ANKI_PACKAGE_MAX_BYTES) throw new Error("Die Datei ist zu groß (höchstens 2 GB). Exportiere in Anki einzelne Stapel.");
+}
+
 interface AnkiPackageMediaEntry {
   name: string;
   sha1: string;
@@ -423,7 +427,7 @@ export async function openAnkiPackage(file: Blob & { name: string }, onStep: (st
   detected: AnkiCollection["counts"];
 }> {
   if (!/\.(?:apkg|colpkg)$/i.test(file.name)) throw new Error("Hier gehen nur Anki-Pakete (.apkg, .colpkg).");
-  if (file.size > ANKI_PACKAGE_MAX_BYTES) throw new Error("Die Datei ist zu groß (höchstens 2 GB). Exportiere in Anki einzelne Stapel.");
+  assertAnkiPackageSize(file);
   onStep("validate");
   const archive = await readZipArchive(file);
   onStep("collection");

@@ -92,6 +92,14 @@ scheitert dann mit „Zugriff auf einen Socket … unzulässig“. Ohne Systemei
 hilft, die Ports in `supabase/config.toml` für den Lauf zu verschieben und die
 Datei danach zurückzusetzen; die Testskripte lesen URLs aus `supabase status`.
 
+### Kartenatlas
+
+Der [Kartenatlas](kartenatlas.html) zeigt dieselben selbst erstellten Notizen in Anki und CoRe, jeweils vor und nach dem Aufdecken. Die Beispiele decken typische Darstellungsformen ab. Sie messen weder deren Häufigkeit noch die Bedienung. Ankizin und Ankiphil sind durch eigene, vereinfachte Vorlagen vertreten. Die Aufnahmen zeigen den ersten Zustand ohne weitere Klicks. Beim Eingabebeispiel wird vor dem Aufdecken „Hous“ eingegeben.
+
+Für neue Aufnahmen lokal Python mit `anki==26.5` und Pillow 12.3, den entpackten Webordner aus `aqt==26.5` und Playwright mit Chromium verwenden. Im Projektstamm `python scripts/create_card_atlas.py <Pfad-zu-_aqt/data/web>` ausführen. Die temporäre Anki-Sammlung liefert die Referenz und das APKG für den regulären CoRe-Import. Chromium zeigt Ankis Reviewer mit lokalem Webinhalt und die CoRe-Lernkarte. Die Anki-Eingabe ist für die Aufnahme nachgebildet, den Vergleich berechnet Anki selbst.
+
+Nach Änderungen an Beispielen oder Renderer die Bilder in beiden Modi prüfen und mit `npm run docs:build` die Leseseiten erneuern. Der normale Dokumentationsbuild verwendet nur die gespeicherten Aufnahmen und braucht keine lokale Anki-Installation.
+
 ## Visuelle Pflichtmatrix
 
 Jede visuelle UI-Änderung wird in den Viewports ihrer Stufe gerendert und anhand
@@ -291,6 +299,7 @@ Dateireihenfolge noch frischen Prozess voraus.
 | `tests/e2e/note-presentation.spec.ts` | `integration` | Katalog-Kartenbausteine: Eintippen, Auswahlmodi, Hinweise, Script-CSP, Formelschriften, Medien, Sprachausgabe, Textauswahl ohne Einblendung. | Chromium, WebKit, generierte Doku |
 | Kartenlebenszyklus, Batch-Erstellung, Stapel-IA und URL-Kontext | `integration` | Jede Kartenform als eigenständige Karte durch Erstellung, Bearbeitung, Persistenz und Review; Begraben reloadfest; Reimport erhält Lernstand; Batch, Löschen, Undo, Importzustände; URL-, Reload- und History-Kontext. | Chromium, Docker, lokales Supabase |
 | `tests/e2e/card-scripts.spec.ts` | `integration` | Karten-Scripts (ADR-064): dieselben Bytes wie in Node, auch nach fortgesetzten Klicks, nachgespielte Klicks, Bedienbarkeit bei Endlosschleife, Rekursion und Speicherbombe im Worker, keine Anfrage nach außen, Rückfrage bei Links mit Kartentext, Warnbilder unscharf bis zum Antippen (ADR-065), keine Fläche über der App; tief verschachtelte Kartenrahmen. | Chromium, WebKit, generierte Doku |
+| `tests/e2e/card-colors.spec.ts` | `integration` | Lesbare Farben im Originallayout (ADR-047): Kontrast in beiden Designs, eigene Dunkelfassung bleibt, versteckter Text bleibt versteckt. | Chromium, WebKit |
 | `tests/e2e/replica-crash.spec.ts` | `integration` | Ein Tab endet mitten in einer Transaktion, die größer als der SQLite-Seitencache ist: Der andere liest danach den letzten vollständigen Stand, `integrity_check` ist fehlerfrei. | Chromium |
 | Lerninhalte (`learning-summaries`, `mindmaps`, `[Vertrag: Lerninhalte]`) | `integration` | Bedienung, Speicherfehler und Reload der Panels; Tabs per URL, Entwurfsschutz, KI-Fassung mit nachgebildeter Route, Kontobindung; `apps/web/src/latestSaver.test.ts` sichert Autospeichern. | Chromium; App-Verträge mit Supabase |
 | Übrige Playwright-Flows | `integration` | Auth-Resilienz, Navigation, Neuplanung, Accessibility-Smokes, Einstellungen, Hierarchie, Konflikte, Fehlerzustände; frühere Labs-Routen fallen zurück. | Chromium, Docker, lokales Supabase |

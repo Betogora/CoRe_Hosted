@@ -3,6 +3,7 @@ import type { AiSourceCardsRequester } from "../aiSourceCards.ts";
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
 import type { CreationScreenProps } from "../appScreenProps.ts";
+import { summarizeImport } from "../apkgImportReport.ts";
 import { createEmptyApkgImportSession } from "../apkgImportSession.ts";
 import { createCreationWorkflow } from "../creationWorkflow.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
@@ -10,6 +11,7 @@ import { PageHeader } from "../ui/coreUi.tsx";
 import { awaitsFirstVariants, type ImportVariantProgress } from "#data/variantSupply.ts";
 import type { ImportCompletion } from "../apkgImportSession.ts";
 import { ApkgImportPanel } from "./ApkgImportPanel.tsx";
+import { ImportNotices } from "./importReportUi.tsx";
 import { creationMethods } from "../creationMethods.ts";
 import { CreationHome } from "./CreationHome.tsx";
 import { ManualCreationPanel } from "./ManualCreationPanel.tsx";
@@ -49,7 +51,7 @@ function ImportVariantStatus({ total, ready, finished }: ImportVariantProgress) 
   const number = (value: number) => value.toLocaleString("de-DE");
   return (
     <div className="mx-auto mt-6 grid max-w-sm gap-3" data-testid="import-variant-status">
-      <p className="core-body font-semibold tabular-nums text-core-text" role="status">{finished ? `${number(ready)} ${ready === 1 ? "Variante" : "Varianten"} bereit` : `Varianten werden vorbereitet: ${number(ready)} von ${number(total)}`}</p>
+      <p className="core-body font-semibold tabular-nums text-core-text" role="status">{finished ? `${number(ready)} ${ready === 1 ? "Variante" : "Varianten"} bereit` : `Varianten werden vorbereitet: ${number(ready)}\u00a0von\u00a0${number(total)}`}</p>
       <div className="h-1.5 overflow-hidden rounded-round bg-core-border" {...finished ? { "aria-hidden": true } : { role: "progressbar", "aria-label": "Vorbereitung der Varianten", "aria-valuemin": 0, "aria-valuemax": total, "aria-valuenow": ready }}>
         <div className={`h-full rounded-round transition-[width] duration-300 ease-out motion-reduce:transition-none ${finished ? "bg-core-success" : "bg-core-action"}`} style={{ width: `${finished ? 100 : ready / total * 100}%` }} />
       </div>
@@ -89,7 +91,7 @@ export function CreationScreen({
 }: CreationScreenViewProps) {
   const awaitsVariants = useAwaitsFirstVariants(importVariants);
   const completionHeadingRef = React.useRef<HTMLHeadingElement | null>(null);
-  const [sessionCompletion, setSessionCompletion] = React.useState<{ deckId: string; createdCount: number; kind: CreationCompletionKind; importResult?: Pick<ImportCompletion, "reimport"> } | null>(null);
+  const [sessionCompletion, setSessionCompletion] = React.useState<{ deckId: string; createdCount: number; kind: CreationCompletionKind; importResult?: Pick<ImportCompletion, "reimport" | "report"> } | null>(null);
   const [textImportFile, setTextImportFile] = React.useState<File | null>(null);
   React.useEffect(() => {
     if (!pendingFile) return;
@@ -123,6 +125,7 @@ export function CreationScreen({
   const resolvedCompletionKind = sessionCompletion?.kind ?? completionKind;
   const resolvedCompletedCount = sessionCompletion?.createdCount ?? completedCount;
   const importResult = sessionCompletion?.importResult;
+  const importSummary = React.useMemo(() => importResult && summarizeImport(importResult.report), [importResult]);
   // Read again with every new import session, since a finished takeover clears it.
   const [interruptedImport, setInterruptedImport] = React.useState<InterruptedImport | null>(null);
   React.useEffect(() => {
@@ -138,7 +141,7 @@ export function CreationScreen({
     [importActions, mediaStore],
   );
 
-  function completeSession(deckId: string, createdCount: number, kind: CreationCompletionKind, importResult?: Pick<ImportCompletion, "reimport" | "rootDeckIds" | "allDueVariants">) {
+  function completeSession(deckId: string, createdCount: number, kind: CreationCompletionKind, importResult?: Pick<ImportCompletion, "reimport" | "rootDeckIds" | "allDueVariants" | "report">) {
     setSessionCompletion({ deckId, createdCount, kind, importResult });
     onSessionCompleted({ deckId, createdCount, kind, imported: importResult });
   }
@@ -225,6 +228,7 @@ export function CreationScreen({
           {importResult?.reimport?.keptLocalEdits ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">Deine Änderungen an {importResult.reimport.keptLocalEdits} {importResult.reimport.keptLocalEdits === 1 ? "Inhalt" : "Inhalten"} bleiben erhalten.</p> : null}
           {importResult?.reimport?.olderInPackage ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">Bei {importResult.reimport.olderInPackage} {importResult.reimport.olderInPackage === 1 ? "Inhalt" : "Inhalten"} behält CoRe die neuere Fassung aus der App.</p> : null}
           {importResult?.reimport?.missingInPackage ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">{importResult.reimport.missingInPackage} {importResult.reimport.missingInPackage === 1 ? "Karte bleibt, obwohl sie" : "Karten bleiben, obwohl sie"} im Paket {importResult.reimport.missingInPackage === 1 ? "fehlt" : "fehlen"}.</p> : null}
+          {importSummary ? <ImportNotices summary={importSummary} className="mx-auto mt-6 max-w-xl" /> : null}
           {importVariants ? <ImportVariantStatus {...importVariants} /> : null}
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <ActionButton type="button" variant="primary" disabled={awaitsVariants} onClick={() => onStartDeck(completedDeck)}>Jetzt lernen</ActionButton>

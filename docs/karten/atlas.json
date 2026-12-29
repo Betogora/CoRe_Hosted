@@ -1,0 +1,218 @@
+[
+  {
+    "group": "Grundformen und Sprache",
+    "title": "Frage und Antwort",
+    "front": 108,
+    "back": 196
+  },
+  {
+    "group": "Grundformen und Sprache",
+    "title": "Vokabel in zwei Richtungen",
+    "front": 100,
+    "back": 166
+  },
+  {
+    "group": "Grundformen und Sprache",
+    "title": "Rückrichtung",
+    "front": 100,
+    "back": 166
+  },
+  {
+    "group": "Grundformen und Sprache",
+    "title": "Schrift von rechts nach links",
+    "front": 100,
+    "back": 196
+  },
+  {
+    "group": "Grundformen und Sprache",
+    "title": "Japanisch mit Lesung",
+    "front": 100,
+    "back": 171
+  },
+  {
+    "group": "Grundformen und Sprache",
+    "title": "Hinweis zum Öffnen",
+    "front": 142,
+    "back": 230
+  },
+  {
+    "group": "Grundformen und Sprache",
+    "title": "Eingabe mit Tippfehler",
+    "front": 156,
+    "back": 270
+  },
+  {
+    "group": "Grundformen und Sprache",
+    "title": "Eingebetteter Ton",
+    "front": 148,
+    "back": 236
+  },
+  {
+    "group": "Lückentexte",
+    "title": "Einzelne Lücke",
+    "front": 108,
+    "back": 108
+  },
+  {
+    "group": "Lückentexte",
+    "title": "Lücke mit Hinweis",
+    "front": 100,
+    "back": 100
+  },
+  {
+    "group": "Lückentexte",
+    "title": "Mehrere Lösungen zugleich",
+    "front": 108,
+    "back": 108
+  },
+  {
+    "group": "Lückentexte",
+    "title": "Verschachtelter Begriff",
+    "front": 100,
+    "back": 108
+  },
+  {
+    "group": "Lückentexte",
+    "title": "Formatierte Lösung",
+    "front": 100,
+    "back": 100
+  },
+  {
+    "group": "Lückentexte",
+    "title": "Zusatzfeld und Quelle",
+    "front": 108,
+    "back": 209
+  },
+  {
+    "group": "Medizin und eigene Vorlagen",
+    "title": "Ankiphil-Stil mit Merkkasten",
+    "front": 142,
+    "back": 356
+  },
+  {
+    "group": "Medizin und eigene Vorlagen",
+    "title": "Ankizin-Stil mit schrittweiser Lösung",
+    "front": 116,
+    "back": 244
+  },
+  {
+    "group": "Medizin und eigene Vorlagen",
+    "title": "Fach und einklappbare Erklärung",
+    "front": 112,
+    "back": 248
+  },
+  {
+    "group": "Medizin und eigene Vorlagen",
+    "title": "Selbst erstellte Eselsbrücke",
+    "front": 100,
+    "back": 196
+  },
+  {
+    "group": "Medizin und eigene Vorlagen",
+    "title": "KI-Lernkarte mit Begründung",
+    "front": 108,
+    "back": 346
+  },
+  {
+    "group": "Auswahl und Scripts",
+    "title": "Einzelauswahl",
+    "front": 284,
+    "back": 372
+  },
+  {
+    "group": "Auswahl und Scripts",
+    "title": "Mehrfachauswahl",
+    "front": 284,
+    "back": 372
+  },
+  {
+    "group": "Auswahl und Scripts",
+    "title": "Einzelaussagen",
+    "front": 500,
+    "back": 672
+  },
+  {
+    "group": "Auswahl und Scripts",
+    "title": "Per Script erzeugte Liste",
+    "front": 176,
+    "back": 158
+  },
+  {
+    "group": "Auswahl und Scripts",
+    "title": "Vom Script verdeckte Lösung",
+    "front": 100,
+    "back": 158
+  },
+  {
+    "group": "Bild und Bildverdeckung",
+    "title": "Bild auf der Vorderseite",
+    "front": 268,
+    "back": 356
+  },
+  {
+    "group": "Bild und Bildverdeckung",
+    "title": "Bild auf der Rückseite",
+    "front": 108,
+    "back": 356
+  },
+  {
+    "group": "Bild und Bildverdeckung",
+    "title": "Bild als Lückenhinweis",
+    "front": 299,
+    "back": 100
+  },
+  {
+    "group": "Bild und Bildverdeckung",
+    "title": "Bildmaske links",
+    "front": 265,
+    "back": 303
+  },
+  {
+    "group": "Bild und Bildverdeckung",
+    "title": "Bildmaske rechts",
+    "front": 265,
+    "back": 303
+  },
+  {
+    "group": "Formeln und strukturierte Inhalte",
+    "title": "Mathematik im Satz",
+    "front": 100,
+    "back": 168
+  },
+  {
+    "group": "Formeln und strukturierte Inhalte",
+    "title": "Abgesetzter Bruch",
+    "front": 108,
+    "back": 236
+  },
+  {
+    "group": "Formeln und strukturierte Inhalte",
+    "title": "Chemische Gleichung",
+    "front": 108,
+    "back": 197
+  },
+  {
+    "group": "Formeln und strukturierte Inhalte",
+    "title": "Tabelle",
+    "front": 108,
+    "back": 307
+  },
+  {
+    "group": "Formeln und strukturierte Inhalte",
+    "title": "Quelltext",
+    "front": 148,
+    "back": 237
+  },
+  {
+    "group": "Formeln und strukturierte Inhalte",
+    "title": "Nummerierte Schritte",
+    "front": 108,
+    "back": 274
+  },
+  {
+    "group": "Formeln und strukturierte Inhalte",
+    "title": "Autorenlayout ohne Schriftvorgabe",
+    "front": 152,
+    "back": 224
+  }
+]

@@ -97,7 +97,6 @@ body:has([aria-modal="true"]) .catalog-product-flow > section { height: 100dvh; 
 .catalog-inventory td:first-child { min-width: 120px; }
 .catalog-inventory td:nth-child(2) { min-width: 150px; }
 .catalog-inventory a { color: var(--core-action-primary); }
-.catalog details ul { padding-left: 18px; list-style: disc; }
 .catalog-shell-preview { position: fixed; inset: 0; z-index: 70; background: var(--core-canvas); overflow: auto; }
 .catalog-shell-content { padding: 100px 24px; min-width: 0; }
 .catalog-shell-content h2 { margin-bottom: 24px; }

@@ -9,7 +9,7 @@ import { checkImportedPackage, checkSecondImport } from "../../../tests/support/
 // The decks of medical students and the ones that AI agents build, as self-written templates of the same construction.
 // Every type passes the checks of `apkgCheck.ts`; the expected texts say what its author wanted on each side.
 
-const THEME: NotePresentationTheme = { mode: "light", colors: { surface: "#ffffff", "surface-muted": "#edf1f6", text: "#181d25", "text-muted": "#667492", border: "#d5dbe5", "border-interactive": "#6f7e9e", success: "#177a4c", "success-surface": "#d8f1e1", danger: "#b3261e", "danger-surface": "#fbe0dc" } };
+const THEME: NotePresentationTheme = { mode: "light", colors: { surface: "#ffffff", "surface-muted": "#edf1f6", text: "#181d25", "text-muted": "#667492", border: "#d5dbe5", "border-interactive": "#6f7e9e", success: "#177a4c", "success-surface": "#d8f1e1", danger: "#b3261e", "danger-surface": "#fbe0dc", "action-primary": "#003049", "action-soft": "#dcebf3" } };
 
 interface Case {
   name: string;

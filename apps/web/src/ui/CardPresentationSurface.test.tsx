@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { buildSrcdoc } from "#core/presentationFrame.ts";
+import { buildSrcdoc, placeSounds } from "#core/presentationFrame.ts";
 import type { NotePresentationResult } from "#core/notePresentation.ts";
 import { CardPresentationSurface, fitReviewFrameToContent, zoomableImage } from "./CardPresentationSurface.tsx";
 
@@ -58,6 +58,23 @@ test("a frame loaded ahead is inert, hidden from assistive technology and takes 
 
   const shown = renderToStaticMarkup(<CardPresentationSurface {...fixture()} title="Antwort" surface="review" />);
   assert.doesNotMatch(shown, /inert|aria-hidden|invisible/);
+});
+
+test("sounds with controls leave a place for the host's player, nothing else changes", () => {
+  const place = (body: string, css = "") => placeSounds(buildSrcdoc(body, css, "light")).split("<body>")[1].replace("</body></html>", "");
+  assert.equal(place('<p>Hör <audio controls preload="none" src="a.mp3"></audio> zu</p>'), '<p>Hör <core-sound controls preload="none" src="a.mp3"></core-sound> zu</p>');
+  // The place is no media element, so an `autoplay` beside the controls has nothing to start.
+  assert.equal(place('<audio autoplay controls loop><source src="a.mp3"></audio>'), '<core-sound autoplay controls loop><source src="a.mp3"></core-sound>');
+  for (const kept of ['<audio autoplay src="b.mp3"></audio>', '<audio title=" controls " src="b.mp3"></audio>', '<video controls src="c.mp4"></video>', "&lt;audio controls&gt;"]) assert.equal(place(kept), kept);
+  assert.equal(place('<audio src="b.mp3"></audio><audio controls src="a.mp3"></audio>'), '<audio src="b.mp3"></audio><core-sound controls src="a.mp3"></core-sound>');
+  const silent = buildSrcdoc("<p>Ohne Ton</p>", 'p::after{content:"<audio controls>"}', "light");
+  assert.equal(placeSounds(silent), silent);
+
+  const { presentation } = fixture();
+  const withSound = { ...presentation, srcdoc: buildSrcdoc('<audio controls src="ton.mp3"></audio>', "", "light") };
+  const markup = renderToStaticMarkup(<CardPresentationSurface presentation={withSound} mediaUrls={{ "ton.mp3": "blob:https://core.local/ton" }} title="Frage" surface="review" />);
+  assert.match(markup, /&lt;core-sound controls src=&quot;blob:https:\/\/core\.local\/ton&quot;/);
+  assert.doesNotMatch(markup, /&lt;audio/);
 });
 
 test("remeasures review content from a collapsed frame instead of retaining a tall previous card", () => {

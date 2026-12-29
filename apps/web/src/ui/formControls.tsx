@@ -119,16 +119,18 @@ export interface CoreSliderProps extends Omit<NativeInputProps, "value" | "min" 
   label?: ReactNode;
   /** `null` hides the output. */
   formatValue?: ((value: number) => string) | null;
+  /** `sm` is a thin line for a slider within a row of buttons. */
+  size?: "sm" | "md";
   className?: string;
 }
 
-export function CoreSlider({ value, min, max, step = 1, onValueChange, label, formatValue = String, className = "", id, disabled = false, ...input }: CoreSliderProps) {
+export function CoreSlider({ value, min, max, step = 1, onValueChange, label, formatValue = String, size = "md", className = "", id, disabled = false, ...input }: CoreSliderProps) {
   const fallbackId = React.useId();
   const inputId = id ?? fallbackId;
   const ratio = max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0;
   const text = formatValue ? formatValue(value) : null;
   return (
-    <div className={`core-slider ${className}`} data-disabled={disabled || undefined} style={{ "--core-slider-ratio": ratio } as React.CSSProperties}>
+    <div className={`core-slider ${className}`} data-size={size} data-disabled={disabled || undefined} style={{ "--core-slider-ratio": ratio } as React.CSSProperties}>
       {label !== undefined ? <label htmlFor={inputId} className="core-slider-label">{label}</label> : null}
       {text !== null ? <output htmlFor={inputId} className="core-slider-output">{text}</output> : null}
       <span className="core-slider-track">

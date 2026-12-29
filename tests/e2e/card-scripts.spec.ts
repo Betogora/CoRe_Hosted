@@ -3,7 +3,7 @@ import path from "node:path";
 import { CARD_SCRIPT_PROBE_HASH, cardScriptProbe } from "./support/cardScriptProbe.ts";
 
 const HOST = `/@fs/${path.resolve("tests/e2e/support/cardScriptHost.tsx").replaceAll("\\", "/")}`;
-type Card = { front: string; back: string; css?: string; files?: Record<string, string>; olderImport?: boolean; lateFiles?: boolean };
+type Card = { front: string; back: string; css?: string; files?: Record<string, string>; olderImport?: boolean; lateFiles?: boolean; question?: string; translator?: "anki-basic" };
 const mount = async (page: Page, card: Card) => {
   await page.goto("/");
   await page.evaluate(async ([host, value]) => (await import(host)).mountCard(value), [HOST, card] as const);
@@ -104,6 +104,32 @@ test("Karten-Scripts: eine späte Kartenschrift und ein Klick ohne Wirkung laden
   await expect(page.locator('iframe[title="Frage"]')).toHaveAttribute("data-loads", "1");
 });
 
+test("Karten-Scripts: Schritte und Klappen gehen mit der Tastatur, der Fokus bleibt auf der Karte", async ({ page, browserName }) => {
+  await mount(page, {
+    front: `<p>{{Frage}}</p><p id="eins" hidden>Vorhof</p><p id="zwei" hidden>Kammer</p><button id="weiter">Weiter</button><br><a id="tipp">Tipp</a><div id="text" style="display:none">Es schlägt</div><script>weiter.onclick = () => { if (eins.hidden) eins.hidden = false; else { zwei.hidden = false; weiter.style.display = "none"; } }; tipp.onclick = () => { text.style.display = text.style.display ? "" : "none"; };</script>`,
+    back: "{{Antwort}}",
+  });
+  const frame = page.frameLocator('iframe[title="Frage"]');
+  // WebKit hears no key in the frame; there the host's button above the control takes it, and the control is no stop of its own.
+  const control = (name: string) => (browserName === "webkit" ? page : frame).getByRole("button", { name, exact: true });
+  await control("Weiter").focus();
+  await page.keyboard.press("Enter");
+  await expect(frame.locator("#eins")).toBeVisible();
+  await expect(frame.locator("#zwei")).toBeHidden();
+  await expect(control("Weiter")).toBeFocused();
+  if (browserName === "webkit") await expect(frame.locator("#weiter")).toHaveAttribute("tabindex", "-1");
+  await page.keyboard.press("Enter");
+  await expect(frame.locator("#zwei")).toBeVisible();
+  await expect(frame.locator("#weiter")).toBeHidden();
+  await expect(control("Tipp")).toBeFocused();
+  await expect(control("Tipp")).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("Enter");
+  await expect(frame.locator("#text")).toBeVisible();
+  await expect(control("Tipp")).toHaveAttribute("aria-expanded", "true");
+  await expect(control("Tipp")).toBeFocused();
+  await expect(page.getByRole("button", { name: "Aufdecken" })).toBeVisible();
+});
+
 test("Karten-Scripts: ein abgelehnter Klick sperrt die anderen nicht, ein Doppelklick trifft kein nachrückendes Element", async ({ page }) => {
   await mount(page, {
     front: `<p>{{Frage}}</p><button id="maße">Maße</button><button id="weiter">Weiter</button><button id="lösung">Lösung zeigen</button><p id="stand"></p>
@@ -173,6 +199,20 @@ test("Kartenrahmen: tief verschachtelte Raster, Spalten und Elemente halten die 
   }
 });
 
+test("Kartenrahmen: folgt auch bei reduzierter Bewegung kürzerem Inhalt", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mount(page, { css: ".lang{height:200px}", front: `<p>{{Frage}}</p><details><summary>Hinweis</summary><p class="lang">Vier Höhlen</p></details>`, back: "{{Antwort}}" });
+  const frame = page.locator('iframe[title="Frage"]:visible');
+  const height = () => frame.evaluate((element) => element.getBoundingClientRect().height);
+  const summary = frame.contentFrame().locator("summary");
+  await expect(summary).toBeVisible();
+  await expect.poll(height).toBeLessThan(200);
+  await summary.press("Enter");
+  await expect.poll(height).toBeGreaterThan(200);
+  await summary.press("Enter");
+  await expect.poll(height).toBeLessThan(200);
+});
+
 test("Karten-Scripts: eine Endlosschleife hält die App nicht an und führt zur Karte ohne Scripts", async ({ page }) => {
   await mount(page, { front: `<p>{{Frage}}</p><script>for (;;);</script>`, back: "{{Antwort}}" });
   for (let clicks = 0; clicks < 5; clicks += 1) await page.getByRole("button", { name: `Bedienbar ${clicks}` }).click({ timeout: 5000 });
@@ -234,6 +274,40 @@ for (const [way, script] of [["ohne Script", ""], ["mit laufendem Script", "<scr
     await expect(back).toHaveCSS("filter", "blur(15px)");
   });
 }
+
+test("Ein Bild der Klasse blur bleibt auch auf einer einfachen Karte unscharf, bei jeder Anzeige neu", async ({ page }) => {
+  await mount(page, { translator: "anki-basic", css: "img.blur{filter:blur(15px)}img.blur:hover{filter:none!important}", question: `Diagnose?${PICTURE}`, front: "{{Frage}}", back: "{{Antwort}}" });
+  const picture = page.frameLocator('iframe[title="Frage"]').locator("img");
+  await expect(picture).toHaveCSS("filter", "blur(15px)");
+  await picture.hover({ force: true });
+  await expect(picture).toHaveCSS("filter", "blur(15px)");
+  await picture.click({ force: true });
+  await expect(picture).toHaveCSS("filter", "none");
+  await expect(picture).toHaveAttribute("data-core-picture", "edge");
+  await page.getByRole("button", { name: "Aufdecken" }).click();
+  await expect(picture).toHaveCSS("filter", "none");
+  await page.getByRole("button", { name: "Noch einmal" }).click();
+  await expect(picture).toHaveCSS("filter", "blur(15px)");
+  await expect(picture).toHaveAttribute("aria-label", "Unscharfes Bild zeigen");
+});
+
+test("Der Bildrahmen lässt den Zuschnitt der Frage auch bei freien Seitenstreifen stehen", async ({ page }) => {
+  await mount(page, {
+    question: ["ausschnitt", "abstand", "links", "mittig"].map((name) => PICTURE.replace('class="blur"', `class="${name}"`)).join(""),
+    css: "img{width:400px;height:120px;object-fit:contain}.ausschnitt{clip-path:inset(0 0 50% 0)}.abstand{padding-left:40px}.links{object-position:left}",
+    front: "<div>{{Frage}}</div>", back: "{{Antwort}}",
+  });
+  const frame = page.frameLocator('iframe[title="Frage"]');
+  for (const width of [1280, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(frame.locator(".mittig")).toHaveCSS("clip-path", /inset\(/);
+    await expect(frame.locator(".ausschnitt")).toHaveCSS("width", "400px");
+    await expect(frame.locator(".ausschnitt")).toHaveCSS("clip-path", /inset\(0px 0px 50%/);
+    await expect(frame.locator(".abstand")).toHaveCSS("padding-left", "40px");
+    await expect(frame.locator(".abstand")).toHaveCSS("clip-path", "none");
+    await expect(frame.locator(".links")).toHaveCSS("clip-path", "none");
+  }
+});
 
 test("Ein unscharfes Bild wird auch mit der Tastatur scharf", async ({ page, browserName }) => {
   await mount(page, { css: ".blur{filter:blur(15px)}", front: `<p>{{Frage}}</p>${PICTURE}`, back: "{{Antwort}}" });

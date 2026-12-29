@@ -108,7 +108,7 @@ export function CardPreviewDialog({
           <CloseButton ref={closeButtonRef} label="Kartenvorschau schließen" onClick={closeDialog} />
         </header>
 
-        <div className="grid min-h-0 flex-1 overflow-y-auto overscroll-contain bg-core-surface">
+        <div className="grid min-h-0 flex-1 grid-rows-[minmax(max-content,1fr)] overflow-y-auto overscroll-contain bg-core-surface">
           <div ref={stageRef} tabIndex={-1} className="core-study-card flex min-h-[min(36vh,16rem)] w-full min-w-0 flex-col justify-center py-6 outline-none sm:py-10" data-testid="card-preview-stage">
             {note && card ? (
               <NoteCardContent key={round} note={note} card={card} surface="preview" mediaUrls={mediaUrls} revealed={side === "answer"} onReveal={() => setSide("answer")} />
