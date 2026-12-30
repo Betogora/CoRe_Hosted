@@ -9,7 +9,7 @@ import { HttpError } from "./httpError.js";
 export const OPENROUTER_CHAT_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 export const OPENROUTER_MODEL = "openai/gpt-6-luna";
 
-type Environment = Record<string, string | undefined>;
+export type Environment = Record<string, string | undefined>;
 
 export interface ProviderTexts {
   rateLimited: string;
@@ -61,7 +61,7 @@ function firstHeaderValue(value: unknown): string {
   return String(Array.isArray(value) ? value[0] : value ?? "").split(",")[0].trim();
 }
 
-function json(res: any, statusCode: number, body: unknown, headers: Record<string, string> = {}) {
+export function json(res: any, statusCode: number, body: unknown, headers: Record<string, string> = {}) {
   res.statusCode = statusCode;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "private, no-store");
@@ -118,7 +118,7 @@ export function parseBearerToken(req: any): string {
 }
 
 /** The client and its cached JWKS live as long as the function instance; the JWT is verified locally. */
-function createAuthenticator(env: Environment) {
+export function createAuthenticator(env: Environment) {
   const url = env.SUPABASE_URL ?? env.VITE_SUPABASE_URL;
   const publishableKey = env.SUPABASE_PUBLISHABLE_KEY ?? env.VITE_SUPABASE_PUBLISHABLE_KEY;
   const client = url && publishableKey

@@ -50,7 +50,7 @@ interface AccountBootstrapPage {
 
 export async function loadAccountCloudBootstrap(
   client: CloudClient,
-  user: { id: string; email?: string | null },
+  user: { id: string; email?: string | null; user_metadata?: Record<string, unknown> },
   { cursor = "", limit = 200, maxBytes = 200 * 1024 }: { cursor?: string; limit?: number; maxBytes?: number } = {},
 ): Promise<AccountBootstrapPage> {
   const userId = requireNonEmptyString(user?.id, "Nutzer-ID fehlt.");
@@ -76,7 +76,7 @@ export async function loadAccountCloudBootstrap(
     return { deck: deckFromRow(deck), summary: validateDeckStudySummary(entry.summary) };
   });
   return {
-    profile: createCloudProfile(profileRows[0] ?? null, { id: userId, email: user.email ?? null }),
+    profile: createCloudProfile(profileRows[0] ?? null, { id: userId, email: user.email ?? null, user_metadata: user.user_metadata }),
     profileUpdatedAt: typeof profileRows[0]?.updated_at === "string" ? profileRows[0].updated_at : null,
     decks,
     nextCursor: candidate.nextCursor,

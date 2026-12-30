@@ -1,8 +1,10 @@
 import React from "react";
 import { Eye, EyeOff, Mail } from "lucide-react";
+import type { AccountProvider } from "#data/accountProviders.ts";
 import { IconButton } from "../ui/actionUi.tsx";
 import { CoreWordmark } from "../ui/CoreWordmark.tsx";
 import { LegalLinks } from "../ui/LegalLinks.tsx";
+import { ProviderSignInButton } from "../ui/ProviderSignInButton.tsx";
 
 type AuthField = "email" | "password" | "passwordRepeat";
 
@@ -13,10 +15,13 @@ interface AuthGateScreenProps {
   message?: string;
   messageType?: "status" | "alert";
   showMagicLink?: boolean;
+  /** Accounts elsewhere offered next to the password; a first sign-in creates the account. */
+  providers?: readonly AccountProvider[];
   onSignIn?: (input: { email: string; password: string }) => unknown;
   onSignUp?: (input: { displayName: string; email: string; password: string }) => unknown;
   onResetPassword?: (input: { email: string }) => unknown;
   onMagicLink?: (input: { email: string }) => unknown;
+  onProvider?: (provider: AccountProvider) => unknown;
   onUpdatePassword?: (input: { password: string; passwordRepeat: string }) => unknown;
 }
 
@@ -45,10 +50,12 @@ export function AuthGateScreen({
   message = "",
   messageType = "status",
   showMagicLink = false,
+  providers = [],
   onSignIn,
   onSignUp,
   onResetPassword,
   onMagicLink,
+  onProvider,
   onUpdatePassword,
 }: AuthGateScreenProps) {
   const [mode, setMode] = React.useState(recoveryMode ? "recovery" : "sign-in");
@@ -197,6 +204,13 @@ export function AuthGateScreen({
                 {busy ? `${primaryLabel} läuft` : primaryLabel}
               </button>
             </form>
+
+            {providers.length && (isSignUp || mode === "sign-in") ? (
+              <div className="mt-4 grid gap-3">
+                <p className="core-auth-alternative">oder</p>
+                {providers.map((provider) => <ProviderSignInButton key={provider} provider={provider} disabled={!configured || busy} onClick={() => onProvider?.(provider)} />)}
+              </div>
+            ) : null}
 
             {!isRecovery ? (
               <div className="mt-4 flex flex-wrap justify-center gap-2">

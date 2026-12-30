@@ -184,7 +184,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const learningContent = useLearningContent({ store: workspaceStore, hydration: workspace?.hydration ?? null, cloud: supabase });
   const openLearningMaterial = useStableCallback((deckId: string, tab: LearningGenerationTab) => navigateToView("kartenstapel", { focusedDeckId: deckId, deckContent: true, deckContentTab: tab }));
   useLearningGenerationNotices(cloudUser?.id ?? null, state?.decks, studyRequest ? null : openLearningMaterial);
-  const accountData = useAccountData({ cloud: supabase, user: cloudUser, workspace, mediaStore, learningContent, deleteAccount: account.deleteAccount, showToast });
+  const accountData = useAccountData({ cloud: supabase, user: cloudUser, workspace, mediaStore, learningContent, deleteAccount: account.deleteAccount, ready: shouldShowAppShell(authPhase), openAccountSettings: () => openSettings("konto"), showToast });
   const importSession = useImportSession(workspace?.importCommands ?? null, cloudUser?.id ?? null, authPhase === "ready" && Boolean(syncEngine), useStableCallback(() => navigateToViewNow("neue-karten", { creationMethod: "import" })));
   const flagNamesKey = state?.profile.uiPreferences.flagNames.join("\n") ?? "";
   const cardEditorServices = React.useMemo(() => workspace?.cardCommands.createCardEditorServices(flagNamesKey.split("\n"), openSettings) ?? null, [flagNamesKey, openSettings, workspace]);

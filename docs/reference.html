@@ -5637,6 +5637,41 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   min-height: 2.75rem;
 }
 
+.core-auth-alternative {
+  display: flex;
+  align-items: center;
+  gap: var(--core-space-md);
+  color: var(--core-text-muted);
+}
+
+.core-auth-alternative::before,
+.core-auth-alternative::after {
+  flex: 1;
+  border-top: var(--core-border-width) solid var(--core-border);
+  content: "";
+}
+
+/* Google and Apple prescribe these colours for both themes, so they are not theme tokens. */
+.core-provider-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border: var(--core-border-width) solid #747775;
+  border-radius: var(--core-radius-control);
+  background: #ffffff;
+  color: #1f1f1f;
+  font-weight: var(--core-weight-emphasis);
+}
+.core-provider-button[data-provider="apple"] { color: #000000; }
+[data-core-theme="dark"] .core-provider-button { border-color: #8e918f; background: #131314; color: #e3e3e3; }
+[data-core-theme="dark"] .core-provider-button[data-provider="apple"] { color: #ffffff; }
+.core-provider-button:hover:not(:disabled) { box-shadow: inset 0 0 0 100vmax rgb(128 128 128 / 0.08); }
+.core-provider-button:disabled { opacity: 0.5; cursor: not-allowed; }
+
 @media (max-width: 18.75rem) {
   .core-centered-viewport {
     padding: 0.25rem;
@@ -10644,7 +10679,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </ul>
 <h2 id="architecture--api-vertrag" class="core-heading-2" tabindex="-1">API-Vertrag <a class="docs-anchor" href="#architecture--api-vertrag" aria-label="Link zu API-Vertrag">#</a></h2>
 <ul>
-<li><code>POST /api/ai/card-variant</code>, <code>/card-help</code>, <code>/summary</code> und <code>/source-cards</code> sind die einzigen CoRe-Serverendpunkte. Sie teilen <code>server/aiRoute.ts</code>, der Browser ruft sie über <code>aiRouteRequest.ts</code>; <code>npm run dev</code> stellt sie per Vite-Middleware bereit.</li>
+<li><code>POST /api/ai/card-variant</code>, <code>/card-help</code>, <code>/summary</code> und <code>/source-cards</code> sind mit <code>POST /api/auth/apple-revoke</code> (<code>server/appleRevoke.ts</code>, Widerruf beim Löschen eines Kontos) die einzigen CoRe-Serverendpunkte. Die KI-Routen teilen <code>server/aiRoute.ts</code>, der Browser ruft sie über <code>aiRouteRequest.ts</code>; <code>npm run dev</code> stellt sie per Vite-Middleware bereit.</li>
 <li>Jede Route verlangt Same Origin, einen Supabase-Bearer (lokal gegen die gecachten JWKS geprüft) und den Serverschlüssel, bevor sie den begrenzten Body liest; sie antwortet mit <code>no-store</code>, erzeugt genau einen erzwungenen Tool Call und loggt dessen Kosten auch bei verworfener Antwort.</li>
 <li>Nach der Prüfung der Eingabe belegt die Route einen Platz im <a href="specs.html#specs--kontingent-und-tarif">Kontingent</a> des Kontos und meldet danach, ob ein Ergebnis entstand (<code>server/aiQuota.ts</code>). Ohne freien Platz antwortet sie mit 403, ohne den Anbieter zu fragen (<code>quota_exhausted</code>, <code>not_in_plan</code>); ist das Kontingent nicht prüfbar, mit 503. Die Anfragen eines Quiz oder Quellenauftrags tragen dieselbe <code>job.id</code>.</li>
 <li>Eingaben, Grenzen, Fristen und Antwortprüfung stehen in den <code>ai*Contract.ts</code>.</li>
@@ -10793,8 +10828,8 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs</td>
 </tr>
 <tr>
-<td><code>loginActions.ts</code>, <code>useAccountWorkspace.ts</code>, <code>authenticatedWorkspaceBoot.ts</code>, <code>cloudAuth.ts</code>, <code>accountDeletion.ts</code>, <code>deletedAccounts.ts</code></td>
-<td>Aktionen der Anmeldung, Sitzungsprüfung, accountgebundener Start (ADR-038) und Kontolöschung samt Kopien auf den Geräten (ADR-061)</td>
+<td><code>loginActions.ts</code>, <code>useAccountWorkspace.ts</code>, <code>authenticatedWorkspaceBoot.ts</code>, <code>cloudAuth.ts</code>, <code>accountProviders.ts</code>, <code>accountDeletion.ts</code>, <code>deletionConfirmation.ts</code>, <code>deletedAccounts.ts</code></td>
+<td>Aktionen der Anmeldung, Sitzungsprüfung, accountgebundener Start (ADR-038) und Kontolöschung samt Kopien auf den Geräten (ADR-061); <code>deletionConfirmation.ts</code> führt eine bei Google oder Apple bestätigte Löschung nach dem Rücksprung fort</td>
 </tr>
 <tr>
 <td><code>useAccountData.ts</code>, <code>accountExport.ts</code>, <code>zipWriter.ts</code></td>
@@ -11094,6 +11129,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Browseraufrufe und validierte Verträge der KI-Routen</td>
 </tr>
 <tr>
+<td><code>api/auth/apple-revoke.ts</code>, <code>server/appleRevoke.ts</code>, <code>appleAccess.ts</code></td>
+<td>Widerruf des Zugriffs bei Apple, sobald ein Konto gelöscht ist</td>
+</tr>
+<tr>
 <td><code>api/ai/*.ts</code>, <code>server/aiRoute.ts</code>, <code>server/httpError.ts</code></td>
 <td>Vercel Functions; <code>createAiRoute</code> bildet die Hülle, jede Route liefert Parse, Payload und Extraktion</td>
 </tr>
@@ -11146,7 +11185,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="decisions--adr-036--native-app-als-lokale-vollreplik-mit-capacitor" class="core-heading-2" tabindex="-1">ADR-036 — Native App als lokale Vollreplik mit Capacitor <a class="docs-anchor" href="#decisions--adr-036--native-app-als-lokale-vollreplik-mit-capacitor" aria-label="Link zu ADR-036 — Native App als lokale Vollreplik mit Capacitor">#</a></h2>
 <p>Für vollständiges Offline-Lernen auf iOS und Android ist eine lokale Capacitor-App mit SQLite und allen Medien vorgesehen. Großimporte bleiben am Computer. Supabase bleibt kanonisch. Daher Domänenlogik browserunabhängig, Kartenmodell relational abbildbar und Darstellung skriptfrei halten. Die Umsetzung steht aus.</p>
 <h2 id="decisions--adr-038--anmeldung-und-sitzungsstart" class="core-heading-2" tabindex="-1">ADR-038 — Anmeldung und Sitzungsstart <a class="docs-anchor" href="#decisions--adr-038--anmeldung-und-sitzungsstart" aria-label="Link zu ADR-038 — Anmeldung und Sitzungsstart">#</a></h2>
-<p>Ein lokaler Passwortprüfer würde eine zweite Identität schaffen. Nur Supabase authentifiziert. Die gespeicherte Sitzung erlaubt einen schnellen Start mit paralleler Bestätigung. Bis dahin nur serverseitig autorisierte Abrufe, bei Ablehnung zurück zur Anmeldung. Magic Link bleibt bis zur Freigabe deaktiviert.</p>
+<p>Ein lokaler Passwortprüfer würde eine zweite Identität schaffen. Nur Supabase authentifiziert. Die gespeicherte Sitzung erlaubt einen schnellen Start mit paralleler Bestätigung. Bis dahin nur serverseitig autorisierte Abrufe, bei Ablehnung zurück zur Anmeldung. Magic Link bleibt bis zur Freigabe deaktiviert, ebenso Google und Apple (<code>VITE_AUTH_PROVIDERS</code>). Auch sie melden bei Supabase an, das gleiche bestätigte E-Mail-Adressen zu einem Konto verbindet.</p>
 <h2 id="decisions--adr-039--core-modus-anaus-und-variantenkette" class="core-heading-2" tabindex="-1">ADR-039 — CoRe-Modus An/Aus und Variantenkette <a class="docs-anchor" href="#decisions--adr-039--core-modus-anaus-und-variantenkette" aria-label="Link zu ADR-039 — CoRe-Modus An/Aus und Variantenkette">#</a></h2>
 <p>Ein Schalter je Stapel ersetzt mehrdeutige Betriebsarten. Eine gemeinsame Freigabe begrenzt Varianten auf gefestigtes Wissen. Nach einem Fehler prüft das Original, ob der Inhalt selbst noch sitzt.</p>
 <h2 id="decisions--adr-041--stapelhierarchie-und-stapelsammlung" class="core-heading-2" tabindex="-1">ADR-041 — Stapelhierarchie und Stapelsammlung <a class="docs-anchor" href="#decisions--adr-041--stapelhierarchie-und-stapelsammlung" aria-label="Link zu ADR-041 — Stapelhierarchie und Stapelsammlung">#</a></h2>
@@ -11204,6 +11243,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="decisions--adr-061--konto-löscht-sich-selbst-in-der-datenbank" class="core-heading-2" tabindex="-1">ADR-061 — Konto löscht sich selbst in der Datenbank <a class="docs-anchor" href="#decisions--adr-061--konto-löscht-sich-selbst-in-der-datenbank" aria-label="Link zu ADR-061 — Konto löscht sich selbst in der Datenbank">#</a></h2>
 <p>Ein Konto löscht die App in zwei Schritten: erst alle Dateien über die Storage-API, dann mit <code>delete_own_account</code> die Zeile in <code>auth.users</code>, an der jede Tabelle hängt. Die Funktion nimmt keine Kennung entgegen, verlangt eine Anmeldung aus den letzten fünf Minuten und weigert sich, solange Dateien übrig sind; bis dahin bleibt das Konto benutzbar, ein abgebrochener Lauf beginnt einfach neu. Sie, <code>account_exists</code> und die Kontingentfunktionen (ADR-062) sind die einzigen öffentlichen Funktionen mit erhöhten Rechten. Ein eigener Server-Endpunkt mit Admin-Schlüssel entfällt: Er brächte einen Schlüssel für alle Konten in eine weitere Umgebung.</p>
 <p>Ein Token gilt nach der Löschung noch bis zu einer Stunde; die Fremdschlüssel verhindern neue Zeilen, die Einfügeregeln der Buckets neue Dateien. <code>account_exists</code> beantwortet auch ohne Anmeldung, ob eine ID vergeben ist, damit andere Geräte ihre Kopie löschen können. IDs sind zufällig und nicht öffentlich, deshalb verrät das nichts über Personen.</p>
+<p>Ohne Passwort belegt eine neue Anmeldung bei Google oder Apple den Wunsch; die Funktion prüft ohnehin nur deren Zeitpunkt. Die Funktion wird schon vor der ersten Datei gefragt, damit eine abgelaufene Bestätigung keine Dateien kostet. Apples Token für den Widerruf kommt mit dieser Anmeldung; CoRe reicht es nach dem Löschen an Apple weiter und speichert auf dem Server keines. In der Sitzung dieses Browsers bleibt es bis zu deren Erneuerung.</p>
 <p>Jedes Gerät räumt selbst auf, auch das löschende: Sobald die Anmeldung erscheint, fragt es für jede Kontodatei, ob es das Konto noch gibt, und entfernt sonst Kartenspeicher, Medien, Lerninhalte, Warteschlangen und gespeicherte Sitzung. Die Kontodatei geht zuletzt; ein unterbrochener Lauf beginnt damit beim nächsten Mal neu. Ohne eindeutige Antwort der Cloud bleibt alles liegen. Ist auf einem geteilten Gerät ständig ein anderes Konto angemeldet, bleibt die Kopie bis zu dessen Abmeldung.</p>
 <h2 id="decisions--adr-062--ki-kontingente-zählt-die-datenbank" class="core-heading-2" tabindex="-1">ADR-062 — KI-Kontingente zählt die Datenbank <a class="docs-anchor" href="#decisions--adr-062--ki-kontingente-zählt-die-datenbank" aria-label="Link zu ADR-062 — KI-Kontingente zählt die Datenbank">#</a></h2>
 <p>Die KI-Routen laufen in mehreren Instanzen ohne gemeinsamen Speicher; deshalb zählt die Datenbank je Konto, Funktion und Kalendermonat (UTC). Eine Route belegt vor der Anfrage an den Anbieter einen Platz und meldet danach das Ergebnis. Belegte Plätze zählen gegen die Grenze, damit parallele Anfragen sie nicht überziehen; verbraucht ist ein Platz erst mit einem Ergebnis. Stirbt eine Route, wird ihr Platz nach fünf Minuten frei. Bricht die Person ab, endet auch die Anfrage an den Anbieter, und nichts zählt.</p>
@@ -12034,7 +12074,7 @@ nie als JavaScript; IndexedDB oder Kontodaten müssen dafür nicht gelöscht wer
 <li><code>http://127.0.0.1:5190/**</code> lokal</li>
 </ul>
 <p>Browser-sichtbar sind ausschließlich öffentliche Werte wie <code>VITE_SUPABASE_URL</code>,
-<code>VITE_SUPABASE_PUBLISHABLE_KEY</code> und <code>VITE_ENABLE_MAGIC_LINK</code>. Service-Role-Secrets und <code>OPENROUTER_API_KEY</code> bleiben
+<code>VITE_SUPABASE_PUBLISHABLE_KEY</code>, <code>VITE_ENABLE_MAGIC_LINK</code> und <code>VITE_AUTH_PROVIDERS</code>. Service-Role-Secrets und <code>OPENROUTER_API_KEY</code> bleiben
 außerhalb des Browsers. Nachweise enthalten keine Werte, Tokens, Passwörter,
 <code>.env</code>-Dateien oder Auth-Screenshots.</p>
 <h3 id="operations--impressum-und-datenschutzerklärung" class="core-heading-3" tabindex="-1">Impressum und Datenschutzerklärung <a class="docs-anchor" href="#operations--impressum-und-datenschutzerklärung" aria-label="Link zu Impressum und Datenschutzerklärung">#</a></h3>
@@ -12043,6 +12083,16 @@ außerhalb des Browsers. Nachweise enthalten keine Werte, Tokens, Passwörter,
 <li>Fehlt eine Angabe oder ist im Text noch eine mit <code>&lt;mark&gt;</code> offen, zeigt die Seite sie markiert mit dem Hinweis „Entwurf“ und bittet Suchmaschinen, sie auszulassen. So geht keine Fassung an fremde Nutzer.</li>
 <li>Ein neuer Dienstleister, eine neue Art gespeicherter Daten oder ein neuer Empfänger ändert die Datenschutzerklärung im selben PR, samt „Stand“.</li>
 </ul>
+<h3 id="operations--anmeldung-mit-google-und-apple" class="core-heading-3" tabindex="-1">Anmeldung mit Google und Apple <a class="docs-anchor" href="#operations--anmeldung-mit-google-und-apple" aria-label="Link zu Anmeldung mit Google und Apple">#</a></h3>
+<p>Je Anbieter zuerst Konto und Supabase einrichten, dann freischalten. Ein freigeschalteter, aber nicht eingerichteter Anbieter endet auf einer Fehlerseite von Supabase.</p>
+<ol>
+<li>Rücksprungadresse bei Google und Apple: <code>https://&lt;Projekt&gt;.supabase.co/auth/v1/callback</code>. Client-ID und Geheimnis stehen nur in Supabase unter Authentication → Sign In / Providers.</li>
+<li>Google: nur <code>openid</code>, <code>email</code> und <code>profile</code>.</li>
+<li>Apple: Unter „Client IDs“ steht die Services ID an erster Stelle. Das Client-Secret läuft spätestens nach sechs Monaten ab, danach scheitert jede Anmeldung mit Apple; Erneuerung als Termin eintragen.</li>
+<li>Apple verlangt, beim Löschen eines Kontos den Zugriff zu widerrufen. Das macht <code>/api/auth/apple-revoke</code> mit <code>APPLE_SERVICE_ID</code>, <code>APPLE_TEAM_ID</code>, <code>APPLE_KEY_ID</code> und <code>APPLE_PRIVATE_KEY</code> (Inhalt der <code>.p8</code>-Datei), in Vercel als sensitive Variablen. Ohne sie wird das Konto trotzdem gelöscht, und die App bittet, CoRe im Apple Account selbst zu entfernen. Die Logzeile <code>apple_revoke</code> nennt nur das Ergebnis; alles außer <code>ok</code> heißt, dass Apple den Zugriff behält.</li>
+<li>Freischalten mit <code>VITE_AUTH_PROVIDERS</code> (<code>google</code> oder <code>google,apple</code>) und neuem Deployment.</li>
+<li>Abnahme je Anbieter mit einem echten Konto: anmelden, abbrechen, abmelden, erneut anmelden, mit einem Passwortkonto gleicher E-Mail verknüpfen, löschen. Bei Apple zusätzlich mit verborgener E-Mail-Adresse und danach prüfen, dass CoRe im Apple Account fehlt.</li>
+</ol>
 <h3 id="operations--openrouter-schlüssel" class="core-heading-3" tabindex="-1">OpenRouter-Schlüssel <a class="docs-anchor" href="#operations--openrouter-schlüssel" aria-label="Link zu OpenRouter-Schlüssel">#</a></h3>
 <ul>
 <li>Im OpenRouter-Account gibt es einen modellagnostischen Schlüssel <code>CoRe</code> mit Ausgabenlimit. Die Routen verlangen ZDR und verbieten Training je Anfrage selbst.</li>

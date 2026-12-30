@@ -4,11 +4,13 @@ import { createSyncConflictStatus, createSyncErrorStatus, createSyncSavingStatus
 import type { AuthPhase } from "#data/accountSession.ts";
 import { markCloudBootstrapReady, markCloudSyncReady, markWorkspaceLocalReady } from "#data/appPerformance.ts";
 import { bootAuthenticatedWorkspace, startAuthenticatedWorkspaceSessionLifecycle, type AuthenticatedWorkspaceBootResult } from "#data/authenticatedWorkspaceBoot.ts";
-import { deleteCloudAccount } from "#data/accountDeletion.ts";
+import { deleteCloudAccount, type DeletionProof } from "#data/accountDeletion.ts";
+import { accountSignInMethods, type AccountProvider } from "#data/accountProviders.ts";
 import { formatCloudAuthError, signOutCloudAccount } from "#data/cloudAuth.ts";
 import { OUTDATED_APP_CODE } from "#core/coreApi.ts";
 import type { Profile, SyncStatus } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
+import { prepareAppleRevocation } from "./appleAccess.ts";
 import { bindFieldTimingsAccount } from "./fieldTimings.ts";
 import { openReplicaRepository } from "./replicaConnection.ts";
 import type { WorkspaceRepository } from "#data/workspaceRepository.ts";
@@ -143,10 +145,16 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
     eventsRef.current.authRequired({ message: "Du bist abgemeldet.", messageType: "status" });
   }
 
-  async function deleteAccount(password: string) {
-    await deleteCloudAccount(supabase, cloudUser!.email!, password);
+  /** With the password, or after a new sign-in at `confirmedBy`. */
+  async function deleteAccount(proof: { password: string } | { confirmedBy: AccountProvider }) {
+    const user = cloudUser!;
+    const cloudProof: DeletionProof = "password" in proof ? proof : { userId: user.id };
+    // Apple's token comes only with a sign-in at Apple.
+    const revokeAppleAccess = "confirmedBy" in proof && proof.confirmedBy === "apple" ? await prepareAppleRevocation(supabase) : async () => false;
+    await deleteCloudAccount(supabase, user.email!, cloudProof);
+    const appleAccessLeft = accountSignInMethods(user).includes("apple") && !await revokeAppleAccess();
     eventsRef.current.signedOut();
-    eventsRef.current.authRequired({ message: "Dein Konto ist gelöscht.", messageType: "status" });
+    eventsRef.current.authRequired({ message: `Dein Konto ist gelöscht.${appleAccessLeft ? " Entferne CoRe noch in den Einstellungen deines Apple Accounts unter „Mit Apple anmelden“." : ""}`, messageType: "status" });
   }
 
   return {

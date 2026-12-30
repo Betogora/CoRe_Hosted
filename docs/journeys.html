@@ -5637,6 +5637,41 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   min-height: 2.75rem;
 }
 
+.core-auth-alternative {
+  display: flex;
+  align-items: center;
+  gap: var(--core-space-md);
+  color: var(--core-text-muted);
+}
+
+.core-auth-alternative::before,
+.core-auth-alternative::after {
+  flex: 1;
+  border-top: var(--core-border-width) solid var(--core-border);
+  content: "";
+}
+
+/* Google and Apple prescribe these colours for both themes, so they are not theme tokens. */
+.core-provider-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border: var(--core-border-width) solid #747775;
+  border-radius: var(--core-radius-control);
+  background: #ffffff;
+  color: #1f1f1f;
+  font-weight: var(--core-weight-emphasis);
+}
+.core-provider-button[data-provider="apple"] { color: #000000; }
+[data-core-theme="dark"] .core-provider-button { border-color: #8e918f; background: #131314; color: #e3e3e3; }
+[data-core-theme="dark"] .core-provider-button[data-provider="apple"] { color: #ffffff; }
+.core-provider-button:hover:not(:disabled) { box-shadow: inset 0 0 0 100vmax rgb(128 128 128 / 0.08); }
+.core-provider-button:disabled { opacity: 0.5; cursor: not-allowed; }
+
 @media (max-width: 18.75rem) {
   .core-centered-viewport {
     padding: 0.25rem;

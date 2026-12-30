@@ -133,7 +133,7 @@ test.describe("lokaler Auth-Lifecycle", () => {
     await expect.poll(() => accountTraces(page)).toEqual(expect.arrayContaining([expect.stringMatching(/^core-v\d+-.+\.db$/), expect.stringMatching(/^sb-.+-auth-token$/)]));
 
     const otherDevice = createClient(environment!.supabaseUrl, environment!.publishableKey, { global: { headers: CORE_API_HEADERS }, auth: { persistSession: false } });
-    await deleteCloudAccount(otherDevice, environment!.recoveryEmail, environment!.recoveryNextPassword);
+    await deleteCloudAccount(otherDevice, environment!.recoveryEmail, { password: environment!.recoveryNextPassword });
 
     await page.reload();
     await expect(page.getByRole("heading", { name: "Login" })).toBeVisible();

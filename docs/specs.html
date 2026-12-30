@@ -5637,6 +5637,41 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   min-height: 2.75rem;
 }
 
+.core-auth-alternative {
+  display: flex;
+  align-items: center;
+  gap: var(--core-space-md);
+  color: var(--core-text-muted);
+}
+
+.core-auth-alternative::before,
+.core-auth-alternative::after {
+  flex: 1;
+  border-top: var(--core-border-width) solid var(--core-border);
+  content: "";
+}
+
+/* Google and Apple prescribe these colours for both themes, so they are not theme tokens. */
+.core-provider-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border: var(--core-border-width) solid #747775;
+  border-radius: var(--core-radius-control);
+  background: #ffffff;
+  color: #1f1f1f;
+  font-weight: var(--core-weight-emphasis);
+}
+.core-provider-button[data-provider="apple"] { color: #000000; }
+[data-core-theme="dark"] .core-provider-button { border-color: #8e918f; background: #131314; color: #e3e3e3; }
+[data-core-theme="dark"] .core-provider-button[data-provider="apple"] { color: #ffffff; }
+.core-provider-button:hover:not(:disabled) { box-shadow: inset 0 0 0 100vmax rgb(128 128 128 / 0.08); }
+.core-provider-button:disabled { opacity: 0.5; cursor: not-allowed; }
+
 @media (max-width: 18.75rem) {
   .core-centered-viewport {
     padding: 0.25rem;
@@ -11192,11 +11227,12 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <h3 id="specs--konto-und-anmeldung" class="core-heading-3" tabindex="-1">Konto und Anmeldung <a class="docs-anchor" href="#specs--konto-und-anmeldung" aria-label="Link zu Konto und Anmeldung">#</a></h3>
 <ul>
 <li>Angemeldet wird mit E-Mail und Passwort.</li>
+<li><strong>Google und Apple</strong> (vorbereitet, bis zur Freigabe ausgeblendet): Beide stehen unter dem Passwort. Die erste Anmeldung legt das Konto an; gleiche bestätigte E-Mail führt zum selben Konto. Der Name kommt von Google. Fehlt er, etwa bei Apple, bleibt der Anzeigename leer, statt aus einer verborgenen Adresse zu entstehen. Ein Abbruch führt mit Hinweis zur Anmeldung zurück.</li>
 <li>Das Profil enthält Anzeigename und Login-E-Mail.</li>
 <li><strong>Rechtliches:</strong> Impressum und Datenschutzerklärung sind ohne Anmeldung erreichbar und aus jeder Ansicht in höchstens zwei Klicks: unter der Anmeldung, im Menü, in den Lerneinstellungen einer Sitzung und unter <code>Über uns</code>. Sie öffnen in einem neuen Tab, damit Entwurf und Sitzung offen bleiben.</li>
 <li>Sicherheitskritische Aktionen sind von Profil- und Lernoptionen getrennt.</li>
 <li><strong>Datenabruf:</strong> Jedes Konto lädt alles, was die Cloud über es speichert, jederzeit als eine ZIP-Datei herunter: Tabellen als JSON, Medien und Mindmap-Bilder als Dateien. Was das Gerät noch nicht gesendet hat, geht vorher in die Cloud; Medien, die schon auf dem Gerät liegen, lädt es nicht noch einmal. Fehlt eine Datei in der Cloud, entsteht das Archiv trotzdem und die App nennt die Anzahl.</li>
-<li><strong>Konto löschen:</strong> Drei Schritte: Umfang mit angebotenem Datenabruf, Passwort, letzte Bestätigung. Danach ist alles sofort und endgültig weg: Anmeldung, Datenbankzeilen, Dateien und die Kopie auf dem Gerät; andere Geräte entfernen ihre beim nächsten Kontakt (<a href="reference.html#decisions--adr-061--konto-l%C3%B6scht-sich-selbst-in-der-datenbank">ADR-061</a>). Anonymes Feedback bleibt. Bricht der Lauf ab, besteht das Konto weiter und die Löschung lässt sich wiederholen.</li>
+<li><strong>Konto löschen:</strong> Drei Schritte: Umfang mit angebotenem Datenabruf, Passwort, letzte Bestätigung. Ein Konto von Google oder Apple meldet sich statt des Passworts dort neu an und kommt zur letzten Bestätigung zurück; ein anderes Konto oder ein Abbruch löscht nichts. Bei Apple widerruft CoRe dabei den Zugriff und sagt es, wenn das von Hand nötig ist. Danach ist alles sofort und endgültig weg: Anmeldung, Datenbankzeilen, Dateien und die Kopie auf dem Gerät; andere Geräte entfernen ihre beim nächsten Kontakt (<a href="reference.html#decisions--adr-061--konto-l%C3%B6scht-sich-selbst-in-der-datenbank">ADR-061</a>). Anonymes Feedback bleibt. Bricht der Lauf ab, besteht das Konto weiter und die Löschung lässt sich wiederholen.</li>
 </ul>
 <h3 id="specs--hilfe" class="core-heading-3" tabindex="-1">Hilfe <a class="docs-anchor" href="#specs--hilfe" aria-label="Link zu Hilfe">#</a></h3>
 <ul>
@@ -11352,7 +11388,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ol>
 <p>Offene Gates und Nachweise stehen ausschließlich in <a href="index.html#todo--document"><code>todo.md</code></a>.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.749</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">65.020</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">463</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>316</td><td>4,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.413</td><td>31,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.150</td><td>27,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>430</td><td>5,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>652</td><td>8,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>983</td><td>12,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>805</td><td>10,4 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>"use strict";
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.764</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">65.259</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">468</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>316</td><td>4,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.413</td><td>31,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.150</td><td>27,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>430</td><td>5,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>652</td><td>8,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>998</td><td>12,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>805</td><td>10,4 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>"use strict";
 function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {

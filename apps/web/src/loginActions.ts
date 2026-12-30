@@ -1,4 +1,5 @@
-import { clearCloudAuthRedirectParams, formatCloudAuthError, readCloudAuthRedirectOutcome, resetCloudPassword, signInCloudAccount, signInWithMagicLink, signUpCloudAccount, updateCloudPassword } from "#data/cloudAuth.ts";
+import type { AccountProvider } from "#data/accountProviders.ts";
+import { clearCloudAuthRedirectParams, formatCloudAuthError, readCloudAuthRedirectOutcome, resetCloudPassword, signInCloudAccount, signInWithMagicLink, signInWithProvider, signUpCloudAccount, updateCloudPassword } from "#data/cloudAuth.ts";
 import type { AuthNotice } from "./startSession.ts";
 import { getSupabaseBrowserClient } from "./supabaseClient.ts";
 
@@ -52,6 +53,16 @@ export async function sendMagicLink({ email }: { email: string }): LoginResult {
     return { message: "Falls es zu dieser E-Mail ein Konto gibt, ist ein Anmeldelink unterwegs.", messageType: "status" };
   } catch (error) {
     return failure(error, "Die E-Mail konnte nicht gesendet werden. Versuche es erneut.");
+  }
+}
+
+/** Leaves CoRe for the provider; `StartGate` takes up the session or the error it brings back. */
+export async function signInWith(provider: AccountProvider): LoginResult {
+  try {
+    await signInWithProvider(getSupabaseBrowserClient(), provider);
+    return { message: "", messageType: "status" };
+  } catch (error) {
+    return failure(error, "Die Anmeldung hat nicht geklappt. Versuche es erneut.");
   }
 }
 

@@ -110,11 +110,12 @@ Jede Einstellung gilt für genau einen Bereich. Stapelwerte nennen sichtbar ihr 
 ### Konto und Anmeldung
 
 - Angemeldet wird mit E-Mail und Passwort.
+- **Google und Apple** (vorbereitet, bis zur Freigabe ausgeblendet): Beide stehen unter dem Passwort. Die erste Anmeldung legt das Konto an; gleiche bestätigte E-Mail führt zum selben Konto. Der Name kommt von Google. Fehlt er, etwa bei Apple, bleibt der Anzeigename leer, statt aus einer verborgenen Adresse zu entstehen. Ein Abbruch führt mit Hinweis zur Anmeldung zurück.
 - Das Profil enthält Anzeigename und Login-E-Mail.
 - **Rechtliches:** Impressum und Datenschutzerklärung sind ohne Anmeldung erreichbar und aus jeder Ansicht in höchstens zwei Klicks: unter der Anmeldung, im Menü, in den Lerneinstellungen einer Sitzung und unter `Über uns`. Sie öffnen in einem neuen Tab, damit Entwurf und Sitzung offen bleiben.
 - Sicherheitskritische Aktionen sind von Profil- und Lernoptionen getrennt.
 - **Datenabruf:** Jedes Konto lädt alles, was die Cloud über es speichert, jederzeit als eine ZIP-Datei herunter: Tabellen als JSON, Medien und Mindmap-Bilder als Dateien. Was das Gerät noch nicht gesendet hat, geht vorher in die Cloud; Medien, die schon auf dem Gerät liegen, lädt es nicht noch einmal. Fehlt eine Datei in der Cloud, entsteht das Archiv trotzdem und die App nennt die Anzahl.
-- **Konto löschen:** Drei Schritte: Umfang mit angebotenem Datenabruf, Passwort, letzte Bestätigung. Danach ist alles sofort und endgültig weg: Anmeldung, Datenbankzeilen, Dateien und die Kopie auf dem Gerät; andere Geräte entfernen ihre beim nächsten Kontakt ([ADR-061](../decisions.md#adr-061--konto-löscht-sich-selbst-in-der-datenbank)). Anonymes Feedback bleibt. Bricht der Lauf ab, besteht das Konto weiter und die Löschung lässt sich wiederholen.
+- **Konto löschen:** Drei Schritte: Umfang mit angebotenem Datenabruf, Passwort, letzte Bestätigung. Ein Konto von Google oder Apple meldet sich statt des Passworts dort neu an und kommt zur letzten Bestätigung zurück; ein anderes Konto oder ein Abbruch löscht nichts. Bei Apple widerruft CoRe dabei den Zugriff und sagt es, wenn das von Hand nötig ist. Danach ist alles sofort und endgültig weg: Anmeldung, Datenbankzeilen, Dateien und die Kopie auf dem Gerät; andere Geräte entfernen ihre beim nächsten Kontakt ([ADR-061](../decisions.md#adr-061--konto-löscht-sich-selbst-in-der-datenbank)). Anonymes Feedback bleibt. Bricht der Lauf ab, besteht das Konto weiter und die Löschung lässt sich wiederholen.
 
 ### Hilfe
 

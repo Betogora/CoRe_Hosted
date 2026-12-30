@@ -95,6 +95,8 @@ Nicht für Reviewratings, MCQ-Antworten, Tabs, Farbfelder, Navigationszeilen ode
 
 `LegalLinks` aus `apps/web/src/ui/LegalLinks.tsx` ist die leise Zeile zu Impressum und Datenschutzerklärung unter der Anmeldung und am Ende der Lerneinstellungen. `LEGAL_PAGES` und `LEGAL_LINK_PROPS` geben dieselben Ziele an Menü und `Über uns`; alle öffnen in einem neuen Tab.
 
+`ProviderSignInButton` aus `apps/web/src/ui/ProviderSignInButton.tsx` ist „Mit Google anmelden“ und „Mit Apple anmelden“, in der Anmeldung und vor dem Löschen des Kontos. Text, Logo und Farben schreiben Google und Apple vor und prüfen sie; deshalb gelten hier keine Theme-Farben.
+
 `ShowMoreButton` (`expanded`, `hiddenCount`, `onToggle`, `controls?`, `context?`) ist der einzige Expander für gekürzte Listen: Text in Handlungsblau mit Chevron, „N weitere anzeigen“, aufgeklappt „Weniger anzeigen“, linksbündig mit der Liste. Im Layout belegt er nur seine Textzeile, die Trefferfläche behält unsichtbar die Bedienhöhe; er steht 8 px unter dem letzten Eintrag, darunter folgt der Abstand des Containers. `context` benennt die Liste für Screenreader, wenn mehrere nebeneinander stehen.
 
 `Disclosure` (`summary`, Attribute von `details`) ist der Aufklapper für einen nachgeordneten Abschnitt an Ort und Stelle, etwa erledigte To-dos, einen Quelltext oder Verwendungen im Katalog: natives `details`, dessen Zeile wie `ShowMoreButton` aussieht (Handlungsblau 600 hinter einem Chevron, geöffnet zeigt er nach oben, gleiche Trefferfläche); ein Dreieck des Browsers erscheint nirgends. Eine eigene Form behalten nur Abschnittsköpfe der Prüfungsplanung (Chevron am Zeilenende). Gespeichertes Zusammenfassungs-HTML trägt seine `Belege` als natives `details`; `styles.css` gibt ihm dasselbe Aussehen.

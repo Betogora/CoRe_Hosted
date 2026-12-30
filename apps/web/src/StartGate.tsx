@@ -1,5 +1,7 @@
 import React from "react";
+import { knownAccountProviders } from "#data/accountProviders.ts";
 import { AuthGateScreen } from "./screens/AuthGateScreen.tsx";
+import { noteDeletionReturn } from "./deletionConfirmation.ts";
 import { loadReplicaEarly, startReplicaEarly } from "./replicaStart.ts";
 import { startsInApp, storedAccountId, type AuthNotice } from "./startSession.ts";
 import { getSupabaseBrowserConfig } from "./supabaseConfig.ts";
@@ -11,9 +13,11 @@ const loadApp = () => app ??= import("./App.tsx").then((module) => ({ default: m
 const loadLoginActions = () => import("./loginActions.ts");
 const App = React.lazy(loadApp);
 const { configured } = getSupabaseBrowserConfig();
+noteDeletionReturn(() => window.sessionStorage, window.location, window.history);
 const storedAccount = configured ? storedAccountId(window.location, () => window.localStorage) : null;
 if (storedAccount) startReplicaEarly(storedAccount);
 const magicLinkEnabled = import.meta.env.VITE_ENABLE_MAGIC_LINK === "true";
+const signInProviders = knownAccountProviders(String(import.meta.env.VITE_AUTH_PROVIDERS ?? "").split(",").map((name) => name.trim()));
 
 /** Loads and evaluates the app behind the visible login, so that signing in only waits for the account. */
 function preloadApp() {
@@ -67,10 +71,12 @@ export function StartGate() {
       message={notice.message}
       messageType={notice.messageType}
       showMagicLink={magicLinkEnabled}
+      providers={signInProviders}
       onSignIn={(input) => run((actions) => actions.signIn(input, setNotice))}
       onSignUp={(input) => run((actions) => actions.signUp(input))}
       onResetPassword={(input) => run((actions) => actions.resetPassword(input))}
       onMagicLink={(input) => run((actions) => actions.sendMagicLink(input))}
+      onProvider={(provider) => run((actions) => actions.signInWith(provider))}
       onUpdatePassword={(input) => run((actions) => actions.updatePassword(input))}
     />
   );

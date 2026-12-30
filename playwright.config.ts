@@ -37,6 +37,7 @@ export default defineConfig({
         ...process.env,
         CORE_VITE_CACHE_DIR: "node_modules/.vite/e2e-configured",
         VITE_ENABLE_MAGIC_LINK: betaCoreGate ? "" : "true",
+        VITE_AUTH_PROVIDERS: betaCoreGate ? "" : "google,apple",
       },
       reuseExistingServer: false,
       timeout: 60_000,
