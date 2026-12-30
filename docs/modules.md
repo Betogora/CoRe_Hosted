@@ -11,6 +11,7 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 | `screens/`, `screens/*Wiring.tsx` | Produkt-UI; je Bildschirm stellt eine Verdrahtung die Props aus Store und Diensten zusammen ([Screen-Landkarte](../apps/web/src/screens/README.md)) |
 | `ui/`, `styles.css`, `coreTheme.ts` | gemeinsame UI, semantische Tokens und Theme-Präferenz ([UI-Module](../apps/web/src/ui/README.md), [UI-Elements](ui-elements.html)) |
 | `appFeatureLoading.tsx`, `appFeaturePreload.ts` | gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht |
+| `apps/web/legal/`, `ui/LegalLinks.tsx` | Impressum und Datenschutzerklärung als eigene HTML-Dateien ohne App, Anmeldung und Skripte; die App verlinkt sie nur. Farben und Schrift kommen beim Bauen aus `styles.css` |
 | `pwa.ts`, `apps/web/public/sw.js`, `sharedFile.ts` | Service Worker, Share Target, Neuladehinweis bei Modulfehlern |
 
 ### Dienste und Hooks

@@ -12,6 +12,7 @@ import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { IconButton } from "./actionUi.tsx";
 import { useSlidingSelection } from "./coreUi.tsx";
 import { CoreWordmark } from "./CoreWordmark.tsx";
+import { LEGAL_LINK_PROPS, LEGAL_PAGES } from "./LegalLinks.tsx";
 import { PomodoroPill } from "./PomodoroPill.tsx";
 import { ISLAND_QUERY, useShownShellActions } from "./shellActions.ts";
 import { SHELL_REVEAL_EVENT, type ShellBack } from "./shellBack.ts";
@@ -380,6 +381,14 @@ function NavigationMenu({ Popover, activeView, onNavigate, onPreloadView, onOpen
               <MessageSquareText size={16} aria-hidden="true" />Feedback
             </button>
           </Popover.Close>
+          <div className="core-menu-separator" role="separator" />
+          <div className="flex">
+            {LEGAL_PAGES.map(({ href, label }) => (
+              <Popover.Close key={href} asChild>
+                <a href={href} {...LEGAL_LINK_PROPS} className="core-menu-row !w-auto !text-core-muted">{label}<span className="sr-only"> in neuem Tab</span></a>
+              </Popover.Close>
+            ))}
+          </div>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

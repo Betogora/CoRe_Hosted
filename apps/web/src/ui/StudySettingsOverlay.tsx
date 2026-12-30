@@ -12,6 +12,7 @@ import type { PomodoroTimer } from "../pomodoroTimer.ts";
 import { CloseButton } from "./actionUi.tsx";
 import { CardStudyStateControls } from "./CardStudyStateControls.tsx";
 import { FlagPicker } from "./flagUi.tsx";
+import { LegalLinks } from "./LegalLinks.tsx";
 import { CoreSwitch } from "./formControls.tsx";
 import { PomodoroTimerControl } from "./pomodoroTimerUi.tsx";
 import { CoreSelect } from "./selectUi.tsx";
@@ -186,7 +187,7 @@ export function StudySettingsOverlay({
               </label>
             </div>
           </section>
-
+          <LegalLinks className="border-t border-core-border pt-2" />
         </div>
       </div>
     </div>

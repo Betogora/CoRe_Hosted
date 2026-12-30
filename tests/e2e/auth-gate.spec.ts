@@ -61,6 +61,17 @@ test("login gate exposes the supported authentication paths without an app sessi
   await expect(page.getByRole("heading", { name: "Login" })).toBeVisible();
 });
 
+test("the legal pages open from the login without a session", async ({ page }) => {
+  await page.goto("/");
+  for (const { link, heading } of [{ link: "Impressum", heading: "Impressum" }, { link: "Datenschutz", heading: "Datenschutzerklärung" }]) {
+    const opened = page.waitForEvent("popup");
+    await page.getByRole("link", { name: link }).click();
+    const legalPage = await opened;
+    await expect(legalPage.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await legalPage.close();
+  }
+});
+
 test("login and error states use the full viewport without an outer frame", async ({ page }) => {
   for (const viewport of [
     { width: 1440, height: 900 },

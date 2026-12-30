@@ -39,6 +39,13 @@ test("auth gate names every further mode with a visible heading in the same pane
   assert.match(markup, /<button[^>]*aria-label="Passwort anzeigen"/);
 });
 
+test("every mode of the auth gate links the legal pages", () => {
+  for (const recoveryMode of [false, true]) {
+    const markup = renderToStaticMarkup(<AuthGateScreen recoveryMode={recoveryMode} />);
+    for (const page of ["impressum", "datenschutz"]) assert.match(markup, new RegExp(`<a href="/${page}\\.html" target="_blank" rel="noopener"`));
+  }
+});
+
 test("auth fields report in German what keeps the form from being sent, only for the fields shown", () => {
   const shown = { needsEmail: true, needsPassword: true, needsRepeat: false };
   assert.deepEqual(authFieldErrors({ email: "", password: "", passwordRepeat: "", ...shown }), {

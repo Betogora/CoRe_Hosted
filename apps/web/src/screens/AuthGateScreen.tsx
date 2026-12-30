@@ -2,6 +2,7 @@ import React from "react";
 import { Eye, EyeOff, Mail } from "lucide-react";
 import { IconButton } from "../ui/actionUi.tsx";
 import { CoreWordmark } from "../ui/CoreWordmark.tsx";
+import { LegalLinks } from "../ui/LegalLinks.tsx";
 
 type AuthField = "email" | "password" | "passwordRepeat";
 
@@ -224,6 +225,7 @@ export function AuthGateScreen({
               </p>
             ) : null}
           </div>
+          <LegalLinks className="mt-8" />
       </div>
     </main>
   );

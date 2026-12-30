@@ -394,14 +394,17 @@ test("[Vertrag: Tastaturfokus bei Navigation und Overlays] Fokus folgt Seiten- u
   await expect(settingsDialog).toBeVisible();
   await expect(settingsDialog.getByRole("button", { name: "Lerneinstellungen schließen" })).toBeFocused();
   const soundSwitch = settingsDialog.getByRole("switch", { name: "Töne automatisch abspielen" });
+  const lastLegalLink = settingsDialog.getByRole("link", { name: "Datenschutz" });
   await page.keyboard.press("Shift+Tab");
-  await expect(soundSwitch).toBeFocused();
+  await expect(lastLegalLink).toBeFocused();
+  await soundSwitch.focus();
   await page.keyboard.press("Shift+Tab");
   await expect(
     settingsDialog.getByRole("combobox", { name: "Kartenreihenfolge" }),
   ).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(soundSwitch).toBeFocused();
+  await lastLegalLink.focus();
   await page.keyboard.press("Tab");
   await expect(settingsDialog.getByRole("button", { name: "Lerneinstellungen schließen" })).toBeFocused();
   await page.keyboard.press("Escape");
@@ -606,9 +609,8 @@ test("browser back returns from settings to the previous screen", async ({ page 
   await expect(dialog.getByRole("heading", { name: "Konto", exact: true })).toBeVisible();
   await expect(dialog.getByLabel("Login-E-Mail")).not.toBeEditable();
   await openSettingsArea(dialog, "ueber");
-  await expect(page.getByText("Impressum", { exact: true })).toBeVisible();
-  await expect(page.getByText("Datenschutzerklärung", { exact: true })).toBeVisible();
-  await expect(page.getByText("In Vorbereitung", { exact: true })).toHaveCount(2);
+  await expect(dialog.getByRole("link", { name: "Impressum öffnen in neuem Tab" })).toHaveAttribute("href", "/impressum.html");
+  await expect(dialog.getByRole("link", { name: "Datenschutz öffnen in neuem Tab" })).toHaveAttribute("href", "/datenschutz.html");
   await expect(page.getByLabel("Aktuelle Version")).toHaveText("v0.2.0");
   await expect(page.getByLabel("Release-Information")).toHaveCount(0);
 

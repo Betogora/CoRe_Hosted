@@ -1901,6 +1901,9 @@ video {
 .mt-6 {
   margin-top: 1.5rem;
 }
+.mt-8 {
+  margin-top: 2rem;
+}
 .mt-\[0\.2em\] {
   margin-top: 0.2em;
 }
@@ -2203,6 +2206,9 @@ video {
 }
 .min-h-screen {
   min-height: 100vh;
+}
+.\!w-auto {
+  width: auto !important;
 }
 .\!w-fit {
   width: -moz-fit-content !important;
@@ -3227,6 +3233,9 @@ video {
 }
 .\!text-core-action {
   color: var(--core-action-primary) !important;
+}
+.\!text-core-muted {
+  color: var(--core-text-muted) !important;
 }
 .text-core-action {
   color: var(--core-action-primary);
@@ -10763,6 +10772,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht</td>
 </tr>
 <tr>
+<td><code>apps/web/legal/</code>, <code>ui/LegalLinks.tsx</code></td>
+<td>Impressum und Datenschutzerklärung als eigene HTML-Dateien ohne App, Anmeldung und Skripte; die App verlinkt sie nur. Farben und Schrift kommen beim Bauen aus <code>styles.css</code></td>
+</tr>
+<tr>
 <td><code>pwa.ts</code>, <code>apps/web/public/sw.js</code>, <code>sharedFile.ts</code></td>
 <td>Service Worker, Share Target, Neuladehinweis bei Modulfehlern</td>
 </tr>
@@ -11162,7 +11175,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <p>Animierte Höhe, Abstände und Rahmen erzwingen Layoutarbeit auf der ganzen Seite. Die Navigation wechselt sofort auf die Zielhöhe und animiert nur Ausschnitt, Verschiebung und Deckkraft. Bei Änderungen dürfen nicht mehr Layoutdurchläufe als ohne Animation anfallen. Angeheftete Elemente folgen dem Kopfversatz.</p>
 <h2 id="decisions--adr-053--erratum-meldungen-kontoneutral-und-nur-anlegbar" class="core-heading-2" tabindex="-1">ADR-053 — Erratum-Meldungen kontoneutral und nur anlegbar <a class="docs-anchor" href="#decisions--adr-053--erratum-meldungen-kontoneutral-und-nur-anlegbar" aria-label="Link zu ADR-053 — Erratum-Meldungen kontoneutral und nur anlegbar">#</a></h2>
 <p>Meldungen liegen in einer gemeinsamen Tabelle <code>erratum_reports</code> ohne Konto-Spalte und ohne Fremdschlüssel; Stapel-, Karten- und Inhalts-IDs stehen nur als Text im Kontext. Angemeldete Konten dürfen nur anlegen, Zeitpunkt und Status setzt die Datenbank. Lesen, Status setzen und Löschen geschieht nur durch den Betreiber per Supabase-CLI. Meldungen haben keine Frist und keine Art (<code>kind</code> ist immer <code>feedback</code>); eine Meldung markiert höchstens eine Box, wer mehr melden will, sendet eine weitere. Bewusst nicht: Bild, Freihand, Schwärzen, Video, Klickverläufe, Konsolen- und Netzwerkprotokolle; „Meine Meldungen“, Bearbeiten nach dem Senden, Antworten, Benachrichtigungen; automatische Umsetzung, To-do-Erzeugung.</p>
-<p>Der Betreiber liest den gemeldeten Ansichtsinhalt, aber keine Feldwerte: Eingabe- und Textfelder stehen nur mit ihrer Länge darin, Passwortfelder werden nie gelesen. Was die Ansicht als Text zeigt, steht darin, auch Karten, Editorflächen, eine aufgedeckte getippte Antwort oder ein gewähltes Datum. Meldungen bleiben nach einer Kontolöschung erhalten und lassen sich keinem Konto zuordnen, auch nicht für Auskunft oder Löschung. Ohne Kontobezug lässt sich die Zahl der Meldungen je Konto nicht begrenzen, nur die Größe je Meldung. Ein erneutes Senden derselben Meldungs-ID scheitert als Duplikat und gilt im Client als gesendet. Die noch ausstehende Datenschutzerklärung muss beides nennen.</p>
+<p>Der Betreiber liest den gemeldeten Ansichtsinhalt, aber keine Feldwerte: Eingabe- und Textfelder stehen nur mit ihrer Länge darin, Passwortfelder werden nie gelesen. Was die Ansicht als Text zeigt, steht darin, auch Karten, Editorflächen, eine aufgedeckte getippte Antwort oder ein gewähltes Datum. Meldungen bleiben nach einer Kontolöschung erhalten und lassen sich keinem Konto zuordnen, auch nicht für Auskunft oder Löschung. Ohne Kontobezug lässt sich die Zahl der Meldungen je Konto nicht begrenzen, nur die Größe je Meldung. Ein erneutes Senden derselben Meldungs-ID scheitert als Duplikat und gilt im Client als gesendet. Die Datenschutzerklärung nennt beides.</p>
 <h2 id="decisions--adr-054--react-api-im-browser-auf-preact" class="core-heading-2" tabindex="-1">ADR-054 — React-API im Browser auf Preact <a class="docs-anchor" href="#decisions--adr-054--react-api-im-browser-auf-preact" aria-label="Link zu ADR-054 — React-API im Browser auf Preact">#</a></h2>
 <p>Die React-API bleibt erhalten. Das kleinere Browserpaket rechtfertigt Preact über das Vite-Preset. Node-Skripte und Modultests bleiben bei React, deshalb muss die Kompatibilität auch im Browser geprüft werden.</p>
 <h2 id="decisions--adr-055--katalog-aus-karten-und-inhalten-statt-eigener-projektion" class="core-heading-2" tabindex="-1">ADR-055 — Katalog aus Karten und Inhalten statt eigener Projektion <a class="docs-anchor" href="#decisions--adr-055--katalog-aus-karten-und-inhalten-statt-eigener-projektion" aria-label="Link zu ADR-055 — Katalog aus Karten und Inhalten statt eigener Projektion">#</a></h2>
@@ -12024,6 +12037,12 @@ nie als JavaScript; IndexedDB oder Kontodaten müssen dafür nicht gelöscht wer
 <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> und <code>VITE_ENABLE_MAGIC_LINK</code>. Service-Role-Secrets und <code>OPENROUTER_API_KEY</code> bleiben
 außerhalb des Browsers. Nachweise enthalten keine Werte, Tokens, Passwörter,
 <code>.env</code>-Dateien oder Auth-Screenshots.</p>
+<h3 id="operations--impressum-und-datenschutzerklärung" class="core-heading-3" tabindex="-1">Impressum und Datenschutzerklärung <a class="docs-anchor" href="#operations--impressum-und-datenschutzerklärung" aria-label="Link zu Impressum und Datenschutzerklärung">#</a></h3>
+<ul>
+<li>Seiten: <code>/impressum.html</code> und <code>/datenschutz.html</code>, Texte in <code>apps/web/legal/</code>. Name, Anschrift und E-Mail stehen nicht im öffentlichen Repository, sondern kommen beim Bauen aus <code>CORE_LEGAL_NAME</code>, <code>CORE_LEGAL_ADDRESS</code> (Zeilen durch Komma getrennt) und <code>CORE_LEGAL_EMAIL</code>. Nach einer Änderung ist ein neues Deployment nötig.</li>
+<li>Fehlt eine Angabe oder ist im Text noch eine mit <code>&lt;mark&gt;</code> offen, zeigt die Seite sie markiert mit dem Hinweis „Entwurf“ und bittet Suchmaschinen, sie auszulassen. So geht keine Fassung an fremde Nutzer.</li>
+<li>Ein neuer Dienstleister, eine neue Art gespeicherter Daten oder ein neuer Empfänger ändert die Datenschutzerklärung im selben PR, samt „Stand“.</li>
+</ul>
 <h3 id="operations--openrouter-schlüssel" class="core-heading-3" tabindex="-1">OpenRouter-Schlüssel <a class="docs-anchor" href="#operations--openrouter-schlüssel" aria-label="Link zu OpenRouter-Schlüssel">#</a></h3>
 <ul>
 <li>Im OpenRouter-Account gibt es einen modellagnostischen Schlüssel <code>CoRe</code> mit Ausgabenlimit. Die Routen verlangen ZDR und verbieten Training je Anfrage selbst.</li>

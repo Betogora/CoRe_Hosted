@@ -10,6 +10,7 @@ import { ActionButton, CrossLinkButton } from "../ui/actionUi.tsx";
 import { CoreSegmentedControl, CoreTag } from "../ui/coreUi.tsx";
 import { useStoredDeckTreeView, type DeckTreeView } from "../ui/deckTreeView.ts";
 import { InfoHint } from "../ui/InfoHint.tsx";
+import { LEGAL_LINK_PROPS, LEGAL_PAGES } from "../ui/LegalLinks.tsx";
 import { readCoreTheme, setCoreTheme } from "../coreTheme.ts";
 import type { CoreTheme } from "#core/presentationFrame.ts";
 import { useToast } from "../ui/feedbackUi.tsx";
@@ -285,10 +286,12 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
                 <CrossLinkButton onSelect={() => onNavigate("hilfe")}>Info-Seite öffnen</CrossLinkButton>
               </dd>
             </div>
-            {["Impressum", "Datenschutzerklärung"].map((label) => (
-              <div key={label} className="core-settings-row" data-layout="inline">
+            {LEGAL_PAGES.map(({ href, label }) => (
+              <div key={href} className="core-settings-row" data-layout="inline">
                 <dt className="core-settings-row-title">{label}</dt>
-                <dd className="core-settings-row-control core-settings-row-value">In Vorbereitung</dd>
+                <dd className="core-settings-row-control">
+                  <CrossLinkButton href={href} {...LEGAL_LINK_PROPS}><span className="sr-only">{label} </span>Öffnen<span className="sr-only"> in neuem Tab</span></CrossLinkButton>
+                </dd>
               </div>
             ))}
             <div className="core-settings-row" data-layout="inline">
