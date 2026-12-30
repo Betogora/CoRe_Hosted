@@ -1,11 +1,12 @@
 import React from "react";
-import { CheckCircle2, Eye, X } from "lucide-react";
+import { Eye, X } from "lucide-react";
 import type { Card, Note, ReviewRating } from "#core/coreTypes.ts";
 import { answerPractice, createPractice } from "#core/hitStudySession.ts";
 import type { AccountMediaStore } from "../../mediaStore.ts";
 import { resolveReviewShortcut } from "../../reviewShortcuts.ts";
 import { IconButton } from "../../ui/actionUi.tsx";
 import { useNoteMediaUrls } from "../../ui/cardMedia.tsx";
+import { DoneHeading } from "../../ui/coreUi.tsx";
 import { NoteCardContent, revealLabel } from "../../ui/NoteCardContent.tsx";
 import { CoreTooltip } from "../../ui/tooltipUi.tsx";
 import { ratingButtons } from "../screenConstants.ts";
@@ -98,8 +99,7 @@ export function HitPractice({ bodies, mediaStore, onClose }: HitPracticeProps) {
               </div>
             ) : (
               <div className="text-center">
-                <CheckCircle2 size={28} className="mx-auto text-core-success" aria-hidden="true" />
-                <h1 ref={headingRef} tabIndex={-1} className="mt-3 core-heading-2 text-core-text outline-none">Übung abgeschlossen</h1>
+                <DoneHeading level={1} ref={headingRef}>Übung abgeschlossen</DoneHeading>
                 <p className="mt-2 core-body text-core-secondary">{cardCount(practice.known.length)} geübt, {againTotal}× Nochmal</p>
                 <div className="mt-6 flex flex-wrap justify-center gap-3">
                   {practice.difficult.length ? (

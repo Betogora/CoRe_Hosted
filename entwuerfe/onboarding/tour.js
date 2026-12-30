@@ -4,7 +4,7 @@ const FEAT = { sum: "Zusammenfassung", map: "Mindmap", quiz: "Quiz", plan: "Prü
 const reihe = (s) => { const f = { ueberblick: ["map", "sum"], zeit: ["plan", "quiz"], monoton: ["quiz", "sum"], vergessen: ["quiz", "sum"] }[s.prob] || ["sum", "map"]; return [...f, ...["sum", "map", "quiz", "plan"].filter((x) => !f.includes(x))]; };
 
 /* Quiz: Maße, Farben und Zustände aus ChoiceOptionList und QuizRun. */
-const URTEIL = { ok: "<circle cx='12' cy='12' r='10'/><path d='m9 12 2 2 4-4'/>", no: "<circle cx='12' cy='12' r='10'/><path d='m15 9-6 6M9 9l6 6'/>" };
+const URTEIL = { ok: "<path d='M20 6 9 17l-5-5'/>", no: "<path d='M18 6 6 18M6 6l12 12'/>" };
 const quiz = (s) => { const [q, o, r] = QUIZ[s.fach || "rest"]; return `<div class="cq"><div class="cq-f"><span aria-hidden="true">1</span><h4>${q}</h4></div><div class="cq-l" role="group" aria-label="Antwortoptionen">${o.map((x, i) => `<button type="button" data-quiz="${i === r ? 1 : 0}" data-tone="idle" aria-pressed="false"><b aria-hidden="true">${"ABC"[i]}</b><span>${x}</span><i aria-hidden="true"></i></button>`).join("")}</div></div>`; };
 /** Erst die Auswahl wie in der App, einen Moment später die Auflösung. */
 const quizWahl = (b) => { const g = b.parentElement, alle = [...g.querySelectorAll("button")]; alle.forEach((x) => { x.dataset.tone = x === b ? "selected" : "idle"; x.setAttribute("aria-pressed", x === b); }); clearTimeout(g.zeit);

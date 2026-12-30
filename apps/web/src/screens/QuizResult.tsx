@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, ChevronDown, Play, RotateCcw, Save, Timer, XCircle } from "lucide-react";
+import { Check, ChevronDown, Play, RotateCcw, Save, Timer, X } from "lucide-react";
 import type { CreationScreenProps } from "../appScreenProps.ts";
 import { partlySavedMessage, proposalNoteContent, saveProposals, type ProposalDraft } from "../aiSourceCards.ts";
 import type { Deck } from "#core/coreTypes.ts";
@@ -62,7 +62,7 @@ export function QuizResult({ quiz, expanded, onExpandedChange, onBack, onRepeat,
           const correct = !wrong.includes(question);
           const helped = attempt.helped.includes(question.id);
           const open = expanded.includes(question.id);
-          const StateIcon = correct ? CheckCircle2 : XCircle;
+          const StateIcon = correct ? Check : X;
           return <li key={question.id} className="core-quiz-result">
             <button type="button" className="core-quiz-result-row" aria-expanded={open} aria-controls={`${id}-${question.id}`}
               onClick={() => onExpandedChange(open ? expanded.filter((item) => item !== question.id) : [...expanded, question.id])}>

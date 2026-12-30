@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, XCircle } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { evaluateNoteChoice } from "#core/notePresentation.ts";
 import { CoreVerdictControl } from "./coreUi.tsx";
 
@@ -35,8 +35,8 @@ export function ChoiceOptionList({ mode, options, answers, revealed, onAnswersCh
       const tone: OptionTone = !revealed ? (isSelected && mode !== "kprim" ? "selected" : "idle")
         : mode === "kprim" ? (result.selected === null ? "idle" : result.correct ? "correct" : "wrong")
           : option.correct ? (isSelected ? "correct" : "missed") : isSelected ? "wrong" : "muted";
-      const StateIcon = tone === "correct" || tone === "missed" ? CheckCircle2 : tone === "wrong" ? XCircle : null;
-      const stateIcon = StateIcon ? <StateIcon className="core-mcq-state-icon" data-chosen={tone !== "missed"} aria-hidden="true" /> : null;
+      const StateIcon = tone === "correct" || tone === "missed" ? Check : tone === "wrong" ? X : null;
+      const stateIcon = StateIcon ? <StateIcon className="core-mcq-state-icon" aria-hidden="true" /> : null;
       const badge = <span aria-hidden="true" className="core-mcq-letter">{letter}</span>;
       const text = option.html === undefined
         ? <div className="core-choice-text">{option.label}</div>

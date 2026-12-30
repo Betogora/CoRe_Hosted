@@ -1,13 +1,12 @@
 import type { CreationCompletionKind } from "../appNavigation.ts";
 import type { AiSourceCardsRequester } from "../aiSourceCards.ts";
 import React from "react";
-import { CheckCircle2 } from "lucide-react";
 import type { CreationScreenProps } from "../appScreenProps.ts";
 import { summarizeImport } from "../apkgImportReport.ts";
 import { createEmptyApkgImportSession } from "../apkgImportSession.ts";
 import { createCreationWorkflow } from "../creationWorkflow.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
-import { PageHeader } from "../ui/coreUi.tsx";
+import { DoneHeading, PageHeader } from "../ui/coreUi.tsx";
 import { awaitsFirstVariants, type ImportVariantProgress } from "#data/variantSupply.ts";
 import type { ImportCompletion } from "../apkgImportSession.ts";
 import { ApkgImportPanel } from "./ApkgImportPanel.tsx";
@@ -218,10 +217,9 @@ export function CreationScreen({
         <>
         <PageHeader title={creationMethods.find((method) => method.id === (resolvedCompletionKind || "manual"))!.pageTitle} back={backToCreation} />
         <section className="mx-auto w-full max-w-2xl px-4 py-8 text-center sm:py-12">
-          <CheckCircle2 size={32} className="mx-auto text-core-success" aria-hidden="true" />
-          <h2 ref={completionHeadingRef} tabIndex={-1} className="mt-4 core-heading-2 text-core-text outline-none">
+          <DoneHeading level={2} ref={completionHeadingRef}>
             {resolvedCompletionKind !== "import" ? "Deine Karten sind bereit" : "Import erfolgreich"}
-          </h2>
+          </DoneHeading>
           <p className="mx-auto mt-3 max-w-xl core-body text-core-secondary">
             {resolvedCompletedCount.toLocaleString("de-DE")} {resolvedCompletedCount === 1 ? "Karte" : "Karten"} {resolvedCompletionKind === "import" ? "aus" : "in"} „{(completedDeck.hierarchyPath.length ? completedDeck.hierarchyPath : [completedDeck.name]).join(" / ")}“ {resolvedCompletionKind === "import" ? "übernommen" : "gespeichert"}.
           </p>

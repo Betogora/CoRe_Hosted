@@ -12,7 +12,7 @@
 @media(hover:hover){.buehne .cq-l button:not(:disabled):hover{border-color:#c4d0d8}}.buehne .cq-l button:disabled{cursor:default}
 .buehne .cq-l button:is([data-tone=selected],[data-tone=correct],[data-tone=wrong]){border-color:transparent}.cq-l [data-tone=selected]{background:#dcebf3!important}.cq-l [data-tone=selected] i{border-color:transparent;background:#003049}.cq-l [data-tone=selected] i::after{scale:1!important}
 .cq-l [data-tone=correct]{background:#d8f1e1!important;--rolle:#079455}.cq-l [data-tone=wrong]{background:#fbe0dc!important;--rolle:#d92d20}.buehne .cq-l [data-tone=missed]{--rolle:#079455;border-color:transparent;outline:2px dashed var(--rolle);outline-offset:-2px}.cq-l [data-tone=muted]{color:#5f707c!important}:is([data-tone=selected],[data-tone=correct],[data-tone=missed],[data-tone=wrong])>b{color:inherit}
-.cq-l .urteil{border:0;border-radius:0;background:none;color:var(--rolle)}:is([data-tone=correct],[data-tone=wrong]) .urteil svg{stroke:#fff}:is([data-tone=correct],[data-tone=wrong]) .urteil circle{fill:var(--rolle);stroke:var(--rolle)}
+.cq-l .urteil{border:0;border-radius:0;background:none;color:var(--rolle)}
 
 /* Prüfungsplan: Die Maße wachsen mit der Breite des Blatts, damit der Plan auf dem Laptop nicht verloren wirkt. */
 [data-feld=plan]{container-type:inline-size}.pp-k{padding:clamp(18px,4.4cqw,26px) clamp(20px,4.8cqw,28px);border-radius:12px;background:#e3edf2}.pp-k p{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font:600 16px/22px Manrope}.pp-k p b{font-weight:680}.pp-k p span{white-space:nowrap}
