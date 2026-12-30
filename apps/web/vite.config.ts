@@ -202,6 +202,23 @@ function serveBuiltDocs(): Plugin {
   };
 }
 
+/** The onboarding pages as text, assembled from their sources; empty while `VITE_ENABLE_ONBOARDING` is off. */
+function onboardingViews(): Plugin {
+  const PREFIX = "virtual:core-onboarding/";
+  let enabled = false;
+  return {
+    name: "core-onboarding-views",
+    configResolved(config) { enabled = config.env.VITE_ENABLE_ONBOARDING === "true"; },
+    resolveId: (id) => id.startsWith(PREFIX) ? `\0${id}` : undefined,
+    async load(id) {
+      if (!id.startsWith(`\0${PREFIX}`)) return undefined;
+      if (!enabled) return "export default '';";
+      const { einzelansicht } = await import(new URL("entwuerfe/onboarding/build.mjs", REPOSITORY).href);
+      return `export default ${JSON.stringify(einzelansicht(id.slice(PREFIX.length + 1)))};`;
+    },
+  };
+}
+
 function localAiRoutes(): Plugin {
   return {
     name: "core-local-ai-routes",
@@ -249,7 +266,7 @@ export default defineConfig({
   define: {
     __CORE_RELEASE_INFO__: JSON.stringify(resolveReleaseInfo()),
   },
-  plugins: [preact({ reactAliasesEnabled: false }), listStartFiles(), listFeatureChunks(), listBuildAssets(), compileStartChunksEagerly(), serveBuiltDocs(), localAiRoutes()],
+  plugins: [preact({ reactAliasesEnabled: false }), listStartFiles(), listFeatureChunks(), listBuildAssets(), compileStartChunksEagerly(), serveBuiltDocs(), onboardingViews(), localAiRoutes()],
   resolve: {
     alias: [
       // CoRe uses no Realtime channels; the stub keeps the WebSocket client (about 15 KiB gzip) out of the start graph.

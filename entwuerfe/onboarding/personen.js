@@ -13,18 +13,6 @@ const brille = (c = INK) => `<g fill="#fff" fill-opacity=".35" stroke="${c}" str
 const STRICK = { nr: 16, id: "strick", bu: "16", name: "Original", c: { skin: "#f7c9ae", blush: "#ef9179", hair: "#5a3020", top: "#e6ab35", pants: "#7d2f42", shoe: "#5a3020" }, tasche: "#5fae9a", g: { arm: 0.85, lean: -0.5, wipp: 3 }, mass: { m: 0.97, th: 104, sh: 101, ws: 86, wh: 78, aw: 31, lw: [44, 46, 58], hs: 0.98 },
     haar: { back: weh(0.9, -20, -8, `<g fill="#5a3020"><ellipse cx="-29" cy="4" rx="12" ry="14"/><ellipse cx="-34" cy="24" rx="11.5" ry="13"/><ellipse cx="-37" cy="43" rx="10.5" ry="12.5"/><ellipse cx="-38" cy="61" rx="9.5" ry="12"/><path d="M-44 72H-32L-34 96Q-39 102-43 94Z"/></g><path d="M-46 72H-31" stroke="#ef7d00" stroke-width="6" stroke-linecap="round"/><path d="M-38 12L-26 17M-43 32L-31 37M-46 50L-34 54" stroke="#43210f" stroke-width="2.6" stroke-linecap="round"/>`), front: `<path d="M-27 8C-36-18-24-40 3-40C25-40 32-24 28-9C16-11 6-17 1-26C-4-13-12-8-17-4C-19 2-21 8-27 8Z" fill="#5a3020"/>` },
     drauf: () => `<g fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M-41-74L-31-86L-21-74L-11-86L-1-74L9-86L19-74L29-86L39-74"/></g><path d="M-41-60H41" stroke="#c2512b" stroke-width="6"/><rect x="-41" y="-5" width="82" height="14" rx="7" fill="#cc9226"/><path d="M-13-126Q6-114 25-127" fill="none" stroke="#cc9226" stroke-width="10" stroke-linecap="round"/>` };
-const PONY = '<path d="M-27 8C-36-18-24-40 3-40C25-40 32-24 28-9C16-11 6-17 1-26C-4-13-12-8-17-4C-19 2-21 8-27 8Z" fill="#5a3020"/>';
-const RUND_KOPF = "M-28-5C-28-29 30-31 31-5C32 18 20 28 3 28C-15 28-28 17-28-5Z";
-const zopf = (kugeln = 3) => weh(0.9, -20, -8, `<g fill="#5a3020">${Array.from({ length: kugeln }, (_, i) => `<circle cx="${-31 - i * 3.5}" cy="${8 + i * 23}" r="${14.5 - i * 1.2}"/>`).join("")}<path d="M${-39 - kugeln * 2.6} ${kugeln * 23 - 2}h10l1 19q-7 7-12 0Z"/></g><path d="M${-41 - kugeln * 2.6} ${kugeln * 23 - 3}h14" stroke="#ef7d00" stroke-width="7" stroke-linecap="round"/>`);
-const muster = (dick = 5) => `<g fill="none" stroke="#fff" stroke-width="${dick}" stroke-linejoin="round" stroke-linecap="round"><path d="M-33-70L-22-84L-11-70L0-84L11-70L22-84L33-70"/></g>`;
-const PERSONEN = [STRICK,
-  { ...STRICK, nr: 161, id: "a", bu: "16a", name: "Punktaugen", augen: "punkt", form: RUND_KOPF, mass: { ...STRICK.mass, hs: 1.16, hals: 18, to: 110 }, drauf: () => muster(6) + '<path d="M-13-120Q6-108 25-121" fill="none" stroke="#cc9226" stroke-width="10" stroke-linecap="round"/><rect x="-41" y="-5" width="82" height="14" rx="7" fill="#cc9226"/>', haar: { back: zopf(3), front: PONY } },
-  { ...STRICK, nr: 162, id: "b", bu: "16b", name: "Großer Kopf", augen: "punkt", form: RUND_KOPF, mass: { ...STRICK.mass, m: 1.02, th: 80, sh: 74, to: 98, up: 66, fo: 62, hs: 1.46, hals: 9, hx: 2, ws: 92, wh: 84, lw: [46, 46, 50], sw: 32 }, drauf: () => `<g transform="translate(0 12)">${muster(6)}</g><rect x="-43" y="-5" width="86" height="14" rx="7" fill="#cc9226"/>`, haar: { back: zopf(2), front: PONY }, g: { arm: 0.9, lean: 0, wipp: 5 }, schuh: () => klotz("#5a3020", "#43210f"), ranzen: { x: -34, y: -84, w: 54, h: 78, r: 22 } },
-  { ...STRICK, nr: 163, id: "c", bu: "16c", name: "Tuschelinie", umriss: 1, augen: "punkt", nase: 1, form: RUND_KOPF, mass: { ...STRICK.mass, hs: 1.12, hals: 19, to: 112 }, drauf: () => muster(5) + '<path d="M-37-8H37" stroke="#1b2d3b" stroke-width="3.4" stroke-linecap="round"/>', haar: { back: zopf(3), front: PONY } },
-  { ...STRICK, nr: 164, id: "d", bu: "16d", name: "Schlenkerbeine", augen: "punkt", form: RUND_KOPF, hand: "#f7c9ae", mass: { ...STRICK.mass, hs: 1.18, hals: 14, to: 104, ws: 88, wh: 92, aw: 17, lw: [22, 20, 20], sw: 30, th: 108, sh: 104 }, drauf: () => `<g transform="translate(0 4)">${muster(6)}</g><rect x="-47" y="-5" width="94" height="15" rx="7.5" fill="#cc9226"/>`, haar: { back: zopf(3), front: PONY }, schuh: () => `<path d="M-15-9Q-16-20-4-20H8Q34-20 40 2Q41 13 32 13H-9Q-18 13-15-9Z" fill="#5a3020"/>`, g: { arm: 1.25, lean: 0, wipp: 7 } },
-  { ...STRICK, nr: 165, id: "e", bu: "16e", name: "Kulleraugen", augen: "kuller", form: RUND_KOPF, mass: { ...STRICK.mass, hs: 1.24, hals: 15, to: 110 }, drauf: () => muster(6) + '<path d="M-13-120Q6-108 25-121" fill="none" stroke="#cc9226" stroke-width="10" stroke-linecap="round"/><rect x="-41" y="-5" width="82" height="14" rx="7" fill="#cc9226"/>', haar: { back: zopf(3), front: PONY } },
-];
-
 const kontur = (m) => m.replace(/fill="none" stroke="#[0-9a-f]{6}" stroke-width="([\d.]+)"/g, (_, w) => `fill="none" stroke="${INK}" stroke-width="${+w + 8}"`).replace(/fill="#[0-9a-f]{3,6}"/g, `fill="${INK}" stroke="${INK}" stroke-width="8" stroke-linejoin="round"`);
 
 class Person {
@@ -64,8 +52,4 @@ class Person {
   }
 }
 Person.prototype.do = Figur.prototype.do; Person.prototype.talk = Figur.prototype.talk;
-/** 0 ist die bisherige Figur, alle anderen stehen mit ihrer Nummer in PERSONEN. */
-const machFigur = (nr) => nr ? new Person(PERSONEN.find((p) => p.nr === nr)) : new Figur({ colors: { pants: "#2c7da0" } });
-/** Endloses Gehen auf der Stelle: Abschnitt aus der Mitte eines langen Wegs. */
-const DAUER = 152 * 40, endlos = (X) => { const s = DAUER / (Math.round(DAUER / 152 + 1.5) - 1.5); return gait(12 * s + X % (2 * s), DAUER); };
-
+const machFigur = () => new Person(STRICK);

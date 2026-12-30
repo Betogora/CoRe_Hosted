@@ -1,2 +1,2 @@
-/* Bühne: ein Fortschrittswert p bewegt Szene, Figur und jedes Element einzeln. */
-let W = 1480; const H = 800, RUHIG = matchMedia("(prefers-reduced-motion:reduce)").matches;
+/* Maße der Bühne. */
+let W = 1480; const H = 800, LAPTOP = true, RUHIG = matchMedia("(prefers-reduced-motion:reduce)").matches;

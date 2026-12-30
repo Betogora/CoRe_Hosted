@@ -10747,6 +10747,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Startpaket: Theme, Fehlerseite und Anmeldung; entscheidet anhand einer gespeicherten Sitzung, ob Anmeldung oder App zuerst lädt. <code>App.tsx</code> und <code>loginActions.ts</code> lädt es nur dynamisch nach; <code>postcss.config.ts</code> lässt aus <code>styles.css</code> weg, was es nicht verwendet</td>
 </tr>
 <tr>
+<td><code>screens/OnboardingScreen.tsx</code>, <code>onboardingHandover.ts</code></td>
+<td>Onboarding vor der ersten Anmeldung, nur mit <code>VITE_ENABLE_ONBOARDING=true</code>: zeigt die Seiten aus <code>entwuerfe/onboarding</code> in einem eigenen Rahmen, reicht Konto-Aktionen hinein und hebt Tarif und Start bis zur ersten Anmeldung im Browser auf; <code>OnboardingWelcomeWiring.tsx</code> wendet sie an</td>
+</tr>
+<tr>
 <td><code>App.tsx</code></td>
 <td>App-Shell des angemeldeten Kontos: Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge</td>
 </tr>
@@ -12021,7 +12025,7 @@ nie als JavaScript; IndexedDB oder Kontodaten müssen dafür nicht gelöscht wer
 <li><code>http://127.0.0.1:5190/**</code> lokal</li>
 </ul>
 <p>Browser-sichtbar sind ausschließlich öffentliche Werte wie <code>VITE_SUPABASE_URL</code>,
-<code>VITE_SUPABASE_PUBLISHABLE_KEY</code> und <code>VITE_ENABLE_MAGIC_LINK</code>. Service-Role-Secrets und <code>OPENROUTER_API_KEY</code> bleiben
+<code>VITE_SUPABASE_PUBLISHABLE_KEY</code>, <code>VITE_ENABLE_MAGIC_LINK</code> und <code>VITE_ENABLE_ONBOARDING</code>. Service-Role-Secrets und <code>OPENROUTER_API_KEY</code> bleiben
 außerhalb des Browsers. Nachweise enthalten keine Werte, Tokens, Passwörter,
 <code>.env</code>-Dateien oder Auth-Screenshots.</p>
 <h3 id="operations--openrouter-schlüssel" class="core-heading-3" tabindex="-1">OpenRouter-Schlüssel <a class="docs-anchor" href="#operations--openrouter-schlüssel" aria-label="Link zu OpenRouter-Schlüssel">#</a></h3>

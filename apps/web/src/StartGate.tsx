@@ -1,5 +1,7 @@
 import React from "react";
-import { AuthGateScreen } from "./screens/AuthGateScreen.tsx";
+import { AuthGateScreen, authFieldErrors } from "./screens/AuthGateScreen.tsx";
+import { onboardingSeen, storeOnboardingHandover } from "./onboardingHandover.ts";
+import type { OnboardingActions } from "./screens/OnboardingScreen.tsx";
 import { loadReplicaEarly, startReplicaEarly } from "./replicaStart.ts";
 import { startsInApp, storedAccountId, type AuthNotice } from "./startSession.ts";
 import { getSupabaseBrowserConfig } from "./supabaseConfig.ts";
@@ -14,6 +16,11 @@ const { configured } = getSupabaseBrowserConfig();
 const storedAccount = configured ? storedAccountId(window.location, () => window.localStorage) : null;
 if (storedAccount) startReplicaEarly(storedAccount);
 const magicLinkEnabled = import.meta.env.VITE_ENABLE_MAGIC_LINK === "true";
+const OnboardingScreen = import.meta.env.VITE_ENABLE_ONBOARDING === "true"
+  ? React.lazy(() => import("./screens/OnboardingScreen.tsx").then((module) => ({ default: module.OnboardingScreen })))
+  : null;
+const browserStorage = () => window.localStorage;
+const loginUnavailable: AuthNotice = { message: "Die Anmeldung konnte nicht geladen werden. Lade die Seite neu.", messageType: "alert" };
 
 /** Loads and evaluates the app behind the visible login, so that signing in only waits for the account. */
 function preloadApp() {
@@ -29,6 +36,7 @@ export function StartGate() {
   ));
   const [signedInHere, setSignedInHere] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  const [onboarding, setOnboarding] = React.useState(() => OnboardingScreen !== null && configured && notice !== null && !onboardingSeen(browserStorage));
   const loginShown = notice !== null;
 
   React.useEffect(() => {
@@ -53,10 +61,33 @@ export function StartGate() {
       if (!next) setSignedInHere(true);
       setNotice(next);
     } catch {
-      setNotice((current) => current && { ...current, message: "Die Anmeldung konnte nicht geladen werden. Lade die Seite neu.", messageType: "alert" });
+      setNotice((current) => current && { ...current, ...loginUnavailable });
     } finally {
       setBusy(false);
     }
+  }
+
+  if (OnboardingScreen && onboarding) {
+    const answer = async (action: (actions: Awaited<ReturnType<typeof loadLoginActions>>) => Promise<AuthNotice | null>, entersApp: boolean) => {
+      const next = await loadLoginActions().then(action, () => loginUnavailable);
+      if (next || !entersApp) return next;
+      setOnboarding(false);
+      setSignedInHere(true);
+      setNotice(null);
+      return null;
+    };
+    const bridge: OnboardingActions = {
+      check: ({ email, password }) => authFieldErrors({ email, password, passwordRepeat: "", needsEmail: true, needsPassword: true, needsRepeat: false }),
+      signIn: (input) => answer((actions) => actions.signIn(input, setNotice), true),
+      signUp: (input, choices) => answer(async (actions) => {
+        const next = await actions.signUp(input);
+        if (next?.messageType !== "alert") storeOnboardingHandover(browserStorage, { email: input.email, name: input.displayName, ...choices });
+        return next;
+      }, true),
+      resetPassword: (input) => answer((actions) => actions.resetPassword(input), false),
+      resend: (email) => answer((actions) => actions.resendConfirmation(email), false),
+    };
+    return <React.Suspense fallback={<LoadingScreen />}><OnboardingScreen bridge={bridge} onUnavailable={() => setOnboarding(false)} /></React.Suspense>;
   }
 
   return (

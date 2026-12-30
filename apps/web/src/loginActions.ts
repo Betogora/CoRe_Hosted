@@ -1,4 +1,4 @@
-import { clearCloudAuthRedirectParams, formatCloudAuthError, readCloudAuthRedirectOutcome, resetCloudPassword, signInCloudAccount, signInWithMagicLink, signUpCloudAccount, updateCloudPassword } from "#data/cloudAuth.ts";
+import { clearCloudAuthRedirectParams, formatCloudAuthError, readCloudAuthRedirectOutcome, resendCloudConfirmation, resetCloudPassword, signInCloudAccount, signInWithMagicLink, signUpCloudAccount, updateCloudPassword } from "#data/cloudAuth.ts";
 import type { AuthNotice } from "./startSession.ts";
 import { getSupabaseBrowserClient } from "./supabaseClient.ts";
 
@@ -41,6 +41,15 @@ export async function resetPassword({ email }: { email: string }): LoginResult {
   try {
     await resetCloudPassword(getSupabaseBrowserClient(), email);
     return { message: "Falls es zu dieser E-Mail ein Konto gibt, ist ein Link zum Zurücksetzen unterwegs.", messageType: "status" };
+  } catch (error) {
+    return failure(error, "Die E-Mail konnte nicht gesendet werden. Versuche es erneut.");
+  }
+}
+
+export async function resendConfirmation(email: string): LoginResult {
+  try {
+    await resendCloudConfirmation(getSupabaseBrowserClient(), email);
+    return null;
   } catch (error) {
     return failure(error, "Die E-Mail konnte nicht gesendet werden. Versuche es erneut.");
   }

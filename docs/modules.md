@@ -7,6 +7,7 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 | Eigentümer | Verantwortung |
 | --- | --- |
 | `main.tsx`, `StartGate.tsx`, `startSession.ts`, `LoadingScreen.tsx`, `login.css` | Startpaket: Theme, Fehlerseite und Anmeldung; entscheidet anhand einer gespeicherten Sitzung, ob Anmeldung oder App zuerst lädt. `App.tsx` und `loginActions.ts` lädt es nur dynamisch nach; `postcss.config.ts` lässt aus `styles.css` weg, was es nicht verwendet |
+| `screens/OnboardingScreen.tsx`, `onboardingHandover.ts` | Onboarding vor der ersten Anmeldung, nur mit `VITE_ENABLE_ONBOARDING=true`: zeigt die Seiten aus `entwuerfe/onboarding` in einem eigenen Rahmen, reicht Konto-Aktionen hinein und hebt Tarif und Start bis zur ersten Anmeldung im Browser auf; `OnboardingWelcomeWiring.tsx` wendet sie an |
 | `App.tsx` | App-Shell des angemeldeten Kontos: Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge |
 | `screens/`, `screens/*Wiring.tsx` | Produkt-UI; je Bildschirm stellt eine Verdrahtung die Props aus Store und Diensten zusammen ([Screen-Landkarte](../apps/web/src/screens/README.md)) |
 | `ui/`, `styles.css`, `coreTheme.ts` | gemeinsame UI, semantische Tokens und Theme-Präferenz ([UI-Module](../apps/web/src/ui/README.md), [UI-Elements](ui-elements.html)) |
