@@ -31,6 +31,7 @@
   const imText = (id, x) => LAP && ({ hallo: x < 560, was: x < 420, wasR: x < 560, prob: x < 420, probR: x < 560, fach: x < 760, sem: x < 620, bereit: x < 620, danach: x < 620 }[id] ?? false);
 
   V.szene = (B) => {
+    B.host.classList.toggle("linie", !!wahl().linie);
     const o = B.oben || 0, y0 = LAP ? 606 : 624, L = LAP ? 620 : 380, wl = 420, welle = (y, a, l) => { let d = `M${-2 * l} 1000V${y}`, i = 0; for (let x = -2 * l; x < W + 2 * l; x += l) d += `Q${x + l / 2} ${y + (i++ % 2 ? a : -a)} ${x + l} ${y}`; return d + "V1000Z"; };
     B.sz.setAttribute("viewBox", `0 ${-o} ${W} ${H + o}`); B.PB = Math.max(LAP ? 2280 : 1260, W + 320);
     B.sz.innerHTML = `<rect y="${-o}" width="${W}" height="${H + o}" data-sky/><g data-baeume opacity="${UM() ? 0 : ".42"}">${BAEUME.map(() => `<g>${BAUM}</g>`).join("")}</g><circle data-scheibe fill="var(--c)"/>${UM() ? `<g data-welt>${ebenenSvg(UM(), { W, y: y0, g: BODEN, f: 0.68 })}</g>` : ""}<path ${UM() ? 'display="none"' : ""} data-huegel d="${welle(y0, LAP ? 26 : 16, L)}" fill="var(--b)"/><path data-boden d="${welle(BODEN - 2, LAP ? 5 : 4, wl)}" fill="${UM() ? "var(--d)" : "#fff"}"/><g data-pfahl>${["was", "prob"].map(() => `<g><ellipse cy="2" rx="${LAP ? 34 : 26}" ry="${LAP ? 6 : 4}" fill="#001a2a" opacity=".16"/><path d="M0 2V${LAP ? -560 : -526}" stroke="#8a4a12" stroke-width="${LAP ? 18 : 14}"/></g>`).join("")}</g>`; B.ebenen = ebenenListe(B.sz);
@@ -84,7 +85,7 @@
       d.schatten.style.display = d.pack > 0.02 ? "none" : ""; if (s < 0.02) sicht = 0; d.w.style.display = sicht ? "" : "none"; if (!sicht) return; const mitte = rolle === -1 && g.ri > 0 ? 0 : HOCH[d.name] * DK * (1 - s); d.w.setAttribute("transform", `translate(${r1(X0)} ${r1(Y0 + mitte)}) rotate(${r1(dreh)}) scale(${(DK * s).toFixed(3)})`); d.to = rolle === 1 ? (q > 0.9 ? 1 : 0) : 1; if (rolle === 1 && q < 0.3) d.a = 0; d.frame(t, dt, B.look); });
 
   };
-  /** Tauscht Figur und Umgebung aus, ohne die Seite zu verlassen. */
-  window.waehle = (figur, welt) => { window.WAHL = { figur, welt }; const B = window.B; B.ruhe(); B.drop(0); V.szene(B); B.settle(); };
+  /** Tauscht Figur, Umgebung und Form der Links aus, ohne die Seite zu verlassen. */
+  window.waehle = (figur, welt, linie) => { window.WAHL = { figur, welt, linie }; const B = window.B; B.ruhe(); B.drop(0); V.szene(B); B.settle(); };
   Object.assign(V, { id: 8, name: "Unterwegs, ruhig", lead: "Die schlichte Reise mit neuen Übergängen: Erst räumt die alte Seite auf, dann geht die Figur weiter, dann erscheint das Neue.", fakten: [["Look", "Ein heller Farbton je Seite, kräftig sind nur Figur und Antwort"], ["Übergänge", "Eins nach dem anderen, Text und Figur kreuzen sich nicht"], ["Gehen", "Ruhige Schritte, am Ende stehen die Füße nebeneinander"]] }); }
 
