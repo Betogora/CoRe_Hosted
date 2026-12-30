@@ -12,4 +12,3 @@
 .vorn{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:auto;overflow:hidden}.seiten{z-index:auto}.oben{z-index:6}.alt{pointer-events:none!important;z-index:4}
 .decke{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
 .buehne{border-radius:0!important;box-shadow:none!important}body{overflow:hidden}.p-danach .umseh{margin-top:4px}.p-post .txt h2{font-size:32px;line-height:37px}.p-post .txt p{font-size:16.5px;line-height:24px}.p-post .cta.pf{bottom:14px;gap:0;color:#0f1f2b}
-.pk-w{display:grid;margin-top:8px}.buehne .pk-w button{display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px;align-items:start;min-height:44px;padding:4px;align-content:center;border-top:1px solid #e2e8ec}.pk-w b{grid-row:1/4}.pk-w :is(em,small){grid-column:2}.pk-w em+em{display:none}.pk-m em span{display:none}.fz .pk-m em{padding:2px 4px;text-align:center;font-size:13px}.fz .pk-m em.pr span{display:none}

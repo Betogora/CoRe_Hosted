@@ -4,8 +4,8 @@
   /** Unterkante jedes Dings und halbe Breite seines Schattens, beides in den Einheiten der Zeichnung. */
   const HOCH = { koffer: 100, handy: 104, toaster: 86, birne: 104, sieb: 66, wolle: 86, wecker: 116, platte: 74 }, SCHATTEN = { koffer: 118, handy: 74, toaster: 126, birne: 58, sieb: 66, wolle: 92, wecker: 74, platte: 134 };
   const tonVon = (id) => TON_H[FAMILIE[id]];
-  const RUND = { hallo: [196, 590, 150], was: [236, 340, 165], wasR: [276, 600, 135], prob: [236, 340, 165], probR: [276, 600, 135], fach: [292, 610, 120], sem: [292, 590, 140], karte: [306, 170, 92], karte2: [306, 170, 92], tour: [306, 170, 92], bereit: [150, 600, 140], konto: [306, 170, 92], plaene: [306, 170, 92], post: [292, 560, 130], danach: [290, 610, 130], laden: [290, 610, 130], heute: [290, 610, 130] };
-  const scheibe = (id) => !LAP ? RUND[id] : { hallo: [figX(id), 470, 280], was: [W * 0.73, 330, 270], wasR: [W * 0.74, 540, 250], prob: [W * 0.73, 330, 270], probR: [W * 0.74, 540, 250], fach: [figX(id), 520, 230], sem: [W * 0.74, 470, 270], bereit: [figX(id), 530, 200], post: [figX(id), 530, 200], danach: [figX(id), 500, 260] }[id] || [figX(id), 530, 190];
+  const RUND = { hallo: [196, 590, 150], was: [236, 340, 165], wasR: [276, 600, 135], prob: [236, 340, 165], probR: [276, 600, 135], fach: [292, 610, 120], sem: [292, 590, 140], bereit: [150, 600, 140], post: [292, 560, 130], danach: [290, 610, 130], laden: [290, 610, 130], heute: [290, 610, 130] };
+  const scheibe = (id) => !LAP ? weg(id) ? [W - 84, 170, 92] : RUND[id] : { hallo: [figX(id), 470, 280], was: [W * 0.73, 330, 270], wasR: [W * 0.74, 540, 250], prob: [W * 0.73, 330, 270], probR: [W * 0.74, 540, 250], fach: [figX(id), 520, 230], sem: [W * 0.74, 470, 270], bereit: [figX(id), 530, 200], post: [figX(id), 530, 200], danach: [figX(id), 500, 260] }[id] || [figX(id), 530, 190];
   const outCub = (v) => 1 - (1 - clamp(v)) ** 3, outQuint = (v) => 1 - (1 - clamp(v)) ** 5, back = (v) => v <= 0 ? 0 : outBack(clamp(v)), ab = (v, a, b) => clamp((v - a) / (b - a)), rest = (v, m) => ((v % m) + m) % m, r1 = (v) => Math.round(v * 10) / 10;
   /** Auf dem Handy deckt das Blatt den Boden zu: Die Figur geht vorher aus dem Bild und schaut danach über die Kante. */
   const weg = (id) => !LAP && (id === "tour" || id === "plaene" || id === "konto" || id === "karte" || id === "karte2");
@@ -76,6 +76,4 @@
       d.schatten.style.display = d.pack > 0.02 ? "none" : ""; if (s < 0.02) sicht = 0; d.w.style.display = sicht ? "" : "none"; if (!sicht) return; const mitte = rolle === -1 && g.ri > 0 ? 0 : HOCH[d.name] * DK * (1 - s); d.w.setAttribute("transform", `translate(${r1(X0)} ${r1(Y0 + mitte)}) rotate(${r1(dreh)}) scale(${(DK * s).toFixed(3)})`); d.to = rolle === 1 ? (q > 0.9 ? 1 : 0) : 1; if (rolle === 1 && q < 0.3) d.a = 0; d.frame(t, dt, B.look); });
 
   };
-  /** Tauscht auf der Vergleichsseite die Fassung des Prüfungsplans aus. */
-  window.waehle = (plan) => { window.WAHL = { plan }; const B = window.B; B.ruhe(); B.drop(0); B.settle(); };
 }

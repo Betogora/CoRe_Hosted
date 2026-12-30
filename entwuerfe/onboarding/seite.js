@@ -1,16 +1,11 @@
-/* Vergleichsseite: Reiter „Onboarding“ mit Handy und Laptop im Gleichlauf und den vier Fassungen des Prüfungsplans, Reiter „Klickpfad“ in pfad.js. */
-const RUHE = matchMedia("(prefers-reduced-motion:reduce)").matches, KEYW = "core.onboarding.final.3", $ = (x) => document.querySelector(x), $$ = (x) => [...document.querySelectorAll(x)];
-const PLAENE = { A: "Kalender wie in CoRe", B: "Prüfungsseite mit Aufgaben", C: "Plakat mit Kalender", D: "Plan einrichten" };
-let st = { plan: "", notiz: "" }; try { st = { ...st, ...JSON.parse(localStorage.getItem(KEYW)) }; } catch {} if (!PLAENE[st.plan]) st.plan = "";
+/* Ansichtsseite: Reiter „Onboarding“ mit Handy und Laptop im Gleichlauf, Reiter „Klickpfad“ in pfad.js. */
+const RUHE = matchMedia("(prefers-reduced-motion:reduce)").matches, $ = (x) => document.querySelector(x), $$ = (x) => [...document.querySelectorAll(x)];
 document.body.innerHTML = `<header><h1>CoRe Onboarding</h1><div class="tabs" role="tablist" aria-label="Ansicht"><button type="button" role="tab" id="r-live" aria-controls="t-live" data-tab="live">Onboarding</button><button type="button" role="tab" id="r-pfad" aria-controls="t-pfad" data-tab="pfad">Klickpfad</button></div></header>
-<main id="t-live" role="tabpanel" aria-labelledby="r-live"><div class="probe"><div class="handy"></div><div class="laptop"></div></div><button type="button" class="neu">Von vorn starten</button>
-<section><h2>Prüfungsplan, noch offen</h2><p>Tippt auf eine Fassung, dann öffnet sie sich oben zum Ausprobieren.</p><div class="plaene" role="group" aria-label="Prüfungsplan">${Object.entries(PLAENE).map(([k, n]) => `<button type="button" data-p="${k}"><span class="foto handy_" data-art="handy" data-plan="${k}"></span><span class="name"><b>${k}</b>${n}</span></button>`).join("")}</div></section>
-<section><h2>Eure Wahl</h2><p class="wahl" role="status"></p><textarea aria-label="Notiz" placeholder="Was soll anders sein?"></textarea><button type="button" class="kopie">Auswahl kopieren</button><span class="stand" role="status"></span><pre></pre></section></main>
+<main id="t-live" role="tabpanel" aria-labelledby="r-live"><div class="probe"><div class="handy"></div><div class="laptop"></div></div><button type="button" class="neu">Von vorn starten</button></main>
 <main id="t-pfad" role="tabpanel" aria-labelledby="r-pfad" hidden></main>`;
 
 /* Das echte Onboarding, als Handy und als Laptop */
-const fassung = () => st.plan || "A";
-const rahmen = {}, schrift = $("style").textContent.match(/base64,([^)]+)/)[1], dokument = (k, vorab = "") => SEITEN[k].replace("@@SCHRIFT@@", schrift).replace("<script>", `<script>window.WAHL={plan:"${fassung()}"};${vorab}`);
+const rahmen = {}, schrift = $("style").textContent.match(/base64,([^)]+)/)[1], dokument = (k, vorab = "") => SEITEN[k].replace("@@SCHRIFT@@", schrift).replace("<script>", `<script>${vorab}`);
 /** Handy und Laptop zeigen immer dieselbe Seite mit denselben Antworten. Seitenwechsel laufen über settle(), alles innerhalb einer Seite wird als Klick oder Eingabe drüben wiederholt. */
 let folgt = false; const anders = (k) => { const f = rahmen[k === "handy" ? "laptop" : "handy"]; return f?.bereit ? f.contentWindow : null; }, still = (fn) => { if (folgt) return; folgt = true; try { fn(); } finally { folgt = false; } };
 const stelle = (w, j, s) => { const B = w.B; B.s = { ...s }; B.i = j; B.ruhe(); B.drop(0); B.V.neu?.(B); B.settle(); };
@@ -22,7 +17,7 @@ const kopple = (k) => { const w = rahmen[k].contentWindow, B = w.B, settle = B.s
   w.addEventListener("click", (e) => { const p = partner; partner = null; if (!e.isTrusted || !p || ziel(B) !== stand) return; const z = anders(k); if (z) still(() => { if (z.B.a !== z.B.b) z.B.ruhe(); z.B.gezogen = 0; p.click(); }); });
   w.addEventListener("input", (e) => { if (!e.isTrusted) return; const p = gegen(e.target, "input"); if (p) still(() => { p.value = e.target.value; p.dispatchEvent(new (p.ownerDocument.defaultView.Event)("input", { bubbles: true })); }); }, true);
   const z = anders(k); if (z) gleiche(z, w); };
-const lade = (k) => { const f = document.createElement("iframe"); f.title = k === "handy" ? "Onboarding auf dem Handy" : "Onboarding auf dem Laptop"; f.srcdoc = dokument(k); const mit = fassung(); f.onload = () => { f.bereit = true; if (mit !== fassung()) f.contentWindow.waehle(fassung()); f.contentWindow.pause = tab !== "live"; kopple(k); }; rahmen[k] = f; $("." + k).append(f); };
+const lade = (k) => { const f = document.createElement("iframe"); f.title = k === "handy" ? "Onboarding auf dem Handy" : "Onboarding auf dem Laptop"; f.srcdoc = dokument(k); f.onload = () => { f.bereit = true; f.contentWindow.pause = tab !== "live"; kopple(k); }; rahmen[k] = f; $("." + k).append(f); };
 const imBlick = { handy: true, laptop: true }, pausen = () => Object.entries(rahmen).forEach(([k, f]) => { if (f.bereit) f.contentWindow.pause = tab !== "live" || !imBlick[k]; });
 new IntersectionObserver((l) => { l.forEach((x) => { imBlick[x.target.className] = x.isIntersecting; }); pausen(); }, { rootMargin: "200px" }).observe($(".handy"));
 $(".neu").onclick = () => { const w = rahmen.handy.contentWindow; still(() => Object.values(rahmen).forEach((f) => stelle(f.contentWindow, 0, {}))); w.focus(); };
@@ -32,8 +27,3 @@ const springe = (id, s, tu) => { zeigTab("live"); still(() => Object.values(rahm
 let tab = "live"; const zeigTab = (n) => { tab = n; $$("[data-tab]").forEach((b) => { const an = b.dataset.tab === n; b.setAttribute("aria-selected", an); b.tabIndex = an ? 0 : -1; }); ["live", "pfad"].forEach((k) => { $("#t-" + k).hidden = k !== n; $("#t-" + k).inert = k !== n; }); pausen(); if (n === "pfad") pfadAuf(); scrollTo(0, 0); };
 $(".tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) zeigTab(b.dataset.tab); }; $(".tabs").onkeydown = (e) => { if (!/^Arrow(Left|Right)$/.test(e.key)) return; const n = tab === "live" ? "pfad" : "live"; zeigTab(n); $("#r-" + n).focus(); };
 
-const wahl = () => st.plan ? `${st.plan} ${PLAENE[st.plan]}` : "noch offen", text = () => `Onboarding Final 3, unsere Wahl\nPrüfungsplan: ${wahl()}${st.notiz.trim() ? `\nNotiz: ${st.notiz.trim()}` : ""}`;
-const zeig = () => { $$("[data-p]").forEach((b) => b.setAttribute("aria-pressed", st.plan === b.dataset.p)); $(".wahl").textContent = `Prüfungsplan: ${wahl()}`; $("pre").textContent = text(); try { localStorage.setItem(KEYW, JSON.stringify(st)); } catch {} };
-$(".plaene").onclick = (e) => { const b = e.target.closest("[data-p]"); if (!b || !Object.values(rahmen).every((f) => f.bereit)) return; st.plan = b.dataset.p; zeig(); $(".stand").textContent = ""; still(() => Object.values(rahmen).forEach((f) => f.contentWindow.waehle(st.plan))); springe("tour", plusS, ["[data-f=plan]"]); };
-$("textarea").value = st.notiz; $("textarea").oninput = (e) => { st.notiz = e.target.value; zeig(); };
-$(".kopie").onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(text()); } catch { $("pre").style.display = "block"; const r = document.createRange(); r.selectNodeContents($("pre")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); ok = document.execCommand("copy"); } $(".stand").textContent = ok ? "Kopiert. Fügt es im Chat ein." : "Markiert. Jetzt mit Strg und C kopieren."; };
