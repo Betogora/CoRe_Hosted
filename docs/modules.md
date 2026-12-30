@@ -6,8 +6,8 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 
 | Eigentümer | Verantwortung |
 | --- | --- |
-| `main.tsx`, `StartGate.tsx`, `startSession.ts`, `LoadingScreen.tsx`, `login.css` | Startpaket: Theme, Fehlerseite und Anmeldung; entscheidet anhand einer gespeicherten Sitzung, ob Anmeldung oder App zuerst lädt. `App.tsx` und `loginActions.ts` lädt es nur dynamisch nach; `postcss.config.ts` lässt aus `styles.css` weg, was es nicht verwendet |
-| `screens/OnboardingScreen.tsx`, `onboardingHandover.ts` | Onboarding vor der ersten Anmeldung, nur mit `VITE_ENABLE_ONBOARDING=true`: zeigt die Seiten aus `entwuerfe/onboarding` in einem eigenen Rahmen, reicht Konto-Aktionen hinein und hebt Tarif und Start bis zur ersten Anmeldung im Browser auf; `OnboardingWelcomeWiring.tsx` wendet sie an |
+| `main.tsx`, `StartGate.tsx`, `startSession.ts`, `LoadingScreen.tsx`, `ui/LoadingLines.tsx`, `login.css` | Startpaket: Theme, Fehlerseite und Anmeldung; entscheidet anhand einer gespeicherten Sitzung, ob Anmeldung oder App zuerst lädt. `App.tsx` und `loginActions.ts` lädt es nur dynamisch nach; `postcss.config.ts` lässt aus `styles.css` weg, was es nicht verwendet |
+| `screens/OnboardingScreen.tsx`, `onboardingHandover.ts` | Onboarding vor der ersten Anmeldung, nur mit `VITE_ENABLE_ONBOARDING=true`: zeigt die Seiten aus `entwuerfe/onboarding` in einem eigenen Rahmen, reicht Konto-Aktionen hinein und hebt Tarif und Start bis zur ersten Anmeldung im Browser auf; `OnboardingWelcomeWiring.tsx` wendet sie an und importiert eine Anki-Datei über `onboardingImport.ts` mit den Voreinstellungen |
 | `App.tsx` | App-Shell des angemeldeten Kontos: Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge |
 | `screens/`, `screens/*Wiring.tsx` | Produkt-UI; je Bildschirm stellt eine Verdrahtung die Props aus Store und Diensten zusammen ([Screen-Landkarte](../apps/web/src/screens/README.md)) |
 | `ui/`, `styles.css`, `coreTheme.ts` | gemeinsame UI, semantische Tokens und Theme-Präferenz ([UI-Module](../apps/web/src/ui/README.md), [UI-Elements](ui-elements.html)) |
@@ -29,7 +29,7 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 | `studyPreparation.ts`, `useStudyStart.ts`, `useStudySession.ts` | Lernsitzung vorbereiten (ohne React), starten samt Platzhalter und führen |
 | `useLearningClock.ts`, `learningDay.ts`, `simulationClock.ts` | Lernzeit mit Simulationsversatz, Tagesbeginn, Zeitzone und Lerntagwechsel |
 | `usePomodoroTimer.ts`, `pomodoroTimer.ts` | einziger accountgebundener Fokustimer über Tabs |
-| `useImportSession.ts`, `apkgImportSession.ts` | flüchtige APKG-Importsitzung bis zum Kontowechsel, Warnung beim Schließen und Hinweis auf eine unterbrochene Übernahme |
+| `useImportSession.ts`, `apkgImportSession.ts` | flüchtige APKG-Importsitzung bis zum Kontowechsel, Warnung beim Schließen und Hinweis auf eine unterbrochene Übernahme; `importUploads.ts` meldet, wenn Karten oder Medien danach nicht in die Cloud kommen |
 | `useCardVariantBatch.ts` | der eine app-weite Variantenlauf und seine Rückmeldung |
 | `useLearningContent.ts` | Zusammenfassungen, Quiz und Quellkarten des angemeldeten Kontos erzeugen und laden, Beispielstapel; entsteht in `App.tsx`, damit kein Bildschirm diese Dateien vorlädt |
 | `learningGenerations.ts`, `useLearningGeneration.ts` | laufende KI-Erstellungen der Reiter Zusammenfassungen, Mind Map und Quiz, unabhängig vom geöffneten Bildschirm, samt Übergabe an den Reiter und Meldung |

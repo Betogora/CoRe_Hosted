@@ -15,8 +15,17 @@ export interface OnboardingActions {
   resend: (email: string) => Answer;
 }
 
-/** The welcome page needs only the choices and the way on; everything before it needs the account actions. */
-export type OnboardingBridge = OnboardingActions | { welcome: { name: string; plan: string; was: OnboardingStart }; finish: (start: OnboardingStart) => void };
+/** The welcome page needs only the choices, the import and the ways on; everything before it needs the account actions. */
+export interface OnboardingWelcome {
+  welcome: { name: string; plan: string; was: OnboardingStart };
+  finish: (start: OnboardingStart) => void;
+  /** Null after the learner cancelled. */
+  importAnki: (file: File, options: { signal: AbortSignal; onProgress: (percent: number, committing: boolean) => void }) => Promise<{ cards: number; deckName: string; deckCount: number; notices: string[] } | { message: string } | null>;
+  /** Opens the learning mode with the deck imported last. */
+  learn: () => void;
+}
+
+export type OnboardingBridge = OnboardingActions | OnboardingWelcome;
 
 /** From this width on the laptop pages fit; narrower or upright screens get the phone pages. */
 const LAPTOP_PAGES = "(min-width: 900px) and (min-aspect-ratio: 1/1)";

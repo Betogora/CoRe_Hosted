@@ -12,6 +12,15 @@ export interface ApkgImportJob {
 
 export type ApkgProgressPhase = "analyzing" | "committing";
 
+/** Percent of the analysis that is done when a step begins. */
+export const ANALYSIS_PROGRESS_BY_STEP: Record<string, number> = {
+  validate: 5,
+  collection: 25,
+  cards: 50,
+  translate: 70,
+  preview: 85,
+};
+
 /** The cards are stored on the device; cloud and media sync may still be running. */
 export interface ImportCompletion {
   deck: Deck;

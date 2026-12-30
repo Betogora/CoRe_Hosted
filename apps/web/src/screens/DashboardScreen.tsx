@@ -4,7 +4,7 @@ import { DailyMotivationWidget } from "./DailyMotivationWidget.tsx";
 import { ExamDashboardWidget } from "./ExamDashboardWidget.tsx";
 import { HardCardsWidget, RetentionWidget, StudyTimeWidget, type InsightStatistics } from "./InsightWidgets.tsx";
 import { PinnedDecksWidget } from "./PinnedDecksWidget.tsx";
-import { BookOpen, ChevronRight, Play } from "lucide-react";
+import { BookOpen, ChevronRight, Play, Plus, Upload } from "lucide-react";
 import { createDeckLibraryModel, createStudyHeatmapModel, type DailyLearningPlan, type DailyLearningSession } from "#core/libraryModel.ts";
 import { getGlobalSchedulerPreferences } from "#core/deckSettings.ts";
 import type { Deck, ExamDailyTask } from "#core/coreTypes.ts";
@@ -274,23 +274,20 @@ export function DashboardScreen({ state, now, onNavigate, onStartDeck, onStartAd
       <div className="grid min-w-0 gap-6">
         <PageHeader title={welcomeTitle} />
 
-        <section className="dashboard-poster dashboard-first-start" data-tone="navy">
-          <div className="dashboard-first-start-text">
-            <h2 className="dashboard-first-start-title">Womit möchtest du starten?</h2>
-            <img src="/core-brain.svg" alt="" className="dashboard-first-start-mascot" draggable={false} />
-          </div>
+        <section className="dashboard-first-start">
+          <h2 className="dashboard-first-start-title">Womit möchtest du starten?</h2>
           <div className="dashboard-first-start-actions">
             {([
-              ["Erste Karte erstellen", () => onNavigate("neue-karten", { creationMethod: "manual" })],
-              ["Anki-Stapel importieren", () => onNavigate("neue-karten", { creationMethod: "import" })],
-              [demoStatus === "busy" ? "Demo wird angelegt …" : "Demo ausprobieren", () => void createDemo()],
-            ] as const).map(([title, onSelect], index) => (
-              <button key={index} type="button" className="dashboard-poster-action" aria-busy={index === 2 && demoStatus === "busy" ? true : undefined} onClick={onSelect}>
-                {title}<ChevronRight size={24} aria-hidden="true" />
+              ["navy", Plus, "Erste Karte erstellen", () => onNavigate("neue-karten", { creationMethod: "manual" })],
+              ["fog", Upload, "Anki-Stapel importieren", () => onNavigate("neue-karten", { creationMethod: "import" })],
+              ["cream", Play, demoStatus === "busy" ? "Demo wird angelegt …" : "Demo ausprobieren", () => void createDemo()],
+            ] as const).map(([tone, Icon, title, onSelect]) => (
+              <button key={tone} type="button" className="dashboard-poster" data-tone={tone} aria-busy={Icon === Play && demoStatus === "busy" ? true : undefined} onClick={onSelect}>
+                <Icon size={32} aria-hidden="true" /><span>{title}</span>
               </button>
             ))}
-            {demoStatus === "error" ? <StatusMessage tone="error" announce="assertive">Die Demo konnte nicht angelegt werden. Versuche es erneut.</StatusMessage> : null}
           </div>
+          {demoStatus === "error" ? <StatusMessage tone="error" announce="assertive">Die Demo konnte nicht angelegt werden. Versuche es erneut.</StatusMessage> : null}
         </section>
       </div>
     );

@@ -5,6 +5,7 @@ import { CloseButton, IconButton } from "../ui/actionUi.tsx";
 import { DAILY_REVIEW_PROGRESS_SEGMENTS, DailyReviewProgress } from "../ui/DailyReviewProgress.tsx";
 import { FeedbackButton } from "../ui/FeedbackButton.tsx";
 import { formatLearningCardCount } from "../ui/learningStatusUi.ts";
+import { LoadingLines } from "../ui/LoadingLines.tsx";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
 import { useModalDialog } from "../ui/useModalDialog.ts";
 
@@ -30,12 +31,7 @@ export function StudyOpenCounts({ progress }: { progress: DailyReviewProgressSum
 }
 
 export function StudyCardPlaceholder() {
-  return (
-    <div className="core-study-placeholder" role="status" data-testid="study-card-placeholder">
-      <span className="sr-only">Karte wird geladen</span>
-      <span aria-hidden="true" /><span aria-hidden="true" /><span aria-hidden="true" />
-    </div>
-  );
+  return <LoadingLines label="Karte wird geladen" data-testid="study-card-placeholder" />;
 }
 
 /** Looks like the study mode it turns into. It lies over the page during a start, so a start without cards leaves the page as it was. */

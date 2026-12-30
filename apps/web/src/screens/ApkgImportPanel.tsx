@@ -1,7 +1,8 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, Database } from "lucide-react";
 import type { CreationWorkflow } from "../creationWorkflow.ts";
-import type { ApkgImportJob, ApkgImportSession, ApkgProgressPhase, ImportCompletion } from "../apkgImportSession.ts";
+import { ANALYSIS_PROGRESS_BY_STEP, type ApkgImportJob, type ApkgImportSession, type ApkgProgressPhase, type ImportCompletion } from "../apkgImportSession.ts";
+import { reportImportUploads } from "../importUploads.ts";
 import type { ImportSample } from "../apkgImport.ts";
 import { summarizeImport } from "../apkgImportReport.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
@@ -37,14 +38,6 @@ export interface ApkgImportPanelProps {
 }
 
 type ImportUiStatus = "idle" | "analyzing" | "preview" | "committing" | "failed" | "cancelled";
-
-const ANALYSIS_PROGRESS_BY_STEP: Record<string, number> = {
-  validate: 5,
-  collection: 25,
-  cards: 50,
-  translate: 70,
-  preview: 85,
-};
 
 const APKG_SAMPLE_CARD_LIMIT = 3;
 const VARIANT_SCOPES = [{ value: "next", label: "Nächste Karten" }, { value: "due", label: "Alle fälligen" }] as const;
@@ -224,14 +217,8 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
         coreMode: { value: coreMode, chosen: session.coreMode !== null },
       });
       if (!result.rootDeck) throw new Error("Der Import hat nicht geklappt. Versuche es erneut.");
-      const { rootDeck, rootDeckIds, createdCount, keptLocalEdits, olderInPackage, missingInPackage, cloudTask, mediaTask } = result;
-      // The cards are learnable now; cloud confirmation and media upload continue in the background, and a failure
-      // there still reaches the learner after the screen moved on.
-      cloudTask.subscribe((cloudResult) => { if (cloudResult.status === "blocked") showToast(cloudResult.message, { tone: "error" }); });
-      void mediaTask?.result.then(
-        (mediaResult) => { if (mediaResult.status !== "cloud-ready") showToast(mediaResult.message, { tone: mediaResult.status === "local-pending" || mediaResult.status === "paused" ? "info" : "error" }); },
-        () => { if (cloudTask.status !== "blocked") showToast("Bilder und Töne sind auf diesem Gerät und werden später hochgeladen.", { tone: "info" }); },
-      );
+      const { rootDeck, rootDeckIds, createdCount, keptLocalEdits, olderInPackage, missingInPackage } = result;
+      reportImportUploads(result, showToast);
       updateSession((current) => ({
         ...current,
         phaseProgress: null,

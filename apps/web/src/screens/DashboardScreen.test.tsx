@@ -69,8 +69,7 @@ test("empty dashboard offers only explicit first-learning paths without seeded s
   assert.match(markup, /Erste Karte erstellen/);
   assert.match(markup, /Demo ausprobieren/);
   assert.match(markup, /<h2[^>]*>Womit möchtest du starten\?<\/h2>/);
-  assert.match(markup, /<img src="\/core-brain\.svg" alt=""/);
-  assert.equal((markup.match(/<button type="button" class="dashboard-poster-action">[^<]+<svg[^>]*lucide-chevron-right/g) ?? []).length, 3);
+  assert.equal((markup.match(/<button type="button" class="dashboard-poster" data-tone="(?:navy|fog|cream)">/g) ?? []).length, 3);
   assert.doesNotMatch(markup, /APKG-Datei|Frage und Antwort direkt/);
   assert.doesNotMatch(markup, /Noemi|Guten Morgen|Lern-Heatmap|Aktive Stapel/);
 });
