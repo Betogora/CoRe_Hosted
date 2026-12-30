@@ -91,7 +91,9 @@ Zeichenregel: `Play` startet Lernen oder den Timer und ist immer gefüllt; `Acti
 
 Nicht für Reviewratings, MCQ-Antworten, Tabs, Farbfelder, Navigationszeilen oder segmentierte Controls verwenden, deren Auswahlsemantik über einen normalen Action-Button hinausgeht.
 
-`CrossLinkButton` ist der einzige Querlink für Dashboard, Seitenköpfe und Einstellungsdialoge: Textlink in Handlungsblau (600) mit Chevron, ohne Füllfläche, beim Hovern unterstrichen, mit Bedienhöhe als Mindesthöhe für Touch. Er rendert abhängig vom Ziel einen nativen Button (`onSelect`) oder Link (`href`); Beschriftung und Navigation bleiben beim Aufrufer. `direction="back"` führt mit einem Chevron vor der Beschriftung zur übergeordneten Fläche zurück, etwa als Rücklink im `PageHeader`.
+`CrossLinkButton` ist der einzige Querlink für Dashboard, Seitenköpfe und Einstellungsdialoge: Textlink in Handlungsblau (600) mit Chevron, ohne Füllfläche, beim Hovern unterstrichen, mit Bedienhöhe als Mindesthöhe für Touch. Er rendert abhängig vom Ziel einen nativen Button (`onSelect`) oder Link (`href`, optional mit `target` und `rel` für einen neuen Tab); Beschriftung und Navigation bleiben beim Aufrufer. `direction="back"` führt mit einem Chevron vor der Beschriftung zur übergeordneten Fläche zurück, etwa als Rücklink im `PageHeader`.
+
+`LegalLinks` aus `apps/web/src/ui/LegalLinks.tsx` ist die leise Zeile zu Impressum und Datenschutzerklärung unter der Anmeldung und am Ende der Lerneinstellungen. `LEGAL_PAGES` und `LEGAL_LINK_PROPS` geben dieselben Ziele an Menü und `Über uns`; alle öffnen in einem neuen Tab.
 
 `ShowMoreButton` (`expanded`, `hiddenCount`, `onToggle`, `controls?`, `context?`) ist der einzige Expander für gekürzte Listen: Text in Handlungsblau mit Chevron, „N weitere anzeigen“, aufgeklappt „Weniger anzeigen“, linksbündig mit der Liste. Im Layout belegt er nur seine Textzeile, die Trefferfläche behält unsichtbar die Bedienhöhe; er steht 8 px unter dem letzten Eintrag, darunter folgt der Abstand des Containers. `context` benennt die Liste für Screenreader, wenn mehrere nebeneinander stehen.
 

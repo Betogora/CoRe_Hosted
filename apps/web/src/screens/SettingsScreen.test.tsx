@@ -72,11 +72,11 @@ test("appearance settings choose the deck view shared by Heute and Lernen", () =
   assert.match(group, /aria-pressed="false"[^>]*>Kacheln</);
 });
 
-test("about settings contain help, legal placeholders, and the only visible version slot", () => {
+test("about settings contain help, the legal pages in a new tab, and the only visible version slot", () => {
   const html = renderSettings("ueber");
   assert.match(html, />Info-Seite öffnen</);
-  for (const text of ["Über CoRe", "Impressum", "Datenschutzerklärung"]) assert.match(html, new RegExp(`>${text}<`));
-  assert.equal(html.match(/>In Vorbereitung</g)?.length, 2);
+  for (const text of ["Über CoRe", "Impressum", "Datenschutz"]) assert.match(html, new RegExp(`>${text}<`));
+  for (const page of ["impressum", "datenschutz"]) assert.match(html, new RegExp(`<a href="/${page}\\.html" target="_blank" rel="noopener"`));
   assert.match(html, /aria-label="Aktuelle Version">v0\.0\.0</);
   assert.equal(html.match(/v0\.0\.0/g)?.length, 1);
 });

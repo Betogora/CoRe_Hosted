@@ -43,6 +43,12 @@ Browser-sichtbar sind ausschließlich öffentliche Werte wie `VITE_SUPABASE_URL`
 außerhalb des Browsers. Nachweise enthalten keine Werte, Tokens, Passwörter,
 `.env`-Dateien oder Auth-Screenshots.
 
+### Impressum und Datenschutzerklärung
+
+- Seiten: `/impressum.html` und `/datenschutz.html`, Texte in `apps/web/legal/`. Name, Anschrift und E-Mail stehen nicht im öffentlichen Repository, sondern kommen beim Bauen aus `CORE_LEGAL_NAME`, `CORE_LEGAL_ADDRESS` (Zeilen durch Komma getrennt) und `CORE_LEGAL_EMAIL`. Nach einer Änderung ist ein neues Deployment nötig.
+- Fehlt eine Angabe oder ist im Text noch eine mit `<mark>` offen, zeigt die Seite sie markiert mit dem Hinweis „Entwurf“ und bittet Suchmaschinen, sie auszulassen. So geht keine Fassung an fremde Nutzer.
+- Ein neuer Dienstleister, eine neue Art gespeicherter Daten oder ein neuer Empfänger ändert die Datenschutzerklärung im selben PR, samt „Stand“.
+
 ### OpenRouter-Schlüssel
 
 - Im OpenRouter-Account gibt es einen modellagnostischen Schlüssel `CoRe` mit Ausgabenlimit. Die Routen verlangen ZDR und verbieten Training je Anfrage selbst.

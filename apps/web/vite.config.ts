@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv, searchForWorkspaceRoot, type Plugin } from "vite";
 import preact from "@preact/preset-vite";
+import { legalPages } from "./legal/legalPages.ts";
 import { FEATURE_CHUNKS_ELEMENT_ID } from "./src/appFeaturePreload.ts";
 import { AUTH_REDIRECT_PARAMETER, STORED_SESSION_KEY } from "./src/startSession.ts";
 
@@ -249,7 +250,7 @@ export default defineConfig({
   define: {
     __CORE_RELEASE_INFO__: JSON.stringify(resolveReleaseInfo()),
   },
-  plugins: [preact({ reactAliasesEnabled: false }), listStartFiles(), listFeatureChunks(), listBuildAssets(), compileStartChunksEagerly(), serveBuiltDocs(), localAiRoutes()],
+  plugins: [preact({ reactAliasesEnabled: false }), listStartFiles(), listFeatureChunks(), listBuildAssets(), compileStartChunksEagerly(), serveBuiltDocs(), legalPages(), localAiRoutes()],
   resolve: {
     alias: [
       // CoRe uses no Realtime channels; the stub keeps the WebSocket client (about 15 KiB gzip) out of the start graph.

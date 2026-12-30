@@ -87,7 +87,7 @@ interface CrossLinkBaseProps {
 }
 
 export type CrossLinkButtonProps = CrossLinkBaseProps & (
-  | { href: string; onSelect?: never }
+  | { href: string; onSelect?: never; target?: "_blank"; rel?: string }
   | { href?: never; onSelect: () => void }
 );
 
@@ -136,7 +136,7 @@ export function CrossLinkButton({ children, className = "", direction = "forward
   const resolvedClassName = `${CROSS_LINK_CLASS} ${className}`;
 
   return action.href ? (
-    <a href={action.href} className={resolvedClassName}>{content}</a>
+    <a href={action.href} target={action.target} rel={action.rel} className={resolvedClassName}>{content}</a>
   ) : (
     <button type="button" onClick={action.onSelect} className={resolvedClassName}>{content}</button>
   );
