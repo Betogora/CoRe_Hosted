@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import type { CloudClient } from "./cloudQueries.ts";
 import { OUTDATED_APP_CODE } from "#core/coreApi.ts";
+import type { AccountProvider } from "./accountProviders.ts";
 import type { Tables } from "./database.types.ts";
 import { withGlobalSchedulerPreferences } from "#core/deckSettings.ts";
 import type { ProfilePatch } from "./profileIntegrity.ts";
@@ -33,6 +34,7 @@ interface CloudAuthUser {
   id: string;
   email?: string | null;
   created_at?: string;
+  user_metadata?: Record<string, unknown>;
 }
 
 interface ProfileFields {
@@ -105,6 +107,15 @@ function normalizeEmail(email: unknown) {
   return String(email ?? "").trim().toLowerCase();
 }
 
+/** The name chosen at the sign-up or sent by Google; Apple's relay address says nothing about its owner, so it gives none. */
+function initialDisplayName(chosen: string | undefined, user: Partial<CloudAuthUser> | null | undefined, email: string) {
+  const { display_name, full_name, name } = user?.user_metadata ?? {};
+  for (const candidate of [chosen, display_name, full_name, name]) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+  }
+  return email.endsWith("@privaterelay.appleid.com") ? "" : email.split("@")[0] ?? "";
+}
+
 function accountFromUser(user: Partial<CloudAuthUser> | null | undefined, status = "signed-in", timestamp = nowIso()) {
   return {
     status,
@@ -145,6 +156,10 @@ export function formatCloudAuthError(error: any, fallback = "Das hat nicht gekla
   ) {
     return "Dieser Link ist abgelaufen oder wurde schon benutzt. Fordere einen neuen an.";
   }
+
+  if (code === "access_denied" || code.startsWith("user_cancelled")) return "Die Anmeldung wurde abgebrochen.";
+  if (combined.includes("provider_email_needs_verification")) return "Bestätige zuerst deine E-Mail-Adresse. Der Link liegt in deinem Postfach, vielleicht auch im Spam.";
+  if (/oauth|provider_disabled|unsupported provider|external (?:code|provider)/.test(combined)) return "Die Anmeldung mit Google oder Apple hat nicht geklappt. Versuche es erneut.";
 
   if (
     combined.includes("session_expired") ||
@@ -222,7 +237,7 @@ export function createProfileRow<Fields extends ProfileFields>(profile: Fields |
   return {
     id: user.id,
     email,
-    display_name: String(profile?.displayName ?? "").trim() || email.split("@")[0] || "",
+    display_name: initialDisplayName(profile?.displayName, user, email),
     timezone: profile?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "Europe/Berlin",
     onboarding_complete: Boolean(profile?.onboardingComplete ?? true),
     scheduler_preferences: withGlobalSchedulerPreferences(profile ?? {}).schedulerPreferences,
@@ -259,7 +274,7 @@ export function createCloudProfile<Fields extends ProfileFields>(row: unknown, u
   return withGlobalSchedulerPreferences({
     userId: user?.id ?? validatedRow?.id ?? fallback?.userId ?? "local-user",
     email,
-    displayName: validatedRow?.display_name ?? fallback?.displayName ?? email.split("@")[0] ?? "",
+    displayName: validatedRow?.display_name ?? initialDisplayName(fallback?.displayName, user, email),
     timezone: validatedRow?.timezone ?? fallback?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "Europe/Berlin",
     onboardingComplete: validatedRow?.onboarding_complete ?? fallback?.onboardingComplete ?? true,
     schedulerPreferences: validatedRow?.scheduler_preferences ?? fallback?.schedulerPreferences,
@@ -416,14 +431,34 @@ export async function signInCloudAccount<User extends CloudAuthUser>(
   if (error) throw error;
   if (!data.user) throw new Error("Anmeldung konnte nicht bestätigt werden.");
 
-  const initialProfile = createCloudProfile(null, data.user, profile, timestamp);
-  const profileStored = Promise.resolve((client.from("profiles") as ProfilesTable).upsert(
-    createProfileRow(initialProfile, data.user, timestamp),
+  return { profileStored: storeInitialProfile(client, data.user, profile, timestamp) };
+}
+
+/** Creates the profile of an account that has none yet; an existing one stays. */
+export async function storeInitialProfile(client: { from(table: string): unknown }, user: CloudAuthUser, profile: ProfileFields = {}, timestamp = nowIso()) {
+  const { error } = await (client.from("profiles") as ProfilesTable).upsert(
+    createProfileRow(createCloudProfile(null, user, profile, timestamp), user, timestamp),
     { onConflict: "id", ignoreDuplicates: true },
-  )).then(({ error }) => {
-    if (error) throw error;
+  );
+  if (error) throw error;
+}
+
+/** Leaves the page for the provider, which sends the browser back with the session or an error in the address. */
+export async function signInWithProvider(
+  client: AuthClient<{ signInWithOAuth(credentials: { provider: AccountProvider; options: { redirectTo?: string; queryParams?: Record<string, string> } }): PromiseLike<{ error: unknown }> }>,
+  provider: AccountProvider,
+  { email = "", redirectTo = getDefaultAuthRedirectTo() }: { email?: string; redirectTo?: string } = {},
+) {
+  await assertCloudClient(client);
+  const { error } = await client.auth.signInWithOAuth({
+    provider,
+    options: {
+      ...(redirectTo ? { redirectTo } : {}),
+      // Google would otherwise take the account last used in this browser without asking.
+      ...(provider === "google" ? { queryParams: { prompt: "select_account", ...(email ? { login_hint: email } : {}) } } : {}),
+    },
   });
-  return { profileStored };
+  if (error) throw error;
 }
 
 export async function signInWithMagicLink(

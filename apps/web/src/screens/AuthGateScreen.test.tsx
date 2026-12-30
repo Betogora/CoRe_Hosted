@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AuthGateScreen, authFieldErrors } from "./AuthGateScreen.tsx";
 
@@ -44,6 +45,13 @@ test("every mode of the auth gate links the legal pages", () => {
     const markup = renderToStaticMarkup(<AuthGateScreen recoveryMode={recoveryMode} />);
     for (const page of ["impressum", "datenschutz"]) assert.match(markup, new RegExp(`<a href="/${page}\\.html" target="_blank" rel="noopener"`));
   }
+});
+
+test("the login offers only the configured providers, and none while a new password is set", () => {
+  const offered = (props: React.ComponentProps<typeof AuthGateScreen>) => [...renderToStaticMarkup(<AuthGateScreen {...props} />).matchAll(/data-provider="(\w+)"/g)].map(([, provider]) => provider);
+  assert.deepEqual(offered({}), []);
+  assert.deepEqual(offered({ providers: ["google"] }), ["google"]);
+  assert.deepEqual(offered({ providers: ["google", "apple"], recoveryMode: true }), []);
 });
 
 test("auth fields report in German what keeps the form from being sent, only for the fields shown", () => {

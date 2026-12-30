@@ -39,7 +39,7 @@ Erlaubte Supabase-Redirects:
 - `http://127.0.0.1:5190/**` lokal
 
 Browser-sichtbar sind ausschließlich öffentliche Werte wie `VITE_SUPABASE_URL`,
-`VITE_SUPABASE_PUBLISHABLE_KEY` und `VITE_ENABLE_MAGIC_LINK`. Service-Role-Secrets und `OPENROUTER_API_KEY` bleiben
+`VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_ENABLE_MAGIC_LINK` und `VITE_AUTH_PROVIDERS`. Service-Role-Secrets und `OPENROUTER_API_KEY` bleiben
 außerhalb des Browsers. Nachweise enthalten keine Werte, Tokens, Passwörter,
 `.env`-Dateien oder Auth-Screenshots.
 
@@ -48,6 +48,17 @@ außerhalb des Browsers. Nachweise enthalten keine Werte, Tokens, Passwörter,
 - Seiten: `/impressum.html` und `/datenschutz.html`, Texte in `apps/web/legal/`. Name, Anschrift und E-Mail stehen nicht im öffentlichen Repository, sondern kommen beim Bauen aus `CORE_LEGAL_NAME`, `CORE_LEGAL_ADDRESS` (Zeilen durch Komma getrennt) und `CORE_LEGAL_EMAIL`. Nach einer Änderung ist ein neues Deployment nötig.
 - Fehlt eine Angabe oder ist im Text noch eine mit `<mark>` offen, zeigt die Seite sie markiert mit dem Hinweis „Entwurf“ und bittet Suchmaschinen, sie auszulassen. So geht keine Fassung an fremde Nutzer.
 - Ein neuer Dienstleister, eine neue Art gespeicherter Daten oder ein neuer Empfänger ändert die Datenschutzerklärung im selben PR, samt „Stand“.
+
+### Anmeldung mit Google und Apple
+
+Je Anbieter zuerst Konto und Supabase einrichten, dann freischalten. Ein freigeschalteter, aber nicht eingerichteter Anbieter endet auf einer Fehlerseite von Supabase.
+
+1. Rücksprungadresse bei Google und Apple: `https://<Projekt>.supabase.co/auth/v1/callback`. Client-ID und Geheimnis stehen nur in Supabase unter Authentication → Sign In / Providers.
+2. Google: nur `openid`, `email` und `profile`.
+3. Apple: Unter „Client IDs“ steht die Services ID an erster Stelle. Das Client-Secret läuft spätestens nach sechs Monaten ab, danach scheitert jede Anmeldung mit Apple; Erneuerung als Termin eintragen.
+4. Apple verlangt, beim Löschen eines Kontos den Zugriff zu widerrufen. Das macht `/api/auth/apple-revoke` mit `APPLE_SERVICE_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID` und `APPLE_PRIVATE_KEY` (Inhalt der `.p8`-Datei), in Vercel als sensitive Variablen. Ohne sie wird das Konto trotzdem gelöscht, und die App bittet, CoRe im Apple Account selbst zu entfernen. Die Logzeile `apple_revoke` nennt nur das Ergebnis; alles außer `ok` heißt, dass Apple den Zugriff behält.
+5. Freischalten mit `VITE_AUTH_PROVIDERS` (`google` oder `google,apple`) und neuem Deployment.
+6. Abnahme je Anbieter mit einem echten Konto: anmelden, abbrechen, abmelden, erneut anmelden, mit einem Passwortkonto gleicher E-Mail verknüpfen, löschen. Bei Apple zusätzlich mit verborgener E-Mail-Adresse und danach prüfen, dass CoRe im Apple Account fehlt.
 
 ### OpenRouter-Schlüssel
 

@@ -31,6 +31,7 @@ import { createDeckLearningSettingsDraft } from "#core/settingsDraft.ts";
 import { createPomodoroTimerFromSeconds, pausePomodoroTimer, resumePomodoroTimer, type PomodoroTimer } from "#web/pomodoroTimer.ts";
 import { ActionButton, CloseButton, CrossLinkButton, Disclosure, IconButton, ShowMoreButton } from "#web/ui/actionUi.tsx";
 import { LegalLinks } from "#web/ui/LegalLinks.tsx";
+import { ProviderSignInButton } from "#web/ui/ProviderSignInButton.tsx";
 import { ActionDialog, CardMarkButton, CoreIconSegmentedControl, CoreTag, CoreModeControl, CoreSegmentedControl, CoreSlidingTabs, CoreTriStateControl, CoreVerdictControl, EmptyState, PageHeader, SoftPanel, StatTile, type CoreTriState } from "#web/ui/coreUi.tsx";
 import { StatusMessage, useToast } from "#web/ui/feedbackUi.tsx";
 import { createAccountMediaStore, type AccountMediaStore } from "#web/mediaStore.ts";
@@ -244,6 +245,7 @@ function ActionsDemo({ section }: { section: string }) {
     {section === "buttons" && <Demo title="Disclosure · Abschnitt an Ort und Stelle aufklappen"><Disclosure summary="Erledigt (2)"><ul className="mt-2 grid gap-1 core-body text-core-muted line-through"><li>Zusammenfassung lesen: Atmung</li><li>Neue Karten: Niere</li></ul></Disclosure></Demo>}
     {section === "buttons" && <Demo title="CrossLinkButton · weiter und zurück"><div className="catalog-row"><CrossLinkButton onSelect={() => toast("Querlink gewählt.")}>Alle ansehen</CrossLinkButton><CrossLinkButton direction="back" onSelect={() => toast("Zurück gewählt.")}>Erstellen</CrossLinkButton></div></Demo>}
     {section === "buttons" && <Demo title="LegalLinks · unter der Anmeldung und in den Lerneinstellungen"><LegalLinks /></Demo>}
+    {section === "buttons" && <Demo title="ProviderSignInButton · Vorgaben von Google und Apple, in der Anmeldung und vor dem Löschen des Kontos"><div className="grid w-full max-w-sm gap-3"><ProviderSignInButton provider="google" /><ProviderSignInButton provider="apple" /></div></Demo>}
     {section === "tooltips" && <Demo title="CoreTooltip · Text, Wert und Stapel"><div className="catalog-row"><CoreTooltip label="Kurzer Hinweis"><IconButton label="Hinweis anzeigen" icon={Info} /></CoreTooltip><CoreTooltip label="Neu" value="12 Karten" swatchColor="var(--core-learning-status-new)"><span tabIndex={0}>Lernstatus</span></CoreTooltip><CoreTooltip label="Welt-Hauptstädte" deckAppearance={deck.deckSettings.appearance}><span tabIndex={0}>Stapelhinweis</span></CoreTooltip></div></Demo>}
     {section === "tooltips" && <Demo title="InfoHint · Erklärung hinter einem Zeilentitel, bei Hover und per Klick" wide><div className="core-settings-list w-full"><div className="core-settings-row"><div className="core-settings-row-heading"><label htmlFor="catalog-info-hint" className="core-settings-row-title">Lernkarten vorziehen</label><InfoHint label="Lernkarten vorziehen" id="catalog-info-hint-text">Ist keine Karte mehr dran, zeigt CoRe Lernschritte, die in dieser Zeit fällig würden, schon jetzt. So musst du nicht warten. Wiederholungen bleiben, wo sie sind. 0 schaltet das aus.</InfoHint></div><div className="core-settings-row-control"><CoreNumberField id="catalog-info-hint" value={20} min={0} max={720} unit="Min." ariaDescribedBy="catalog-info-hint-text" className="w-32" onChange={() => undefined} /></div></div><div className="core-settings-row" data-layout="inline"><div className="core-settings-row-heading"><span className="core-settings-row-title">Lokaler Gerätespeicher</span><CoreTag tone="warning">Nicht dauerhaft</CoreTag><InfoHint label="Nicht dauerhaft">Wird der Speicher knapp, darf dein Browser die Daten auf diesem Gerät löschen. Alles Synchronisierte bleibt in deinem Konto. Nur Änderungen, die noch nicht synchronisiert sind, wären weg.</InfoHint></div><div className="core-settings-row-control"><span className="core-settings-row-value">1,2 MB von 4,8 GB</span></div></div></div></Demo>}
   </>;
@@ -1041,7 +1043,7 @@ function ProductViewsDemo({ kind }: { kind: string }) {
   }), [aiQuota]);
   return <>{views.filter(([id]) => id === kind).map(([id, title, label]) => <Demo key={id} title={title}><ActionButton variant="secondary" onClick={() => { setMessage(""); if (id === "import-report") setImportSession(createDemoImportSession()); setView(id); }}>{label} öffnen</ActionButton></Demo>)}{view && <div className={`catalog-product-preview core-screen-region${view === "quiz" ? " catalog-product-flow" : ""}`} onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) setView(""); }}><div className="catalog-product-bar"><p className="core-caption">Echte Produktansicht · lokale Demodaten</p><ActionButton variant="secondary" ref={focusOnMount} onClick={() => setView("")}>Produktansicht schließen</ActionButton></div>
     <section className="min-w-0 overflow-x-clip px-2.5 pb-32 pt-8 sm:px-4 lg:px-6"><WorkspaceStoreContext.Provider value={catalogStore}><AiPlanContext.Provider value={aiPlan}>
-    {view === "auth" && <AuthGateScreen message={message} onSignIn={() => setMessage("Demo-Anmeldung geprüft.")} onSignUp={() => setMessage("Demo-Registrierung geprüft.")} onResetPassword={() => setMessage("Demo-Reset angefordert.")} />}
+    {view === "auth" && <AuthGateScreen message={message} providers={["google", "apple"]} onProvider={(provider) => setMessage(`Demo-Anmeldung mit ${provider === "google" ? "Google" : "Apple"} geprüft.`)} onSignIn={() => setMessage("Demo-Anmeldung geprüft.")} onSignUp={() => setMessage("Demo-Registrierung geprüft.")} onResetPassword={() => setMessage("Demo-Reset angefordert.")} />}
     {view === "conflict" && <SyncConflictPanel onListConflicts={listConflicts} onResolveConflicts={resolveConflicts} />}
     {view === "statistics" && <StatisticsScreenContent dataset={{ decks: statisticsDecks, projection: projectStatistics(statisticsDecks, selection) }} timeZone={selection.timeZone} onSelectionChange={(next) => setSelection((current) => ({ ...current, ...next }))} onNavigate={() => toast("Demostapel ausgewählt.")} />}
     {view === "simulator" && <SimulatorScreen systemNow={selection.now} offsetMinutes={offset} onOffsetChange={setOffset} />}
@@ -1079,6 +1081,11 @@ const DEMO_ACCOUNT_DATA: React.ComponentProps<typeof SettingsScreen>["accountDat
   downloadPercent: null,
   loadSize: async () => ({ decks: 12, cards: 3480, reviews: 21560, media: 412 }),
   checkPassword: async () => true,
+  hasPassword: true,
+  providers: ["google", "apple"],
+  confirmedBy: null,
+  clearConfirmation: () => undefined,
+  confirmWith: async () => undefined,
   deleteAccount: async () => undefined,
 };
 
@@ -1254,7 +1261,7 @@ function OcclusionEditorDemo() {
 export type CatalogSectionId = "grundlagen" | "primitive" | "shared" | "fachmuster" | "icons" | "inventar" | "karten";
 
 export const DEMO_GROUPS = [
-  { id: "aktionen", section: "primitive", title: "Buttons und Aufklapper", description: "Text-, Icon-, Querlink-, Aufklapp-, Aktionskarten-, Markierungs- und Bewertungsbuttons.", components: ["ActionButton", "IconButton", "CloseButton", "CrossLinkButton", "LegalLinks", "ShowMoreButton", "Disclosure", "CreationActionCard", "CardMarkButton", "CardStudyStateControls"], render: () => <><ActionsDemo section="buttons" /><ControlsDemo section="buttons" /><LearningDemo section="buttons" /></> },
+  { id: "aktionen", section: "primitive", title: "Buttons und Aufklapper", description: "Text-, Icon-, Querlink-, Aufklapp-, Aktionskarten-, Markierungs- und Bewertungsbuttons.", components: ["ActionButton", "IconButton", "CloseButton", "CrossLinkButton", "LegalLinks", "ProviderSignInButton", "ShowMoreButton", "Disclosure", "CreationActionCard", "CardMarkButton", "CardStudyStateControls"], render: () => <><ActionsDemo section="buttons" /><ControlsDemo section="buttons" /><LearningDemo section="buttons" /></> },
   { id: "auswahl", section: "primitive", title: "Segmentauswahl", description: "Segmente, gleitende Tabs, reine Icon-Auswahl, Dreifach-Schalter und Urteil über eine Aussage.", components: ["CoreSegmentedControl", "CoreSlidingTabs", "CoreIconSegmentedControl", "CoreTriStateControl", "CoreVerdictControl"], render: () => <ControlsDemo section="segments" /> },
   { id: "formulare", section: "primitive", title: "Eingabe- und Auswahlfelder", description: "Text, Zahl mit Einheit, Passwort, mehrzeilige Eingaben, Select, Datum, Datei, Seitenablage, Einstellungszeilen und Lerneinstellungen.", components: ["CoreSelect", "CoreNumberField", "DeckSelect", "DeckMultiSelect", "CoreDatePicker", "FileDropField", "FileReplaceArea", "AppFileDrop", "PomodoroTimerControl", "LearningSettingsPanel"], wide: true, render: () => <><FormsDemo section="forms" /><LearningDemo section="forms" /></> },
   { id: "auswahlfelder", section: "primitive", title: "Kontrollkästchen, Optionen und Regler", description: "Auswahl einzelner und mehrerer Werte, Ein/Aus-Zustände und Werte auf einer Skala.", components: ["CoreCheckbox", "CoreRadio", "CoreSwitch", "CoreModeControl", "CoreSlider"], render: ChoiceControlsDemo },

@@ -44,7 +44,7 @@ Für vollständiges Offline-Lernen auf iOS und Android ist eine lokale Capacitor
 
 ## ADR-038 — Anmeldung und Sitzungsstart
 
-Ein lokaler Passwortprüfer würde eine zweite Identität schaffen. Nur Supabase authentifiziert. Die gespeicherte Sitzung erlaubt einen schnellen Start mit paralleler Bestätigung. Bis dahin nur serverseitig autorisierte Abrufe, bei Ablehnung zurück zur Anmeldung. Magic Link bleibt bis zur Freigabe deaktiviert.
+Ein lokaler Passwortprüfer würde eine zweite Identität schaffen. Nur Supabase authentifiziert. Die gespeicherte Sitzung erlaubt einen schnellen Start mit paralleler Bestätigung. Bis dahin nur serverseitig autorisierte Abrufe, bei Ablehnung zurück zur Anmeldung. Magic Link bleibt bis zur Freigabe deaktiviert, ebenso Google und Apple (`VITE_AUTH_PROVIDERS`). Auch sie melden bei Supabase an, das gleiche bestätigte E-Mail-Adressen zu einem Konto verbindet.
 
 ## ADR-039 — CoRe-Modus An/Aus und Variantenkette
 
@@ -150,6 +150,8 @@ Verworfen: Zusammenführen in SQL (doppelte Regeln, schwer zu testen) und CRDTs 
 Ein Konto löscht die App in zwei Schritten: erst alle Dateien über die Storage-API, dann mit `delete_own_account` die Zeile in `auth.users`, an der jede Tabelle hängt. Die Funktion nimmt keine Kennung entgegen, verlangt eine Anmeldung aus den letzten fünf Minuten und weigert sich, solange Dateien übrig sind; bis dahin bleibt das Konto benutzbar, ein abgebrochener Lauf beginnt einfach neu. Sie, `account_exists` und die Kontingentfunktionen (ADR-062) sind die einzigen öffentlichen Funktionen mit erhöhten Rechten. Ein eigener Server-Endpunkt mit Admin-Schlüssel entfällt: Er brächte einen Schlüssel für alle Konten in eine weitere Umgebung.
 
 Ein Token gilt nach der Löschung noch bis zu einer Stunde; die Fremdschlüssel verhindern neue Zeilen, die Einfügeregeln der Buckets neue Dateien. `account_exists` beantwortet auch ohne Anmeldung, ob eine ID vergeben ist, damit andere Geräte ihre Kopie löschen können. IDs sind zufällig und nicht öffentlich, deshalb verrät das nichts über Personen.
+
+Ohne Passwort belegt eine neue Anmeldung bei Google oder Apple den Wunsch; die Funktion prüft ohnehin nur deren Zeitpunkt. Die Funktion wird schon vor der ersten Datei gefragt, damit eine abgelaufene Bestätigung keine Dateien kostet. Apples Token für den Widerruf kommt mit dieser Anmeldung; CoRe reicht es nach dem Löschen an Apple weiter und speichert auf dem Server keines. In der Sitzung dieses Browsers bleibt es bis zu deren Erneuerung.
 
 Jedes Gerät räumt selbst auf, auch das löschende: Sobald die Anmeldung erscheint, fragt es für jede Kontodatei, ob es das Konto noch gibt, und entfernt sonst Kartenspeicher, Medien, Lerninhalte, Warteschlangen und gespeicherte Sitzung. Die Kontodatei geht zuletzt; ein unterbrochener Lauf beginnt damit beim nächsten Mal neu. Ohne eindeutige Antwort der Cloud bleibt alles liegen. Ist auf einem geteilten Gerät ständig ein anderes Konto angemeldet, bleibt die Kopie bis zu dessen Abmeldung.
 

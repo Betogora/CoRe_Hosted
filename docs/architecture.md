@@ -216,7 +216,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 ## API-Vertrag
 
-- `POST /api/ai/card-variant`, `/card-help`, `/summary` und `/source-cards` sind die einzigen CoRe-Serverendpunkte. Sie teilen `server/aiRoute.ts`, der Browser ruft sie über `aiRouteRequest.ts`; `npm run dev` stellt sie per Vite-Middleware bereit.
+- `POST /api/ai/card-variant`, `/card-help`, `/summary` und `/source-cards` sind mit `POST /api/auth/apple-revoke` (`server/appleRevoke.ts`, Widerruf beim Löschen eines Kontos) die einzigen CoRe-Serverendpunkte. Die KI-Routen teilen `server/aiRoute.ts`, der Browser ruft sie über `aiRouteRequest.ts`; `npm run dev` stellt sie per Vite-Middleware bereit.
 - Jede Route verlangt Same Origin, einen Supabase-Bearer (lokal gegen die gecachten JWKS geprüft) und den Serverschlüssel, bevor sie den begrenzten Body liest; sie antwortet mit `no-store`, erzeugt genau einen erzwungenen Tool Call und loggt dessen Kosten auch bei verworfener Antwort.
 - Nach der Prüfung der Eingabe belegt die Route einen Platz im [Kontingent](specs/ki.md#kontingent-und-tarif) des Kontos und meldet danach, ob ein Ergebnis entstand (`server/aiQuota.ts`). Ohne freien Platz antwortet sie mit 403, ohne den Anbieter zu fragen (`quota_exhausted`, `not_in_plan`); ist das Kontingent nicht prüfbar, mit 503. Die Anfragen eines Quiz oder Quellenauftrags tragen dieselbe `job.id`.
 - Eingaben, Grenzen, Fristen und Antwortprüfung stehen in den `ai*Contract.ts`.

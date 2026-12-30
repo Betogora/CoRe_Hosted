@@ -110,6 +110,8 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
     target?.focus();
     if (focusConflicts) target?.scrollIntoView({ block: "start" });
   }, [focusConflicts, section]);
+  // After the heading took the focus, so that the dialog keeps it.
+  React.useEffect(() => { if (accountData.confirmedBy) setDeleting(true); }, [accountData.confirmedBy]);
 
   async function saveDraft(): Promise<SettingsSaveOutcome> {
     const normalized: GeneralSettingsDraft = {
@@ -203,7 +205,7 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
             </div>
           </div>
           {accountMessage ? <p className="core-status-error core-body" role="alert">{accountMessage}</p> : null}
-          {deleting ? <AccountDeletionDialog email={profile.email} accountData={accountData} onClose={() => setDeleting(false)} /> : null}
+          {deleting ? <AccountDeletionDialog email={profile.email} accountData={accountData} onClose={() => { accountData.clearConfirmation(); setDeleting(false); }} /> : null}
         </section>
       ) : null}
 

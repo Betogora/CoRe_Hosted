@@ -17,6 +17,7 @@ import {
   resetCloudPassword,
   signInCloudAccount,
   signInWithMagicLink,
+  signInWithProvider,
   signUpCloudAccount,
   updateCloudPassword,
 } from "./cloudAuth.ts";
@@ -112,6 +113,28 @@ test("cloud sign-in finishes before the profile write and reports its failure se
   await assert.rejects(signedIn.profileStored, (error) => error === failure);
 });
 
+test("a new account takes its name from the sign-up or from Google, never from Apple's relay address", () => {
+  const nameOf = (email: string, user_metadata: Record<string, unknown> = {}, displayName?: string) => createProfileRow({ displayName }, { id: user.id, email, user_metadata }).display_name;
+  assert.equal(nameOf("lea@example.test", { full_name: "Lea Beispiel", name: "Lea" }), "Lea Beispiel");
+  assert.equal(nameOf("lea@example.test", { display_name: "Lea", full_name: "Lea Beispiel" }), "Lea");
+  assert.equal(nameOf("lea@example.test", { full_name: " " }, " "), "lea");
+  assert.equal(nameOf("x7k2p9@privaterelay.appleid.com"), "");
+  assert.equal(nameOf("x7k2p9@privaterelay.appleid.com", { name: "Lea" }), "Lea");
+  assert.equal(createCloudProfile(null, { id: user.id, email: "x7k2p9@privaterelay.appleid.com" }).displayName, "");
+});
+
+test("a provider sign-in returns to the app; only Google is asked to show the choice of accounts", async () => {
+  const requests: unknown[] = [];
+  const client = { auth: { async signInWithOAuth(request: unknown) { requests.push(request); return { error: null }; } }, from() { return {}; } };
+  await signInWithProvider(client, "google", { email: "lea@example.test", redirectTo: "https://core.test/" });
+  await signInWithProvider(client, "apple", { email: "lea@example.test", redirectTo: "https://core.test/" });
+  assert.deepEqual(requests, [
+    { provider: "google", options: { redirectTo: "https://core.test/", queryParams: { prompt: "select_account", login_hint: "lea@example.test" } } },
+    { provider: "apple", options: { redirectTo: "https://core.test/" } },
+  ]);
+  await assert.rejects(signInWithProvider({ ...client, auth: { async signInWithOAuth() { return { error: new Error("kein Speicher") }; } } }, "google"), /kein Speicher/);
+});
+
 test("cloud auth represents pending email confirmation and signed-out state", () => {
   const pending = createPendingCloudProfile({ email: "noemi@example.test" }, user, "2026-07-09T07:30:00.000Z");
   const signedOut = markCloudSignedOut(pending, "2026-07-09T07:45:00.000Z");
@@ -175,6 +198,15 @@ test("cloud auth classifies and clears recovery and error redirects", () => {
     assert.equal(expired.code, "otp_expired");
     assert.match(expired.message, /abgelaufen/);
   }
+
+  const failed = (hash: string) => {
+    const outcome = readCloudAuthRedirectOutcome({ search: "", hash });
+    return outcome.kind === "error" ? outcome.message : outcome.kind;
+  };
+  assert.equal(failed("#error=access_denied&error_description=The+user+denied+your+request"), "Die Anmeldung wurde abgebrochen.");
+  assert.equal(failed("#error=user_cancelled_authorize"), "Die Anmeldung wurde abgebrochen.");
+  assert.match(failed("#error=server_error&error_code=unexpected_failure&error_description=Unable+to+exchange+external+code%3A+4%2F0A"), /mit Google oder Apple hat nicht geklappt/);
+  assert.match(failed("#error=access_denied&error_code=provider_email_needs_verification&error_description=Unverified+email+with+google"), /Bestätige zuerst deine E-Mail-Adresse/);
 
   const calls: any[] = [];
   const cleanUrl = clearCloudAuthRedirectParams(

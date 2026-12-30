@@ -81,11 +81,11 @@ test("ein Datenabruf enthält alles, eine Kontolöschung hinterlässt keine Zeil
 
     const otherDevice = connect(environment("VITE_SUPABASE_PUBLISHABLE_KEY"), CORE_API_HEADERS);
     await otherDevice.auth.signInWithPassword({ email: leaving.email, password });
-    await assert.rejects(deleteCloudAccount(leaving.client, leaving.email, "falsches Passwort"));
+    await assert.rejects(deleteCloudAccount(leaving.client, leaving.email, { password: "falsches Passwort" }));
     assert.equal((await otherDevice.rpc("delete_own_account")).error?.code, "55006", "vor den Dateien geht das Konto nicht");
     assert.deepEqual(await rowsOf(leaving.id), before);
 
-    await deleteCloudAccount(leaving.client, leaving.email, password);
+    await deleteCloudAccount(leaving.client, leaving.email, { password });
 
     assert.deepEqual(Object.entries(await rowsOf(leaving.id)).filter(([, count]) => count), []);
     assert.equal(await filesOf(leaving.id), "0,0");
@@ -95,6 +95,6 @@ test("ein Datenabruf enthält alles, eine Kontolöschung hinterlässt keine Zeil
     assert.deepEqual(await rowsOf(staying.id), untouched);
     assert.equal(await filesOf(staying.id), "1,1");
   } finally {
-    await deleteCloudAccount(staying.client, staying.email, password);
+    await deleteCloudAccount(staying.client, staying.email, { password });
   }
 });

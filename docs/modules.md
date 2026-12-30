@@ -19,7 +19,7 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 | Eigentümer | Verantwortung |
 | --- | --- |
 | `useAppServices.ts` | einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs |
-| `loginActions.ts`, `useAccountWorkspace.ts`, `authenticatedWorkspaceBoot.ts`, `cloudAuth.ts`, `accountDeletion.ts`, `deletedAccounts.ts` | Aktionen der Anmeldung, Sitzungsprüfung, accountgebundener Start (ADR-038) und Kontolöschung samt Kopien auf den Geräten (ADR-061) |
+| `loginActions.ts`, `useAccountWorkspace.ts`, `authenticatedWorkspaceBoot.ts`, `cloudAuth.ts`, `accountProviders.ts`, `accountDeletion.ts`, `deletionConfirmation.ts`, `deletedAccounts.ts` | Aktionen der Anmeldung, Sitzungsprüfung, accountgebundener Start (ADR-038) und Kontolöschung samt Kopien auf den Geräten (ADR-061); `deletionConfirmation.ts` führt eine bei Google oder Apple bestätigte Löschung nach dem Rücksprung fort |
 | `useAccountData.ts`, `accountExport.ts`, `zipWriter.ts` | Datenabruf: ausstehende Änderungen senden, Tabellen und Medien aus der Cloud als ZIP-Archiv; der ZIP-Schreiber kennt CoRe nicht |
 | `workspace.ts` | geöffneter Arbeitsbereich ohne React: verbindet Repository, Hydrierung, Sync und Befehle; lebt so lange wie das Repository |
 | `useWorkspaceSync.ts`, `appSyncLifecycle.ts` | Sync im Hintergrund, Warnung vor dem Schließen mit Ungesendetem |
@@ -107,6 +107,7 @@ Befehlsmodule laufen ohne React; `workspace.ts` erzeugt sie je Arbeitsbereich au
 | `cloudLearningDocuments.ts` | revisionierte Tabellen der Zusammenfassungen und Mindmaps |
 | `supabaseClient.ts`, `supabaseConfig.ts`, `supabaseRealtimeStub.ts` | der eine Supabase-Client von Anmeldung und App, seine Umgebungswerte; Realtime im Browserbuild ersetzt, weil CoRe keine Kanäle öffnet |
 | `aiRouteRequest.ts`, `ai*Contract.ts`, `aiCardVariant.ts`, `aiCardHelp.ts`, `aiLearningSummary.ts`, `aiSourceCards.ts` | Browseraufrufe und validierte Verträge der KI-Routen |
+| `api/auth/apple-revoke.ts`, `server/appleRevoke.ts`, `appleAccess.ts` | Widerruf des Zugriffs bei Apple, sobald ein Konto gelöscht ist |
 | `api/ai/*.ts`, `server/aiRoute.ts`, `server/httpError.ts` | Vercel Functions; `createAiRoute` bildet die Hülle, jede Route liefert Parse, Payload und Extraktion |
 | `server/aiQuota.ts`, `packages/core/src/aiQuota.ts`, `packages/data/src/aiPlan.ts`, `useAiPlan.ts`, `ui/aiPlanContext.ts`, `ui/AiQuotaNotice.tsx` | Kontingent je Konto (ADR-062): Prüfung in den Routen; gemeinsame Funktionsnamen und die Regel, wann eines fehlt; Tarif und Verbrauch lesen und wechseln; Hinweis statt der Eingaben |
 | `supabase/migrations/`, `supabase/verify_schema_v1.sql` | ausführbare SQL-Quellen; `database.types.ts` wird nur daraus erzeugt |

@@ -1,5 +1,5 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { clearCloudAuthRedirectParams, getCloudWorkspaceUser, getPersistedCloudUser, loadCloudProfileChange, readCloudAuthRedirectOutcome, readStoredSessionUser } from "./cloudAuth.ts";
+import { clearCloudAuthRedirectParams, getCloudWorkspaceUser, getPersistedCloudUser, loadCloudProfileChange, readCloudAuthRedirectOutcome, readStoredSessionUser, storeInitialProfile } from "./cloudAuth.ts";
 import { createCoreRepository } from "#core/coreRepository.ts";
 import type { Profile, SyncStatus } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
@@ -335,6 +335,8 @@ export function startAuthenticatedWorkspaceSessionLifecycle({
       if (persisted) {
         markSessionChecked();
         booted = true;
+        // The first sign-in through a link or a provider brings no profile yet; without a network a later profile patch creates it.
+        if (redirectOutcome.kind === "sign-in") void storeInitialProfile(supabase, persisted).catch(() => undefined);
         const boot = onBoot(persisted);
         if (confirmedSession) {
           await boot;

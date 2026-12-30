@@ -17,6 +17,11 @@ const accountData: React.ComponentProps<typeof SettingsScreen>["accountData"] = 
   downloadPercent: null,
   loadSize: async () => ({ decks: 2, cards: 3, reviews: 4, media: 1 }),
   checkPassword: async () => true,
+  hasPassword: true,
+  providers: [],
+  confirmedBy: null,
+  clearConfirmation: () => undefined,
+  confirmWith: async () => undefined,
   deleteAccount: async () => undefined,
 };
 

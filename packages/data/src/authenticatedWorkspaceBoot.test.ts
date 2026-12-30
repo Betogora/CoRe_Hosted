@@ -308,18 +308,19 @@ test("session lifecycle starts from the stored session without waiting for auth-
   cleanup();
 });
 
-test("a sign-in link starts the account auth-js takes from the URL, not the one stored before", async () => {
+test("a sign-in link starts the account auth-js takes from the URL, not the one stored before, and creates its missing profile", async () => {
+  const profiles: unknown[] = [];
   const storageKey = "sb-project-auth-token";
   const stored = JSON.stringify({ access_token: "a.b.c", refresh_token: "r", expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: "account-a" } });
   const supabase = {
     auth: {
       storageKey,
       storage: { getItem: (key: string) => (key === storageKey ? stored : null) },
-      async getSession() { return { data: { session: { user: { id: "account-b" } } }, error: null }; },
+      async getSession() { return { data: { session: { user: { id: "account-b", email: "b@core.test", user_metadata: { full_name: "Bea" } } } }, error: null }; },
       getUser() { return new Promise(() => undefined); },
       onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; },
     },
-    from() { return {}; },
+    from() { return { async upsert(row: { id: string; display_name: string }, options: unknown) { profiles.push([row.id, row.display_name, options]); return { error: null }; } }; },
   } as unknown as SupabaseBrowserClient;
   const previousLocation = Reflect.get(globalThis, "location");
   Reflect.set(globalThis, "location", { href: "http://core.test/#access_token=b&type=magiclink", search: "", hash: "#access_token=b&type=magiclink" });
@@ -328,6 +329,7 @@ test("a sign-in link starts the account auth-js takes from the URL, not the one 
     const cleanup = lifecycle(supabase, events);
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.deepEqual(events, ["boot:account-b"]);
+    assert.deepEqual(profiles, [["account-b", "Bea", { onConflict: "id", ignoreDuplicates: true }]]);
     cleanup();
   } finally {
     if (previousLocation === undefined) Reflect.deleteProperty(globalThis, "location");
