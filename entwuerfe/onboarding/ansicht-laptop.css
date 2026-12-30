@@ -25,3 +25,4 @@ html,body{height:100%;overflow:hidden;background:#fcf1d7}.buehne{left:0;top:0;bo
 .buehne{--link:17px}.tourk{padding-top:22px}.ctabs{margin:0 40px}.fz{padding:26px 40px 8px}.buehne .ctabs button{font-size:16px;line-height:24px}.ctabs>div{gap:32px}
 .plk .k{min-height:70px}.kf .fe>span{height:50px}
 .p-post .txt,.p-danach .txt{width:560px}.p-post .txt h2{white-space:nowrap;font-size:50px}.buehne .mail{width:500px;margin-top:26px;padding:20px 22px 22px;font-size:16.5px;line-height:24px}.mail strong{font-size:18px;line-height:26px}.pf{margin-top:18px}.p .txt .pf p{margin:0;font-size:17px;line-height:26px}.umseh{margin-top:12px}
+.p-danach .txt h2:has(>svg){font-size:44px;line-height:1.2}

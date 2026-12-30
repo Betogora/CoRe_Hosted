@@ -29,9 +29,11 @@ Mit `VITE_ENABLE_ONBOARDING=true` zeigt die App dieselben Seiten vor der ersten 
 | „Kam dir das bekannt vor?“ | gelb |
 | Farben | ein Ton je Seite, die CoRe-Farben (H5) sind entfallen |
 | Prüfungsplan | „Plan einrichten“ in Hellblau, wächst mit der Breite, Plus und Minus ohne Rand |
-| Preise | vorerst Plus 5 €, Pro 8 €, rechts im Tarif, nicht beim Account; Zeitraum offen |
+| Preise | vorerst Plus 5 €, Pro 8 €, rechts im Tarif, nicht beim Account; Anzeige des Zeitraums offen |
 | Textmarker an den Tarifen | gerade Kante, Blau, Grün und Orange |
 | Ladebildschirm und Startmenü | drei Zeilen mit CoRe, drei farbige Flächen; beides gilt für die ganze App |
 | Karten | je Fach aus drei Vorschlägen von fünf Stimmen gewählt |
 | Anki-Datei | Import auf „Willkommen“ mit den Voreinstellungen, danach direkt lernen |
-| Aussehen von „Import läuft“ und „Import fertig“ | ohne Kästen, Fassung offen |
+| Import läuft | im Onboarding Zeile mit Balken, im normalen Import wie bisher |
+| Import fertig | im Onboarding Haken und Überschrift in einer Zeile, im normalen Import wie bisher; Haken mit oder ohne Kreis offen |
+| Ende der Probezeit | „Du entscheidest“ ohne weiteren Satz |

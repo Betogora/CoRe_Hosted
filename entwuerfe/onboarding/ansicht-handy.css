@@ -12,3 +12,4 @@
 .vorn{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:auto;overflow:hidden}.seiten{z-index:auto}.oben{z-index:6}.alt{pointer-events:none!important;z-index:4}
 .decke{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
 .buehne{border-radius:0!important;box-shadow:none!important}body{overflow:hidden}.p-danach .umseh{margin-top:4px}.p-post .txt h2{font-size:32px;line-height:37px}.p-post .txt p{font-size:16.5px;line-height:24px}.p-post .cta.pf{bottom:14px;gap:0;color:#0f1f2b}
+.p-danach .txt h2:has(>svg){font-size:23px;line-height:30px}
