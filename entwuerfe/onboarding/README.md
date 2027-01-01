@@ -36,7 +36,7 @@ Mit `VITE_ENABLE_ONBOARDING=true` zeigt die App dieselben Seiten vor der ersten 
 | Anki-Datei | Import auf „Willkommen“ mit den Voreinstellungen, danach direkt lernen |
 | Import läuft | im Onboarding Zeile mit Balken, im normalen Import wie bisher |
 | Import fertig | Haken und Überschrift in einer Zeile, im Onboarding und im normalen Import |
-| Import ist freiwillig | steht im Satz darüber, „Weiter ohne Import“ ist ein gleich großer Knopf, die Ablagefläche ist durchsichtig |
+| Import ist freiwillig | steht im Satz darüber, zwei gleich große Knöpfe, keine Ablagefläche; ablegen geht überall auf der Seite |
 | Schrift auf den Karten | Frage und Antwort 26 px, auf dem Handy muss die aufgedeckte Karte 2 ohne Scrollen passen |
 | Tarife | Kästen enden nach dem letzten Eintrag, das Blatt ist nur so hoch wie sein Inhalt |
 | Haken | in der ganzen App ohne Kreis, auch im Quiz des Onboardings |

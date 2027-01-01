@@ -19,7 +19,7 @@ html,body{height:100%;overflow:hidden;background:#fcf1d7}.buehne{left:0;top:0;bo
 .plk .zeit>span{font-size:15.5px;line-height:21px}[data-eng] .plk .zeit>span{font-size:14px;grid-template-columns:82px 1fr}.buehne .plk:hover{border-color:#003049}
 [data-eng] .p-wasR .txt,[data-eng] .p-probR .txt,[data-eng] .p-sem .txt{width:calc(47% - 184px)}[data-eng] .p-wasR h2,[data-eng] .p-probR h2,[data-eng] .p-sem h2{font-size:45px!important}[data-eng] .p .txt:not(.schmal) h2{font-size:50px}[data-eng] .semz{font-size:108px}
 .turmv{width:100%;height:100%}
-.p-fach .txt{width:640px}.p-fach .txt h2{white-space:nowrap}.sumc h5{font-size:26px;line-height:34px}.sumc p,.mehrs li{font-size:20px;line-height:31px}.erst .imp{padding:34px 24px}
+.p-fach .txt{width:640px}.p-fach .txt h2{white-space:nowrap}.sumc h5{font-size:26px;line-height:34px}.sumc p,.mehrs li{font-size:20px;line-height:31px}.erst:has(.sec){display:grid;grid-template-columns:1.15fr 1fr;column-gap:12px;margin-top:10px}.erst:has(.sec)>p{grid-column:1/-1}.erst:has(.sec) .btn{padding:0 8px;white-space:nowrap}.p-danach .umseh:has(.sec){margin-top:0}
 .vorn{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:auto;overflow:hidden}.seiten{z-index:auto}.oben{z-index:6}.alt{pointer-events:none!important;z-index:4}
 .decke{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
 .buehne{--link:17px}.tourk{padding-top:22px}.ctabs{margin:0 40px}.fz{padding:26px 40px 8px}.buehne .ctabs button{font-size:16px;line-height:24px}.ctabs>div{gap:32px}

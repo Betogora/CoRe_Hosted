@@ -5,7 +5,7 @@ const APP = window.frameElement?.coreActions;
 const appAnfang = (B) => { fangDateien(B); const w = APP?.welcome; if (!w) return; B.s = { ...w }; B.i = B.V.seiten.findIndex((x) => x.id === "danach"); B.ruhe(); B.drop(0); B.V.neu?.(B); B.settle(); };
 const gesperrt = (B) => APP && B.i >= B.V.seiten.findIndex((x) => x.id === "konto");
 const nm = (s, vor = ", ") => s.name ? vor + esc(s.name.split(" ")[0]) : "";
-const MERK = `<p class="merk"><b>Kam dir das bekannt vor?</b> Gleiche Antwort, neue Frage. So merkst du, ob es wirklich sitzt.</p>`;
+const MERK = `<p class="merk"><b>Kam dir das bekannt vor?</b> Die Antwort ist dieselbe, nur die Frage ist neu. So merkst du, ob du es wirklich verstanden hast.</p>`;
 const karteHtml = (s, v) => studie(s, v, v ? MERK : "");
 const kartenTitel = (s, zwei) => zwei ? (s.karte1 === 0 ? "Wie wär’s mit einem zweiten Versuch?" : "Weiter geht’s mit Karte 2") : s.fach && s.fach !== "rest" ? "Probier mal eine Karte aus deinem Fach" : "Probier mal eine Karte aus";
 /** Zwischen beiden Karten liegt eine Pause mit der Frage nach dem Problem, so wie beim echten Wiederholen. */
@@ -50,7 +50,7 @@ const postKarte = () => APP ? "" : `<button type="button" class="mail" data-next
 const postFuss = `<p role="status"></p><button type="button" class="q" data-nochmal>E-Mail noch einmal senden</button>`;
 const postSeite = (bau) => ({ id: "post", n: "E-Mail bestätigen", fest: true, aus: (s) => s.login || s.anbieter || s.mit, html: (s) => bau("Schau in dein Postfach", postText(s), postKarte(), postFuss), async klick(el, B, b) { if (!("nochmal" in b.dataset)) return; b.disabled = true; const r = APP && await APP.resend(B.s.mail); b.previousElementSibling.textContent = r?.message || "Die E-Mail ist noch einmal unterwegs."; setTimeout(() => { b.disabled = false; }, r?.messageType === "alert" ? 0 : 30000); } });
 /* Anki-Datei gleich auf der Seite „Willkommen“ einlesen: `imp` trägt den Anteil in Prozent, danach die Zahl der Karten oder den Fehler. */
-const umsehen = `<button type="button" class="q" data-start="umsehen">Erst mal umsehen</button>`, ohneImport = (s) => `<button type="button" class="btn sec" data-start="umsehen">Weiter ohne ${s.was === "skript" ? "PDF" : "Import"}</button>`;
+const umsehen = `<button type="button" class="q" data-start="umsehen">Erst mal umsehen</button>`, ohneImport = (s) => `<button type="button" class="btn sec" data-start="umsehen">Ohne ${s.was === "skript" ? "PDF" : "Import"} weiter</button>`;
 const einlesen = (m, s) => m.fehler ? ["Das hat nicht geklappt", `<p role="alert">${esc(m.fehler)}</p><button type="button" class="btn" data-start="anki">${I(IC.up, 18)}Andere Datei auswählen</button>`, ohneImport(s)]
   : m.karten >= 0 ? [`${I(IC.ok, 24, 2.4)}Datei erfolgreich importiert`, `<p role="status">${m.karten.toLocaleString("de-DE")} ${m.karten === 1 ? "Karte ist" : "Karten sind"} in ${m.stapelzahl > 1 ? `${m.stapelzahl} Stapeln` : `„${esc(m.stapel)}“`}.</p>${(m.hinweise || []).map((x) => `<p class="hinw">${esc(x)}</p>`).join("")}<button type="button" class="btn" data-start="lernen">Jetzt lernen</button>`, `<button type="button" class="q" data-start="umsehen">Zur Startseite</button>`]
   : ["Deine Karten ziehen um", `<div class="zug" role="progressbar" aria-label="Import von ${esc(m.datei)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${m.anteil}"><p><b>${esc(m.datei)}</b><span data-anteil>${m.anteil} %</span></p><i><u style="width:${m.anteil}%"></u></i></div>`, m.fest ? "" : `<button type="button" class="q" data-abbruch>Abbrechen</button>`];
