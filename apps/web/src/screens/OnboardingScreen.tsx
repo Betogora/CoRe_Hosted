@@ -57,9 +57,10 @@ export function OnboardingScreen({ bridge, onUnavailable }: { bridge: Onboarding
     };
   }, []);
 
+  // Browsers close a dialog on repeated Escape even though the cancel event was prevented; `onClose` opens it again.
   // A modal dialog keeps the app behind it out of reach. Styled inline, because the stylesheet of the login package knows only the files the login imports statically.
   return (
-    <dialog ref={hostRef} aria-label="Onboarding" onCancel={(event) => event.preventDefault()} style={{ position: "fixed", inset: 0, width: "100%", height: "100%", maxWidth: "none", maxHeight: "none", margin: 0, padding: 0, border: 0, overflow: "hidden", background: "var(--core-canvas)" }}>
+    <dialog ref={hostRef} aria-label="Onboarding" onCancel={(event) => event.preventDefault()} onClose={() => hostRef.current?.showModal()} style={{ position: "fixed", inset: 0, width: "100%", height: "100%", maxWidth: "none", maxHeight: "none", margin: 0, padding: 0, border: 0, overflow: "hidden", background: "var(--core-canvas)" }}>
       {ready ? null : <LoadingScreen />}
     </dialog>
   );

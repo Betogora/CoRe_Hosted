@@ -67,7 +67,7 @@ test("offline Supabase start without a local baseline never shows an empty accou
 
   await page.goto("/");
 
-  await expect(page.getByRole("status")).toHaveText("Deine Daten laden hier nicht. Versuche es erneut.");
+  await expect(page.getByRole("alert")).toHaveText("Deine Daten laden hier nicht. Versuche es erneut.");
   await expect(page.getByRole("button", { name: "Erneut versuchen" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Login" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: /Hauptmen/ })).toHaveCount(0);

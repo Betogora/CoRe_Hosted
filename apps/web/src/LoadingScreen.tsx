@@ -11,7 +11,7 @@ export function LoadingScreen({ message = "CoRe wird geladen.", onRetry }: { mes
         <h1 className="core-heading-1"><CoreWordmark /></h1>
         {onRetry ? (
           <div className="grid justify-items-center gap-4">
-            <p className="core-body text-core-secondary" role="status">{message}</p>
+            <p className="core-body text-core-secondary" role="alert">{message}</p>
             <ActionButton variant="primary" onClick={onRetry}>Erneut versuchen</ActionButton>
           </div>
         ) : null}

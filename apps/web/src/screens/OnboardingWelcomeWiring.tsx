@@ -42,6 +42,14 @@ export function OnboardingWelcomeWiring({ account }: { account: { email?: string
   });
   React.useEffect(begin, [begin]);
 
+  const covered = React.useRef(Boolean(handover));
+  React.useEffect(() => {
+    if (handover || !covered.current) return;
+    covered.current = false;
+    // The page set its focus while the welcome page covered it, so that focus was lost.
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>("[data-screen-heading]")?.focus();
+  }, [handover]);
+
   const close = () => {
     clearOnboardingHandover(browserStorage);
     setHandover(null);

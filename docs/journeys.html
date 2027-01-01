@@ -6382,6 +6382,8 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   gap: 0.875rem;
   animation: core-loading-lines-in 200ms ease-out 150ms backwards;
 }
+/* Several loading screens follow each other during the start; each fading in anew would make the lines blink. */
+.core-centered-viewport .core-loading-lines { animation: none; }
 .core-loading-lines > [aria-hidden] {
   position: relative;
   width: min(60%, 32rem);
