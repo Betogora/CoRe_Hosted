@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, CircleAlert, Eye, FileText, SlidersHorizontal } from "lucide-react";
+import { CircleAlert, Eye, FileText, SlidersHorizontal } from "lucide-react";
 import { HIT_REVIEW_KIND } from "#core/reviewEventKinds.ts";
 import { DEFAULT_EASY_DAYS, createEasyDaysDueCounts, shiftEasyDaysDueCounts } from "#core/easyDays.ts";
 import { cancelFieldTiming, startFieldTiming } from "../fieldTimings.ts";
@@ -34,7 +34,7 @@ import { MOD_KEY, ShortcutsDialog } from "../ui/ShortcutsDialog.tsx";
 import { NoteCardContent, noteCardKey, revealLabel, useNextNoteCard, useNoteCardPrefetch } from "../ui/NoteCardContent.tsx";
 import { StudySettingsOverlay } from "../ui/StudySettingsOverlay.tsx";
 import { ActionButton, CloseButton, CrossLinkButton, Disclosure, IconButton } from "../ui/actionUi.tsx";
-import { ActionDialog, CoreTag } from "../ui/coreUi.tsx";
+import { ActionDialog, CoreTag, DoneHeading } from "../ui/coreUi.tsx";
 import { FlagDot } from "../ui/flagUi.tsx";
 import { FeedbackButton } from "../ui/FeedbackButton.tsx";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
@@ -710,8 +710,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
               </div>
             ) : hasWaitingLearningCards ? (
               <div className="text-center">
-                <CheckCircle2 size={28} className="mx-auto text-core-success" aria-hidden="true" />
-                <h1 ref={completionHeadingRef} tabIndex={-1} className="mt-3 core-heading-2 text-core-text outline-none">Für jetzt geschafft</h1>
+                <DoneHeading level={1} ref={completionHeadingRef}>Für jetzt geschafft</DoneHeading>
                 <p className="mt-2 core-body text-core-secondary">Die übrigen Karten bleiben „Offen“ und kommen später dran.</p>
                 {queue.limitSummary.reached ? <p className="mt-4 core-status-warning" role="status">{limitSummaryText}</p> : null}
                 <button type="button" onClick={onReturnToLearn} className="mt-6 core-action-primary">
@@ -720,8 +719,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
               </div>
             ) : answeredCount > 0 ? (
               <div className="text-center">
-                <CheckCircle2 size={28} className="mx-auto text-core-success" aria-hidden="true" />
-                <h1 ref={completionHeadingRef} tabIndex={-1} className="mt-3 core-heading-2 text-core-text outline-none">Sitzung abgeschlossen</h1>
+                <DoneHeading level={1} ref={completionHeadingRef}>Sitzung abgeschlossen</DoneHeading>
                 <p className="mt-2 core-body text-core-secondary">
                   {completedInitialCount} {completedInitialCount === 1 ? "Karte" : "Karten"}, {repeatCount} {repeatCount === 1 ? "Wiederholung" : "Wiederholungen"}
                 </p>

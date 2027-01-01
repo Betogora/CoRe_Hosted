@@ -426,6 +426,17 @@ export async function signInCloudAccount<User extends CloudAuthUser>(
   return { profileStored };
 }
 
+/** Sends the confirmation of a sign-up again; the server says nothing about addresses it does not know. */
+export async function resendCloudConfirmation(
+  client: AuthClient<{ resend(request: { type: "signup"; email: string; options: RedirectOptions }): PromiseLike<{ error: unknown }> }>,
+  email: string,
+  redirectTo = getDefaultAuthRedirectTo(),
+) {
+  await assertCloudClient(client);
+  const { error } = await client.auth.resend({ type: "signup", email: normalizeEmail(email), options: redirectTo ? { emailRedirectTo: redirectTo } : {} });
+  if (error) throw error;
+}
+
 export async function signInWithMagicLink(
   client: AuthClient<{ signInWithOtp(credentials: { email: string; options: RedirectOptions & { shouldCreateUser: boolean } }): PromiseLike<{ error: unknown }> }>,
   email: string,

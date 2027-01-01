@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type AnimationEvent, type HTMLAttributes, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CircleAlert, CircleCheck, Info, RotateCcw, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Check, CircleAlert, Info, RotateCcw, TriangleAlert, type LucideIcon } from "lucide-react";
 import { CloseButton } from "./actionUi.tsx";
 import { isTextEntry } from "./textEntry.ts";
 
@@ -11,7 +11,7 @@ export interface StatusMessageProps extends HTMLAttributes<HTMLDivElement> {
 
 const statusIcons: Record<StatusMessageProps["tone"], LucideIcon> = {
   info: Info,
-  success: CircleCheck,
+  success: Check,
   warning: TriangleAlert,
   error: CircleAlert,
 };
@@ -57,7 +57,7 @@ export interface ToastProps extends ToastOptions {
   children: ReactNode;
 }
 
-const toastIcons: Record<ToastTone, LucideIcon> = { success: CircleCheck, info: Info, error: CircleAlert };
+const toastIcons: Record<ToastTone, LucideIcon> = { success: Check, info: Info, error: CircleAlert };
 /** Pointer travel before a press becomes a swipe, so the buttons inside stay clickable. */
 const SWIPE_SLOP = 8;
 /** Characters of a name in „…“ that still fit one toast line beside `Rückgängig`. */

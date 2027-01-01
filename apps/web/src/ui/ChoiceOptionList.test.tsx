@@ -15,7 +15,7 @@ test("the resolved choice tells a chosen right option from a missed one without 
   assert.deepEqual(tones(render("multiple", { a: true, b: true }, false)), ["selected", "selected", "idle"]);
   const markup = render("multiple", { a: true, b: true }, true);
   assert.deepEqual(tones(markup), ["correct", "wrong", "missed"]);
-  assert.deepEqual([...markup.matchAll(/data-chosen="(\w+)"/g)].map((match) => match[1]), ["true", "true", "false"]);
+  assert.deepEqual([...markup.matchAll(/lucide-(\w+) core-mcq-state-icon/g)].map((match) => match[1]), ["check", "x", "check"]);
   assert.match(markup, /aria-label="Antwortoption C: Dritte Aussage \(richtig, nicht gewählt\)"/);
 });
 

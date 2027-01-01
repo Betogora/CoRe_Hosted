@@ -3,7 +3,7 @@ import { ChevronRight, Layers } from "lucide-react";
 import { createSyncPendingStatus, createSyncSavingStatus, shouldShowAppShell } from "#data/accountSession.ts";
 import { settingsSectionGroup, type AppViewId } from "./appNavigation.ts";
 import { startAppMediaRetryLifecycle } from "./appMediaLifecycle.ts";
-import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, FeedbackEntryContext, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadOpening, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry, VariantGenerationBarWiring } from "./appFeatureLoading.tsx";
+import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, FeedbackEntryContext, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, OnboardingWelcomeWiring, prefetchAppView, preloadAppView, preloadOpening, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry, VariantGenerationBarWiring } from "./appFeatureLoading.tsx";
 import { allowsBrowserSpeculativePreloading, startAdaptiveFeaturePreloading } from "./appFeaturePreload.ts";
 import { formatLimitSummary } from "./screens/screenConstants.ts";
 import { defaultViewId, navigationItems } from "./menuModel.ts";
@@ -322,7 +322,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
           </React.Suspense>
         ) : null}
         {deckSettingsDialog}{erratum.layer}{studyStart.startingStudy ? <StudyLoadingWiring /> : null}
-        <React.Suspense fallback={null}><VariantGenerationBarWiring /><ImportDropWiring /></React.Suspense>
+        <React.Suspense fallback={null}><VariantGenerationBarWiring /><ImportDropWiring />{OnboardingWelcomeWiring ? <OnboardingWelcomeWiring account={cloudUser} /> : null}</React.Suspense>
         <ActionDialog
           open={Boolean(pendingNavigation)}
           title={navigation.pendingLeave?.title ?? (pendingCardNavigation ? "Änderungen übernehmen?" : pendingNavigation === "exams" ? "Änderungen verwerfen?" : "Ungespeicherten Entwurf verlassen?")}

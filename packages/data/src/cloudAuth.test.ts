@@ -16,6 +16,7 @@ import {
   readCloudAuthRedirectOutcome,
   resetCloudPassword,
   signInCloudAccount,
+  resendCloudConfirmation,
   signInWithMagicLink,
   signUpCloudAccount,
   updateCloudPassword,
@@ -316,6 +317,18 @@ test("cloud auth sends magic links only for existing users", async () => {
   assert.equal(calls[0].email, "noemi@example.test");
   assert.equal(calls[0].options.emailRedirectTo, "https://core-hosted.vercel.app");
   assert.equal(calls[0].options.shouldCreateUser, false);
+});
+
+test("cloud auth sends the sign-up confirmation again to the normalized address", async () => {
+  const calls: unknown[] = [];
+  const answer: { error: unknown } = { error: null };
+  const client = { from() { return {}; }, auth: { async resend(request: unknown) { calls.push(request); return answer; } } };
+
+  await resendCloudConfirmation(client, " Noemi@Example.test ", "https://core-hosted.vercel.app");
+  assert.deepEqual(calls, [{ type: "signup", email: "noemi@example.test", options: { emailRedirectTo: "https://core-hosted.vercel.app" } }]);
+
+  answer.error = new Error("over_email_send_rate_limit");
+  await assert.rejects(resendCloudConfirmation(client, "noemi@example.test"), /over_email_send_rate_limit/);
 });
 
 test("cloud auth updates a recovered password through Supabase", async () => {

@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, GitMerge, ListChecks, RefreshCw, RotateCcw } from "lucide-react";
+import { Check, GitMerge, ListChecks, RefreshCw, RotateCcw } from "lucide-react";
 import { ActionButton } from "../ui/actionUi.tsx";
 import { CoreTag } from "../ui/coreUi.tsx";
 import { DialogFrame } from "../ui/DialogFrame.tsx";
@@ -193,7 +193,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
       {reviewing ? null : errorMessage}
       {!loading && conflicts.length === 0 ? (
         <p className="flex min-h-control items-center gap-2 core-body text-core-secondary">
-          <CheckCircle2 className="shrink-0 text-core-success" size={16} aria-hidden="true" />
+          <Check className="shrink-0 text-core-success" size={16} aria-hidden="true" />
           Keine Konflikte.
         </p>
       ) : null}
@@ -217,7 +217,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
           {errorMessage}
           {conflicts.length === 0 ? (
             <p tabIndex={-1} data-conflicts-empty className="flex min-h-control items-center gap-2 core-body text-core-secondary outline-none">
-              <CheckCircle2 className="shrink-0 text-core-success" size={16} aria-hidden="true" />
+              <Check className="shrink-0 text-core-success" size={16} aria-hidden="true" />
               Keine Konflikte.
             </p>
           ) : null}

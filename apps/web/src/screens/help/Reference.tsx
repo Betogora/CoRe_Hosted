@@ -1,6 +1,6 @@
 import React from "react";
 import type { LucideIcon } from "lucide-react";
-import { CalendarCheck, ChevronDown, Circle, CircleCheck, Keyboard, Layers, Play, Search } from "lucide-react";
+import { CalendarCheck, Check, ChevronDown, Circle, Keyboard, Layers, Play, Search } from "lucide-react";
 import { MOD_KEY } from "../../ui/ShortcutsDialog.tsx";
 import { EXAM_GOALS } from "../examPlanningUi.ts";
 import { Answer, headProps, Panel, type EntryId, type Opener } from "./disclosure.tsx";
@@ -36,7 +36,7 @@ function ExamSession() {
         <p className="core-help-caption">Lernaufgabe „Planeten“</p>
         <ul className="core-help-status">
           <li><Circle size={24} aria-hidden="true" /><b>Offen</b><span>Eine Karte kommt heute noch einmal.</span></li>
-          <li data-done=""><CircleCheck size={24} aria-hidden="true" /><b>Abgehakt</b><span>Du hast alle Karten bewertet. Die nächste kommt frühestens morgen.</span></li>
+          <li data-done=""><Check size={24} aria-hidden="true" /><b>Abgehakt</b><span>Du hast alle Karten bewertet. Die nächste kommt frühestens morgen.</span></li>
         </ul>
       </Answer>
       <Answer question="Was passiert mit dem restlichen Plan?">

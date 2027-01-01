@@ -126,6 +126,10 @@ export const ExamPlanningScreenWiring = React.lazy(() => loadAppFeature("exams")
 export const HelpScreenWiring = React.lazy(() => loadAppFeature("help"));
 export const LearnScreenWiring = React.lazy(() => loadAppFeature("learn"));
 export const ImportDropWiring = React.lazy(() => loadAppFeature("import-drop"));
+/** Null unless the build has the onboarding switched on. */
+export const OnboardingWelcomeWiring = import.meta.env.VITE_ENABLE_ONBOARDING === "true"
+  ? React.lazy(() => import("./screens/OnboardingWelcomeWiring.tsx").then((module) => ({ default: module.OnboardingWelcomeWiring })))
+  : null;
 export const GlobalCardSettingsScreenWiring = React.lazy(() => loadAppFeature("card-settings"));
 export const SimulatorScreenWiring = React.lazy(() => loadAppFeature("simulator"));
 export const SettingsDialog = React.lazy<React.ComponentType<SettingsDialogProps>>(() => loadAppFeature("settings-dialog") as Promise<{ default: React.ComponentType<SettingsDialogProps> }>);

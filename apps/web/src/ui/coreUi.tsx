@@ -1,4 +1,4 @@
-import React, { type HTMLAttributes, type ReactNode } from "react";
+import React, { type HTMLAttributes, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { Check, Circle, Minus, Plus, Star, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -173,6 +173,17 @@ export function PageHeader({ title, action, tag, back }: PageHeaderProps) {
       </div>
       {action ? <div className="core-page-header-action min-w-0 shrink-0">{action}</div> : null}
     </header>
+  );
+}
+
+/** Heading of a finished step. It takes the focus when the step before it disappears. */
+export function DoneHeading({ level, ref, children }: { level: 1 | 2; ref: Ref<HTMLHeadingElement>; children: ReactNode }) {
+  const Heading = `h${level}` as const;
+  return (
+    <Heading ref={ref} tabIndex={-1} className="flex items-center justify-center gap-2.5 core-heading-2 text-core-text outline-none">
+      <Check size={28} className="shrink-0 text-core-success" aria-hidden="true" />
+      <span className="min-w-0">{children}</span>
+    </Heading>
   );
 }
 
