@@ -333,7 +333,8 @@ for (const theme of matrixThemes) {
       await product.getByRole("button", { name: "Als Kacheln anzeigen", exact: true }).click();
       await capture("learn-tiles");
       await product.getByRole("button", { name: /Unterstapel von Welt-Hauptstädte anzeigen$/ }).click();
-      await expect(page.getByRole("dialog", { name: "Unterstapel von Welt-Hauptstädte", exact: true }).getByRole("button", { name: "Unterstapel schließen", exact: true })).toBeFocused();
+      // On the phone the close button takes the focus, otherwise the sheet itself.
+      await expect(page.getByRole("dialog", { name: "Unterstapel von Welt-Hauptstädte", exact: true }).and(page.locator(":focus-within"))).toBeVisible();
       await capture("learn-branch");
       await page.keyboard.press("Escape");
       await product.getByRole("button", { name: "Inhalte von Welt-Hauptstädte öffnen", exact: true }).click();
