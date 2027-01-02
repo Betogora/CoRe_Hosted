@@ -29,7 +29,7 @@ Mit `VITE_ENABLE_ONBOARDING=true` zeigt die App dieselben Seiten vor der ersten 
 | „Kam dir das bekannt vor?“ | gelb |
 | Farben | ein Ton je Seite, die CoRe-Farben (H5) sind entfallen |
 | Prüfungsplan | „Plan einrichten“ in Hellblau, wächst mit der Breite, Plus und Minus ohne Rand |
-| Preise | vorerst Plus 5 €, Pro 8 €, jeweils pro Monat, rechts im Tarif, nicht beim Account |
+| Preise | Plus 5 €, Pro 8 €, jeweils pro Monat, rechts im Tarif, nicht beim Account; bleiben in der Testphase sichtbar, obwohl noch nichts bezahlt wird |
 | Textmarker an den Tarifen | gerade Kante, Blau, Grün und Orange |
 | Ladebildschirm und Startmenü | drei Zeilen mit CoRe, drei farbige Flächen; beides gilt für die ganze App |
 | Karten | je Fach aus drei Vorschlägen von fünf Stimmen gewählt |

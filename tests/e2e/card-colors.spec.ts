@@ -1,13 +1,10 @@
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
-import path from "node:path";
+import { mountFromHost } from "./support/mountFromHost.ts";
 
-const HOST = `/@fs/${path.resolve("tests/e2e/support/cardScriptHost.tsx").replaceAll("\\", "/")}`;
 const mount = async (page: Page, theme: "light" | "dark", css: string, front: string): Promise<FrameLocator> => {
   await page.goto("/");
-  await page.evaluate(async ([host, theme, card]) => {
-    document.documentElement.dataset.coreTheme = theme;
-    (await import(host)).mountCard(card);
-  }, [HOST, theme, { css, front, back: "{{Antwort}}" }] as const);
+  await page.evaluate((theme) => { document.documentElement.dataset.coreTheme = theme; }, theme);
+  await mountFromHost(page, "cardScriptHost", "mountCard", { css, front, back: "{{Antwort}}" });
   const frame = page.frameLocator('iframe[title="Frage"]');
   await expect(frame.locator("body")).toContainText("Welches Organ");
   return frame;
