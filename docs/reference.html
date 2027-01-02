@@ -12033,7 +12033,8 @@ nie als JavaScript; IndexedDB oder Kontodaten müssen dafür nicht gelöscht wer
 </ul>
 <p>Browser-sichtbar sind ausschließlich öffentliche Werte wie <code>VITE_SUPABASE_URL</code>,
 <code>VITE_SUPABASE_PUBLISHABLE_KEY</code>, <code>VITE_ENABLE_MAGIC_LINK</code> und <code>VITE_ENABLE_ONBOARDING</code>. Service-Role-Secrets und <code>OPENROUTER_API_KEY</code> bleiben
-außerhalb des Browsers. Nachweise enthalten keine Werte, Tokens, Passwörter,
+außerhalb des Browsers. In Production steht <code>VITE_ENABLE_ONBOARDING=true</code>; der Wert
+wirkt erst mit dem nächsten Build. Nachweise enthalten keine Werte, Tokens, Passwörter,
 <code>.env</code>-Dateien oder Auth-Screenshots.</p>
 <h3 id="operations--openrouter-schlüssel" class="core-heading-3" tabindex="-1">OpenRouter-Schlüssel <a class="docs-anchor" href="#operations--openrouter-schlüssel" aria-label="Link zu OpenRouter-Schlüssel">#</a></h3>
 <ul>

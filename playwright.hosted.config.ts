@@ -22,5 +22,7 @@ export default defineConfig({
   use: {
     ...baseConfig.use,
     baseURL,
+    // Production shows the onboarding to a browser that has not seen it; the smokes start at the login.
+    storageState: { cookies: [], origins: [{ origin: new URL(baseURL).origin, localStorage: [{ name: "core.onboarding.seen", value: "1" }] }] },
   },
 });

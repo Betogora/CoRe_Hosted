@@ -35,6 +35,9 @@ jobs:
         uses: ./.github/actions/setup
 
       - name: Lokales Push-Gate ausführen
+        env:
+          # Like Production, so that a bundle over its budget fails here and not in the deployment.
+          VITE_ENABLE_ONBOARDING: "true"
         run: npm run gate:push
 
   # WebKit needs about three times as long as Chromium; six runners keep the check as short as the other ones.
