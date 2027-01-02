@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import path from "node:path";
 import { CARD_SCRIPT_PROBE_HASH, cardScriptProbe } from "./support/cardScriptProbe.ts";
+import { mountFromHost } from "./support/mountFromHost.ts";
 
-const HOST = `/@fs/${path.resolve("tests/e2e/support/cardScriptHost.tsx").replaceAll("\\", "/")}`;
 type Card = { front: string; back: string; css?: string; files?: Record<string, string>; olderImport?: boolean; lateFiles?: boolean; question?: string; translator?: "anki-basic" };
+/** Shows a card in the open app. Further cards of a test go in without loading it again: in WebKit, leaving a page with open requests now and then breaks the next one. */
+const show = (page: Page, card: Card) => mountFromHost(page, "cardScriptHost", "mountCard", card);
 const mount = async (page: Page, card: Card) => {
   await page.goto("/");
-  await page.evaluate(async ([host, value]) => (await import(host)).mountCard(value), [HOST, card] as const);
+  await show(page, card);
 };
 
 test("Karten-Scripts: dieselben Bytes wie in Node", async ({ page }) => {
@@ -176,6 +177,7 @@ test("Karten-Scripts: ein Link mit Kartentext nennt seine Adresse und öffnet si
 });
 
 test("Kartenrahmen: tief verschachtelte Raster, Spalten und Elemente halten die App nicht an", async ({ page }) => {
+  await page.goto("/");
   const nest = (count: number, box: string, end = "</div>") => `${`<div ${box}>`.repeat(count)}{{Frage}}${end.repeat(count)}`;
   for (const [css, box, count, end] of [
     [".a{display:grid;height:100%}", 'class="a"', 60], [":root{--d:grid}@media all{.r .a:not(:hover){display:var(--d)}}", 'class="a"', 60], [".a{columns:2}", 'class="a"', 60],
@@ -183,13 +185,13 @@ test("Kartenrahmen: tief verschachtelte Raster, Spalten und Elemente halten die 
     // End tags that close nothing, a value from the outside, and a rule that a click would fulfil.
     [".a{display:grid;height:100%}", 'class="a"', 60, "</b>"], [".r{display:grid}.a{display:inherit;height:100%}", 'class="a"', 60], [".r:focus-within .a{display:grid;height:100%}", 'class="a"', 60],
   ] as const) {
-    await mount(page, { css, front: `<div class="r">${nest(count, box, end)}</div>`, back: "{{Antwort}}" });
+    await show(page, { css, front: `<div class="r">${nest(count, box, end)}</div>`, back: "{{Antwort}}" });
     await expect(page.frameLocator('iframe[title="Frage"]').locator("body"), css).toContainText("Welches Organ pumpt Blut?", { timeout: 5000 });
     await page.getByRole("button", { name: "Bedienbar 0" }).click({ timeout: 5000 });
   }
   // Long text costs WebKit a pass through every level for each line.
   for (const [letters, allowed] of [[0, 100], [6_000, 40], [60_000, 20]]) {
-    await mount(page, { front: `${nest(90, "")}<p>${"Wort ".repeat(letters / 5)}</p>`, back: "{{Antwort}}", css: ".r{color:green}" });
+    await show(page, { front: `${nest(90, "")}<p>${"Wort ".repeat(letters / 5)}</p>`, back: "{{Antwort}}", css: ".r{color:green}" });
     const deepest = await page.locator('iframe[title="Frage"]').evaluate((frame: HTMLIFrameElement) => {
       const levels = (element: Element): number => 1 + Math.max(0, ...Array.from(element.children, levels));
       return levels(new DOMParser().parseFromString(frame.srcdoc, "text/html").body) - 1;
@@ -221,8 +223,9 @@ test("Karten-Scripts: eine Endlosschleife hält die App nicht an und führt zur 
 
 test("Karten-Scripts: tiefe Rekursion und großer Speicher bleiben im Worker", async ({ page }) => {
   test.slow();
+  await page.goto("/");
   for (const attack of ["(function again() { again(); })()", "let bomb = 'x'; for (;;) bomb += bomb", "eval('('.repeat(1e5))", "JSON.parse('['.repeat(1e6))", "let deep = []; for (let i = 0; i < 1e5; i += 1) deep = [deep]; String(deep)"]) {
-    await mount(page, { front: `<p>{{Frage}}</p><script>${attack}</script>`, back: "{{Antwort}}" });
+    await show(page, { front: `<p>{{Frage}}</p><script>${attack}</script>`, back: "{{Antwort}}" });
     await expect(page.frameLocator('iframe[title="Frage"]').locator("body"), attack).toContainText("Welches Organ pumpt Blut?", { timeout: 20_000 });
   }
 });

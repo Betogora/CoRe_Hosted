@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { mountFromHost } from "./support/mountFromHost.ts";
 import { matrixThemes, matrixViewports, VISUAL_MATRIX_VIEWPORTS, visualOutput } from "./support/visualMatrix.ts";
 
 test.setTimeout(60_000);
@@ -68,7 +69,7 @@ test("Kartenbausteine: Eine Anki-Vorlage mit Eintippen fragt die Lücke ab und v
 
 test("Lernmodus: Die Lücke zum Eintippen lädt ohne Lösung vor und beginnt jede Wiederholung leer", async ({ page }) => {
   await page.goto("/");
-  await page.evaluate(async (host) => (await import(host)).mountTypedClozeReview(), cardHost);
+  await mountFromHost(page, "cardPreviewHost", "mountTypedClozeReview");
   const content = page.getByTestId("study-card-content");
   const input = content.getByLabel("Antwort eingeben");
   const next = content.locator('iframe[title="Nächste Karte"]');
@@ -140,9 +141,7 @@ test("Kartenbausteine: Kprim-Aussagen lassen sich mit Tab und Pfeiltasten beurte
 test("Nur üben: Tasten im Tonmenü decken keine Karte auf, bewerten und beenden die Übung nicht", { tag: "@chromium" }, async ({ page }) => {
   const src = await page.locator('[data-note-demo="rich-media"] audio').evaluate((audio: HTMLAudioElement) => audio.src || audio.querySelector("source")!.src);
   await page.goto("/");
-  await page.evaluate(async ({ host, src }) => (await import(host)).mountSoundPractice(src), {
-    host: `/@fs/${path.resolve("tests/e2e/support/cardPreviewHost.tsx").replaceAll("\\", "/")}`, src,
-  });
+  await mountFromHost(page, "cardPreviewHost", "mountSoundPractice", src);
   const practice = page.getByTestId("hit-practice");
   const card = page.getByTestId("hit-practice-card");
   const menu = page.getByRole("dialog", { name: "Weitere Tonoptionen", exact: true });
@@ -164,9 +163,7 @@ test("Lernmodus: angeklickte Tonmenüs bleiben offen und bedienbar, andere Tonkn
   const src = await page.locator('[data-note-demo="rich-media"] audio').evaluate((audio: HTMLAudioElement) => audio.src || audio.querySelector("source")!.src);
   // The app's own start: it sets when effects run after a click, and with it whether the menu sees the focus move.
   await page.goto("/");
-  await page.evaluate(async ({ host, src }) => (await import(host)).mountSoundReview(src), {
-    host: `/@fs/${path.resolve("tests/e2e/support/cardPreviewHost.tsx").replaceAll("\\", "/")}`, src,
-  });
+  await mountFromHost(page, "cardPreviewHost", "mountSoundReview", src);
   const card = page.getByTestId("study-card-content");
   const audio = card.locator("audio").first();
   const volume = page.getByRole("dialog", { name: /^Lautstärke(, stumm)?$/ });
@@ -196,12 +193,10 @@ test("Lernmodus: angeklickte Tonmenüs bleiben offen und bedienbar, andere Tonkn
   }
 });
 
-const cardHost = `/@fs/${path.resolve("tests/e2e/support/cardPreviewHost.tsx").replaceAll("\\", "/")}`;
-
 /** The review with three cards with sounds: what has started so far, and what still plays. */
 async function soundSession(page: Page, autoplaySounds: boolean) {
   await page.goto("/");
-  await page.evaluate(async ({ host, autoplaySounds }) => (await import(host)).mountSoundSession(autoplaySounds), { host: cardHost, autoplaySounds });
+  await mountFromHost(page, "cardPreviewHost", "mountSoundSession", autoplaySounds);
   const card = page.getByTestId("study-card-content");
   return {
     card,
@@ -313,7 +308,7 @@ test("Lernmodus: Angehaltene und vom Browser gesperrte Töne bleiben still, von 
 test("Kartenvorschau: Kprim fluchtet mit dem Kartentext und behält seine Pfeiltasten", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.evaluate(async (host) => (await import(host)).mountKprimPreview(), `/@fs/${path.resolve("tests/e2e/support/cardPreviewHost.tsx").replaceAll("\\", "/")}`);
+  await mountFromHost(page, "cardPreviewHost", "mountKprimPreview");
   const dialog = page.getByRole("dialog", { name: "Kartenvorschau", exact: true });
   const statement = dialog.getByRole("radiogroup", { name: "Aussage A", exact: true });
   await expect(dialog.frameLocator('iframe[title="Frage"]').locator("body")).toContainText("Welche Aussagen stimmen?");
@@ -334,9 +329,7 @@ test("Kartenvorschau: Kprim fluchtet mit dem Kartentext und behält seine Pfeilt
 test("Bildverdeckung: Übrige Masken lassen sich erst hinten aus- und wieder einblenden, dauerhafte nie", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const mount = (count: number) => page.evaluate(async ({ host, count }) => (await import(host)).mountOcclusionReview("light", count), {
-    host: `/@fs/${path.resolve("tests/e2e/support/cardPreviewHost.tsx").replaceAll("\\", "/")}`, count,
-  });
+  const mount = (count: number) => mountFromHost(page, "cardPreviewHost", "mountOcclusionReview", "light", count);
   await mount(3);
   const hide = page.getByRole("button", { name: "Übrige Masken ausblenden", exact: true });
   const show = page.getByRole("button", { name: "Übrige Masken einblenden", exact: true });
@@ -402,10 +395,7 @@ test("Bildverdeckung: Übrige Masken lassen sich erst hinten aus- und wieder ein
 
 test("Kartenvorschau: Eine zu lange Karte ist vom Anfang der Frage bis zur letzten Option erreichbar", async ({ page }) => {
   await page.goto("/");
-  await page.evaluate(async ({ host, options }) => (await import(host)).mountKprimPreview(options), {
-    host: `/@fs/${path.resolve("tests/e2e/support/cardPreviewHost.tsx").replaceAll("\\", "/")}`,
-    options: Array.from({ length: 8 }, (_, index) => `Aussage ${index + 1}: Natrium ist das häufigste Kation im Extrazellularraum.`),
-  });
+  await mountFromHost(page, "cardPreviewHost", "mountKprimPreview", Array.from({ length: 8 }, (_, index) => `Aussage ${index + 1}: Natrium ist das häufigste Kation im Extrazellularraum.`));
   const dialog = page.getByRole("dialog", { name: "Kartenvorschau", exact: true });
   const stage = dialog.getByTestId("card-preview-stage");
   for (const [side, title] of [["Vorderseite", "Frage"], ["Rückseite", "Aufgedeckte Karte"]]) {

@@ -204,7 +204,8 @@ test("Liste und Kacheln bleiben ohne Explorer und teilen die gespeicherte Auswah
   await page.getByRole("button", { name: "Lernen öffnen", exact: true }).click();
   await expect(product.getByTestId("learn-deck-tiles")).toBeVisible();
   await product.getByRole("button", { name: /Unterstapel von Welt-Hauptstädte anzeigen$/ }).click();
-  await expect(page.getByRole("dialog", { name: "Unterstapel von Welt-Hauptstädte", exact: true })).toBeVisible();
+  // The focus moves into the sheet a frame after it shows; an Escape before that reaches the catalog view and closes it.
+  await expect(page.getByRole("dialog", { name: "Unterstapel von Welt-Hauptstädte", exact: true }).getByRole("button", { name: "Unterstapel schließen", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await product.getByRole("button", { name: "Als Liste anzeigen", exact: true }).click();
   await expect(product.getByRole("button", { name: "Inhalte von Biologie öffnen", exact: true })).toBeVisible();
@@ -332,7 +333,7 @@ for (const theme of matrixThemes) {
       await product.getByRole("button", { name: "Als Kacheln anzeigen", exact: true }).click();
       await capture("learn-tiles");
       await product.getByRole("button", { name: /Unterstapel von Welt-Hauptstädte anzeigen$/ }).click();
-      await expect(page.getByRole("dialog", { name: "Unterstapel von Welt-Hauptstädte", exact: true })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Unterstapel von Welt-Hauptstädte", exact: true }).getByRole("button", { name: "Unterstapel schließen", exact: true })).toBeFocused();
       await capture("learn-branch");
       await page.keyboard.press("Escape");
       await product.getByRole("button", { name: "Inhalte von Welt-Hauptstädte öffnen", exact: true }).click();
