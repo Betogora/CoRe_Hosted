@@ -40,7 +40,8 @@ Erlaubte Supabase-Redirects:
 
 Browser-sichtbar sind ausschließlich öffentliche Werte wie `VITE_SUPABASE_URL`,
 `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_ENABLE_MAGIC_LINK` und `VITE_ENABLE_ONBOARDING`. Service-Role-Secrets und `OPENROUTER_API_KEY` bleiben
-außerhalb des Browsers. Nachweise enthalten keine Werte, Tokens, Passwörter,
+außerhalb des Browsers. In Production steht `VITE_ENABLE_ONBOARDING=true`; der Wert
+wirkt erst mit dem nächsten Build. Nachweise enthalten keine Werte, Tokens, Passwörter,
 `.env`-Dateien oder Auth-Screenshots.
 
 ### OpenRouter-Schlüssel

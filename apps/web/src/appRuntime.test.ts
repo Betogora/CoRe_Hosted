@@ -46,6 +46,10 @@ test("build chunking isolates Preact and Supabase without inventing broad vendor
   assert.equal(manualChunkForModule("C:/repo/node_modules/xss/dist/xss.js"), "html-safety-vendor");
   assert.equal(manualChunkForModule("C:/repo/packages/data/src/cloudRepository.ts"), "cloud-repository");
   assert.equal(manualChunkForModule("C:/repo/packages/data/src/cloudRevisionedWrites.ts"), "cloud-repository");
+  for (const file of ["apps/web/src/noteMathAssets.ts", "node_modules/katex/dist/katex.min.css?raw", "node_modules/katex/dist/fonts/KaTeX_Main-Regular.woff2?url"]) {
+    assert.equal(manualChunkForModule(`C:/repo/${file}`), "noteMathAssets");
+  }
+  assert.equal(manualChunkForModule("C:/repo/node_modules/katex/dist/katex.mjs"), undefined);
   assert.equal(manualChunkForModule("C:/repo/packages/data/src/cloudRepositoryValidation.ts"), undefined);
   assert.equal(manualChunkForModule("C:/repo/apps/web/src/mediaStore.ts"), undefined);
   assert.equal(manualChunkForModule("C:/repo/node_modules/lucide-react/dist/index.js"), undefined);

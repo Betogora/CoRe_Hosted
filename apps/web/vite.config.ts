@@ -25,6 +25,8 @@ export function manualChunkForModule(moduleId = "") {
   if (id.includes("/node_modules/ts-fsrs/")) return "scheduler-vendor";
   if (id.includes("/node_modules/xss/")) return "html-safety-vendor";
   if (/\/packages\/data\/src\/cloud(?:Repository|Queries|Rows|Conflicts|RevisionedWrites|ImportVerification)\.ts$/.test(id)) return "cloud-repository";
+  // Rollup merges small shared modules into any chunk but a named one, and their screens would then load the KaTeX styles.
+  if (/\/apps\/web\/src\/noteMathAssets\.ts$|\/node_modules\/katex\/dist\/(?:fonts\/|katex\.min\.css)/.test(id)) return "noteMathAssets";
   return undefined;
 }
 
